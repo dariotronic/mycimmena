@@ -239,3 +239,10 @@ test('uses only defined design tokens and never makes the page wider than the sc
 	assert.deepEqual(missing, []);
 	assert.match(styles, /\.custom-select-native \{[^}]*width: 1px !important;/);
 });
+
+test('keeps every page heading below the Android status bar, with buttons or under the key notice too', () => {
+	const styles = read('../www/style.css');
+	// Le intestazioni con pulsanti hanno una regola più specifica: il margine va dato anche a loro.
+	assert.match(styles, /\.page-heading, \.page-heading\.with-actions \{ position: sticky;[^}]*padding-top: calc\(8px \+ env\(safe-area-inset-top\)\);/);
+	assert.match(styles, /\.mode-banner:not\(\[hidden\]\) \+ #app \.page-heading \{ margin-top: calc\(-1 \* env\(safe-area-inset-top\)\); \}/);
+});

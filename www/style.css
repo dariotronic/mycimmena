@@ -245,7 +245,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
   .site-shell { padding-top: 0; }
   /* Senza piè di pagina, come un'app: il contenuto finisce poco sopra la barra in basso. */
   .page-content { padding-bottom: 24px; }
-  .page-heading { position: sticky; top: 0; z-index: 12; min-height: calc(56px + env(safe-area-inset-top)); padding-top: calc(8px + env(safe-area-inset-top)); transition: background .2s ease, border-color .2s ease; }
+  .page-heading, .page-heading.with-actions { position: sticky; top: 0; z-index: 12; min-height: calc(56px + env(safe-area-inset-top)); padding-top: calc(8px + env(safe-area-inset-top)); transition: background .2s ease, border-color .2s ease; }
   .is-scrolled .page-heading { border-bottom-color: var(--line); background: var(--header-glass); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 }
 
@@ -479,8 +479,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .movie-vote-title { margin: 0; color: var(--ink); font-size: .8rem; font-weight: 700; }
 .movie-vote-total { margin: 0; color: var(--muted); font-size: .85rem; }
 .movie-vote-total strong { color: var(--ink); }
-.stats-detail-votes-button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border: 0; border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; font-size: .78rem; font-weight: 600; vertical-align: middle; white-space: nowrap; transition: background .15s ease; }
-.stats-detail-votes-button:hover { background: var(--surface-3); }
 .movie-vote-control { display: grid; gap: 4px; margin-top: 2px; }
 /* Emoji dell'Hypometro (hype.js): quella del voto attuale è piena e più grande, le altre attenuate; si possono toccare. */
 .movie-vote-scale { display: flex; justify-content: space-between; font-size: 1.15rem; line-height: 1; user-select: none; -webkit-user-select: none; }
@@ -524,7 +522,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .action-dialog.reviews-dialog { width: min(760px, calc(100% - 32px)); max-height: min(88dvh, 900px); }
 .reviews-dialog-content { padding: 24px; }
 .reviews-dialog-content > .section-title { margin: 0 48px 18px 0; }
-.reviews-dialog .review-panel { display: grid; padding: 0; border: 0; background: none; }
 .reviews-dialog .review-form { margin-top: 6px; }
 @media (max-width: 640px) {
   .action-dialog.reviews-dialog { width: 100%; max-height: 92dvh; }
@@ -541,7 +538,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .stats-detail-body { padding: 4px 24px 24px; }
 .stats-detail-section + .stats-detail-section { margin-top: 10px; border-top: 1px solid var(--line); }
 .stats-detail-heading { margin: 16px 0 2px; color: var(--ink); font-size: .82rem; font-weight: 700; }
-.stats-detail-place { color: var(--muted); font-weight: 500; }
 .stats-detail-list { margin: 0; padding: 0; list-style: none; }
 .stats-detail-film { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: start; gap: 10px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
 /* La linea separa le serate, non i film della stessa serata (detailList in stats-view.js). */
@@ -553,34 +549,21 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .stats-detail-copy { display: grid; gap: 2px; min-width: 0; }
 .stats-detail-title { color: var(--ink); font-size: .92rem; font-weight: 600; line-height: 1.3; }
 .stats-detail-meta { color: var(--muted); font-size: .78rem; line-height: 1.4; }
-.stats-detail-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 3px; color: var(--muted); font-size: .78rem; font-weight: 500; }
-.stats-detail-dot { color: var(--line-strong); }
 /* Film in watchlist: l'Hypometro in fondo, a destra. */
 .stats-detail-hype { display: flex; justify-content: flex-end; margin-top: 6px; }
 /* I film in watchlist non hanno la colonna del voto: il testo arriva al bordo, e con lui la pillola dell'Hypometro. */
 .stats-detail-film:not(.seen) .stats-detail-copy { grid-column: 2 / -1; }
 /* Le proprie note: il testo sotto il film, tagliato dopo quattro righe; "Leggi tutta" lo apre. */
-.stats-review-text { grid-column: 2 / -1; max-height: calc(4 * 1.55em); margin-top: -2px; overflow: hidden; font-size: .88rem; line-height: 1.55; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.55em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 1.55em), transparent); }
-.stats-review-text.expanded { max-height: none; -webkit-mask-image: none; mask-image: none; }
-.stats-review-text .review-content > :first-child { margin-top: 0; }
-.stats-review-text .review-content > :last-child { margin-bottom: 0; }
 /* Media e pillola dei voti come un blocco solo, centrati; "/10" piccolo come nei podi. */
 .stats-detail-score { display: grid; justify-items: center; gap: 6px; min-width: 58px; padding-top: 1px; text-align: center; }
 .stats-detail-average { color: var(--ink); font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
 .stats-detail-average small { margin-left: 1px; color: var(--muted); font-family: var(--font-text); font-size: .5em; font-weight: 500; letter-spacing: 0; }
 .stats-detail-votes { margin-top: 3px; color: var(--muted); font-size: .7rem; white-space: nowrap; }
-.stats-detail-votes-button { height: 24px; padding: 0 8px; background: var(--surface-2); font-size: .72rem; }
 @media (max-width: 640px) {
   .stats-detail-head { padding: 24px 20px 12px; }
   .stats-detail-body { padding: 4px 20px calc(24px + env(safe-area-inset-bottom)); }
   .stats-detail-film { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px 14px; }
   .stats-detail-cover { width: 44px; }
-  /* Il testo delle recensioni prende tutta la larghezza, sotto la locandina. */
-  .stats-review-text, .stats-review-more { grid-column: 1 / -1; }
-  .stats-detail-skeleton { grid-template-columns: 44px minmax(0, 1fr) 52px; }
-  /* La data e chi l'ha proposto vanno su due righe: il puntino resterebbe in fondo alla prima. */
-  .stats-detail-dot { display: none; }
-  .stats-detail-line { column-gap: 10px; }
 }
 
 /* Locandina ingrandita: velo scuro, pulsanti di vetro. */
@@ -622,8 +605,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 /* L'emoji del voto: da sola nelle righe, in una bolla scura sopra le locandine. */
 .vote-marker { display: inline-flex; align-items: center; font-size: 1.05rem; line-height: 1; white-space: nowrap; }
 .scheduled-marker { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; background: var(--accent-wash-strong); color: var(--rust); font-size: .72rem; font-weight: 600; }
-.my-vote-marker { display: inline-flex; align-items: center; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: .72rem; font-weight: 600; white-space: nowrap; }
-.my-vote-emoji { margin-left: 4px; font-size: .9rem; line-height: 1; }
 .empty-state { width: 100%; padding: 34px 28px; border-radius: var(--radius-lg); background: var(--surface); color: var(--muted); }
 .empty-state p { margin: 0 0 14px; line-height: 1.7; }
 .empty-state p:last-child { margin-bottom: 0; }
@@ -904,7 +885,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .archive-entry[data-archive-entry] { content-visibility: auto; contain-intrinsic-block-size: auto calc(64px + var(--films) * 124px); }
 .archive-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 18px; padding-right: 44px; }
 .archive-date { margin: 0; font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
-.archive-place { display: inline-flex; align-items: center; margin: 0; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: .78rem; font-weight: 600; line-height: 1.4; }
 .archive-films { display: grid; gap: 14px; }
 /* Archivio ordinato per voto (views.js, renderArchiveRanking): l'ordine in testa, sotto il titolo di ogni film la
    posizione, la serata e il proprio voto; in fondo i film senza quel voto. */
@@ -937,11 +917,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .archive-rating-filter input { flex: 1; min-width: 0; margin: 0; }
 .archive-film-row { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr) 34px; align-items: center; gap: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .archive-films .archive-film-row:first-child { padding-top: 0; border-top: 0; }
-.archive-film-poster-wrap { position: relative; display: grid; align-self: center; min-width: 0; }
 .archive-film-poster { display: block; width: 72px; height: auto; min-height: 104px; align-self: stretch; border-radius: var(--radius-sm); object-fit: cover; background: var(--clay-wash); }
 .archive-film-copy { container: film-copy / inline-size; }
 .archive-film-title { margin: 0; font-size: 1.02rem; font-weight: 600; letter-spacing: -.011em; line-height: 1.3; overflow-wrap: anywhere; }
-.archive-empty-film { color: var(--muted); font-size: .85rem; }
 .archive-film-actions { display: flex; flex-direction: column; align-self: stretch; align-items: center; justify-content: space-evenly; }
 /* Le icone Material hanno il disegno spostato di un pixel: lo si riporta al centro del pulsante. */
 .archive-film-actions .icon-button.small { flex: 0 0 34px; padding: 0; }
@@ -955,8 +933,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .review-stars, .review-stars-compact { font-size: .68rem; line-height: 1; }
 .review-stars-compact { display: none; flex: 0 0 auto; }
 .review-rating-label { display: inline-flex; flex: 0 0 auto; align-items: center; color: var(--muted); font-size: .68rem; font-weight: 600; white-space: nowrap; }
-.review-rating-label .review-count-icon { margin-left: 1px; font-size: 1.2em; }
-.review-everyone { margin-left: 4px; }
 @container film-copy (max-width: 14.75rem) {
   .review-rating-label { flex-basis: 100%; }
 }
@@ -991,15 +967,11 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .cat-cell.full .cat-empty-icon { visibility: hidden; }
 
 /* Pannello delle recensioni (nell'Archivio e nel modale). */
-.review-actions { display: inline-flex; flex: 0 0 auto; align-items: center; margin-left: auto; }
 .review-toggle { flex: 0 0 34px; }
 .review-toggle:hover:not(:disabled), .movie-info-trigger:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
 /* Pallino sul pulsante di scrittura dei film con una bozza di recensione non salvata. */
 .review-toggle.has-review-draft { position: relative; }
 .review-toggle.has-review-draft::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border: 2px solid var(--surface); border-radius: 50%; background: var(--apricot); }
-.review-panel { display: grid; gap: 16px; margin-top: 14px; padding: 16px; border-radius: var(--radius-md); background: var(--paper); }
-.review-panel[hidden] { display: none; }
-.review-list { display: grid; gap: 18px; }
 /* I gatti sono <span>: senza questa regola prenderebbero la dimensione ridotta dei testi secondari qui sopra. */
 .review-content { margin-top: 10px; font-size: .95rem; line-height: 1.65; overflow-wrap: anywhere; }
 .review-content > :first-child { margin-top: 0; }
@@ -1043,8 +1015,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
   .archive-entry:hover { box-shadow: none; }
   .archive-entry-head { position: relative; z-index: 2; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0 -16px 12px; padding: 12px 56px 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
   .archive-entry-head .archive-date { font-size: 1.02rem; letter-spacing: -.02em; }
-  .archive-entry-head .archive-place { padding: 0; border-radius: 0; background: none; font-size: .8rem; font-weight: 500; }
-  .archive-entry-head .archive-place::before { content: '·'; margin-right: 8px; }
   /* Come l'intestazione della card: una fascia a tutta larghezza, con lo stesso stacco dai film. */
   .archive-ranking-rest { margin: 18px -16px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
   .archive-film-row { grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; padding-top: 12px; }
@@ -1090,13 +1060,12 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .movie-row .movie-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .movie-actions { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .movie-actions .button.icon-only, .movie-actions .icon-button.small { width: 34px; height: 34px; flex-shrink: 0; }
-.movie-actions .remove-movie, .movie-actions .schedule-movie, .movie-actions:has(.movie-row-menu) .movie-info-trigger { display: none; }
+.movie-actions .schedule-movie, .movie-actions:has(.movie-row-menu) .movie-info-trigger { display: none; }
 .movie-row-menu { display: inline-grid; }
 .movie-actions .movie-row-menu { width: 38px; height: 38px; }
 .movie-row-menu .material-icons-outlined { font-size: 22px; }
 .movie-row-menu[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
 /* Bollino col proprio voto nell'Hypometro sull'angolo della locandina (card). */
-.my-vote-badge { position: absolute; top: 6px; right: 6px; display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; background: var(--surface-strong); box-shadow: var(--shadow-sm); font-family: var(--font-emoji); font-size: 1rem; line-height: 1; pointer-events: none; }
 /* Film evidenziato arrivando da "In watchlist" nella ricerca OMDb (sulla card lampeggia la locandina). */
 .movie-row-highlight { animation: movie-row-highlight 2.2s ease; }
 .movie-card.movie-row-highlight { animation: none; }
@@ -1285,7 +1254,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
   .movie-list[data-view="cards"][data-mobile-cards-per-row="3"] .movie-card-hype .vote-marker { width: 28px; height: 28px; font-size: .95rem; }
   .movie-list[data-view="cards"][data-mobile-cards-per-row="3"] .movie-card .movie-actions .movie-row-menu { width: 30px; height: 30px; }
   .movie-list[data-view="cards"][data-mobile-cards-per-row="3"] .movie-row-menu .material-icons-outlined { font-size: 20px; }
-  .movie-list[data-view="cards"][data-mobile-cards-per-row="3"] .my-vote-badge { top: 5px; right: 5px; width: 26px; height: 26px; font-size: .85rem; }
   .movie-list[data-view="cards"][data-mobile-cards-per-row="3"] .movie-card-badge { top: 5px; left: 5px; max-width: calc(100% - 40px); padding: 2px 7px; font-size: .6rem; }
   .movie-card-poster > .movie-poster.placeholder { font-size: 1.8rem; }
   /* Ricerca OMDb da bordo a bordo, come l'elenco. */
@@ -1419,10 +1387,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .stats-podium-worst .stats-podium-score { color: var(--muted); }
 .stats-podium-worst .lead .stats-podium-score { color: var(--ink); }
 /* Il film che ci ha divisi: lo sfondo va dal neutro dei meno amati al caldo dei più amati. */
-.stats-podium-divisive .lead { margin: 0; background: linear-gradient(100deg, var(--surface-2), var(--accent-wash-strong)); }
-.stats-divisive-range { display: grid; justify-items: end; gap: 6px; }
-.stats-divisive-range small { color: var(--muted); font-size: .6em; }
-.stats-divisive-range .stats-divisive-gap { font-family: var(--font-text); font-size: .72rem; font-weight: 600; letter-spacing: 0; }
 /* Card stretta (telefono): nel primo posto la media va sotto titolo e gatti, accanto alla locandina. */
 @container stats-podium (max-width: 420px) {
   .stats-podium-item.lead { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "poster copy" "poster score"; row-gap: 6px; }
@@ -1514,12 +1478,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
   .stats-hype-dialog .hype-point { --hover-scale: 1.35; }
 }
 
-.stats-loading { display: grid; gap: 16px; }
-.stats-skeleton-tile { height: 92px; border-radius: var(--radius-lg); }
-@media (max-width: 640px) {
-  .stats-skeleton-tile { height: 78px; border-radius: var(--radius-md); }
-}
-.stats-skeleton-card { height: 260px; border-radius: var(--radius-lg); }
 
 @media (max-width: 640px) {
   .stats-page { gap: 10px; }
@@ -1538,7 +1496,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
   .scatter-axis-y { position: relative; z-index: 0; grid-area: 1 / 1; align-self: center; justify-self: start; margin-left: 1px; opacity: .85; pointer-events: none; }
   .scatter-plot, .hype-scatter .scatter-plot { grid-area: 1 / 1; margin-left: 0; margin-right: 0; }
   .scatter-grid-y > span { right: auto; bottom: 2px; left: 17px; line-height: 1; }
-  .scatter-zone.left { left: 20px; }
+  .scatter-zone.left { left: 36px; }
   .scatter-axis-x, .hype-scatter .scatter-axis-x { grid-column: 1; margin: 0; }
 }
 @media (min-width: 900px) {
@@ -1549,7 +1507,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
   .stats-page > .stat-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stats-page > .stats-card > .chart-table { margin-top: auto; padding-top: 10px; }
   .stats-page > .stats-card > .column-chart + .chart-table { padding-top: 30px; }
-  .stats-page > .stats-controls, .stats-page > .stat-tiles, .stats-page > .empty-state, .stats-page > .status-message, .stats-page > .stats-loading, .stats-page > .stats-card.wide { grid-column: 1 / -1; }
+  .stats-page > .stats-controls, .stats-page > .stat-tiles, .stats-page > .empty-state, .stats-page > .status-message, .stats-page > .stats-card.wide { grid-column: 1 / -1; }
 }
 @media (min-width: 1200px) {
   /* Schermo largo: i sei numeri su una riga sola. */
@@ -1611,15 +1569,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .row-menu-item:disabled { cursor: default; opacity: .45; background: transparent; }
 .row-menu-item.danger, .row-menu-item.danger .material-icons-outlined { color: var(--error-color); }
 /* Sagoma della pagina durante il primo caricamento dei dati (script.js). */
-.skeleton-view { display: grid; gap: 14px; padding-top: 12px; }
 .skeleton { border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; }
-.skeleton-eyebrow { width: 140px; height: 12px; }
-.skeleton-title { width: min(320px, 70%); height: clamp(2.2rem, 5vw, 3.4rem); }
-.skeleton-line { width: 45%; height: 14px; }
-.skeleton-line.wide { width: 75%; height: 20px; }
-.skeleton-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 10px; }
-.skeleton-poster { height: 94px; }
-.skeleton-copy { display: grid; gap: 10px; }
 @keyframes skeleton-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 /* Skeleton dei modali che aspettano il contenuto (scheda del film, recensioni, modali delle Statistiche): righe di
    testo finte e sagome; arrivato il contenuto il modale si allunga (modals.js, morphDialog). */
@@ -1629,20 +1579,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 @media (max-width: 640px) {
   .movie-info-row-skeleton:nth-child(n + 3) { display: none; }
 }
-.review-skeletons { display: grid; gap: 26px; padding: 4px 0 8px; }
-.review-skeleton { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 12px; }
-.review-skeleton-lines { display: grid; gap: 4px; }
-.review-skeleton-lines .skeleton-text { margin: 0; }
-.review-skeleton-cats { display: block; width: min(190px, 70%); height: 16px; border-radius: 999px; }
-.review-skeleton-text { display: grid; grid-column: 1 / -1; }
-.review-skeleton-form { display: grid; gap: 14px; padding: 4px 0 8px; }
-.review-skeleton-form .review-skeleton-cats { width: min(320px, 100%); height: 26px; }
-.review-skeleton-editor { height: 180px; border-radius: var(--radius-md); }
-.stats-detail-skeleton { display: grid; grid-template-columns: 46px minmax(0, 1fr) 58px; align-items: start; gap: 10px 14px; padding: 12px 0; }
-.stats-detail-skeleton + .stats-detail-skeleton { border-top: 1px solid var(--line); }
-.stats-detail-skeleton-poster { aspect-ratio: 2 / 3; border-radius: 8px; }
-.stats-detail-skeleton-copy { display: grid; }
-.stats-detail-skeleton-score { height: 30px; border-radius: 8px; }
 
 /* --- 14. Solo nell'app ----------------------------------------------------------------------------------------------
    Quello che il sito non ha: visioni del diario, serie TV ed episodi, benvenuto, chiave OMDb, impostazioni, backup,
@@ -1710,7 +1646,6 @@ html[data-webview-too-old="true"] .site-shell { display: none; }
 .diary-notes { margin: 6px 0 0; overflow: hidden; color: var(--muted); font-size: .85rem; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
 .diary-episodes-label { margin: 4px 0 0; color: var(--rust); font-size: .85rem; font-weight: 600; }
 .diary-label { color: var(--muted); font-size: .84em; font-weight: 500; }
-.diary-average { flex-basis: 100%; margin-top: 2px; color: var(--muted); font-size: .75rem; }
 .archive-date-today { color: var(--rust); }
 .episode-day-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .episode-day-list li { padding: 4px 11px; border-radius: 999px; background: var(--surface-2); font-size: .8rem; font-weight: 600; }
@@ -1830,8 +1765,6 @@ html[data-webview-too-old="true"] .site-shell { display: none; }
 .structure-value { min-width: 2.2em; font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .structure-add-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .structure-reset { justify-self: center; }
-.button.icon-button-wide { min-width: 96px; padding-inline: 24px; }
-.button.icon-button-wide .material-icons-outlined { font-size: 22px; }
 
 /* Benvenuto al primo avvio (onboarding.js): occupa tutto lo schermo, i pulsanti sempre in fondo. Il resto dell'app si
    nasconde finché non è finito, ma non le finestre: backup e importazione si aprono anche da lì. */
@@ -2025,9 +1958,11 @@ dialog .onboarding-import > section { background: var(--surface-2); }
 .feedback-tech pre { margin: 8px 0 4px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-2); font-size: .8rem; white-space: pre-wrap; }
 .feedback-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 @media (max-width: 640px) {
-  .watching { margin: 0 -16px 14px; }
+  .watching { margin: 14px -16px; }
   .home-extras .watching { margin: 0; }
-  .mode-banner { margin-inline: 0; }
+  /* L'intestazione porta con sé il margine della barra di stato: sotto l'avviso, che l'ha già lasciato, lo riprende. */
+  .mode-banner { position: relative; z-index: 13; margin-inline: 0; }
+  .mode-banner:not([hidden]) + #app .page-heading { margin-top: calc(-1 * env(safe-area-inset-top)); }
 }
 
 /* --- 15. Movimento ridotto ----------------------------------------------------------------------------------------- */
