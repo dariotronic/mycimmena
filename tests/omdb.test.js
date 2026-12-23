@@ -5,7 +5,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { createStore } from '../www/assets/js/store.js';
 import { fetchOmdbDetails, fetchOmdbSeason, looksLikeOmdbKey, normalizeOmdbDetails, OmdbError, verifyOmdbKey } from '../www/assets/js/omdb.js';
 import { COMPLETION_MAX_PER_SESSION, createDetails, detailModeOf } from '../www/assets/js/details.js';
-import { completedBy, customStructure, fillOmdbSeasons, structureFromOmdb } from '../www/assets/js/series.js';
+import { completedBy, customStructure, fillOmdbSeasons, seasonsToRefresh, structureFromOmdb } from '../www/assets/js/series.js';
 
 const ALIEN = { Response: 'True', Title: 'Alien', Year: '1979', Runtime: '117 min', Genre: 'Horror, Sci-Fi', Director: 'Ridley Scott', Writer: 'Dan O\'Bannon', Actors: 'Sigourney Weaver, Tom Skerritt', Plot: 'Nello spazio.', Awards: 'Won 1 Oscar', imdbRating: '8.5', BoxOffice: 'N/A', Type: 'movie' };
 const SERIES = { Response: 'True', Title: 'Severance', Type: 'series', totalSeasons: '2', Director: 'N/A' };
@@ -52,7 +52,7 @@ test('classifies OMDb errors: invalid key, daily limit, network, not found', asy
 
 test('reads the episode titles of a season, filling gaps', async () => {
 	const { fetchImpl, calls } = fakeOmdb(() => json({ Response: 'True', totalSeasons: '2', Episodes: [{ Title: 'Pilota', Episode: '1' }, { Title: 'Tre', Episode: '3' }] }));
-	assert.deepEqual(await fetchOmdbSeason('tt1', 1, { key: 'k', fetchImpl }), { titles: ['Pilota', '', 'Tre'], totalSeasons: 2 });
+	assert.deepEqual(await fetchOmdbSeason('tt1', 1, { key: 'k', fetchImpl }), { titles: ['Pilota', '', 'Tre'], announced: false, totalSeasons: 2 });
 	assert.equal(calls[0].Season, '1');
 });
 
@@ -183,6 +183,59 @@ test('seasons downloaded in the background never overwrite a structure edited by
 	const edited = customStructure(omdb, [1, 8]);
 	assert.deepEqual(fillOmdbSeasons(edited, { 2: ['X', 'Y'], 3: ['Z'] }).list.map(season => [season.n, season.episodes, season.source]), [[1, 1, 'omdb'], [2, 8, 'custom']]);
 	assert.deepEqual(fillOmdbSeasons(omdb, { 2: ['X', 'Y'] }).list.map(season => season.episodes), [1, 2, 0]);
+});
+
+test('ignores the placeholder episodes IMDb keeps at the end of a season, and rechecks the last season every week', async () => {
+	const id = 'tt11280740';
+	const episode = (n, title, released = '2022-02-18', rating = '8.0') => ({ Title: title, Episode: String(n), Released: released, imdbRating: rating });
+	const ghost = (s, e) => episode(e, `Episode #${s}.${e}`, 'N/A', 'N/A');
+	let seasonsOnline = { 1: [episode(1, 'Uno'), episode(2, 'Due'), ghost(1, 3)], 2: [ghost(2, 1)] };
+	let offline = false;
+	const ctx = await setup(params => {
+		const season = params.get('Season');
+		if (season && offline) throw new TypeError('Failed to fetch');
+		return season ? json({ Response: 'True', Episodes: seasonsOnline[season] }) : json({ ...SERIES, totalSeasons: '2' });
+	});
+	await ctx.store.addToWatchlist([{ id, title: 'Severance', type: 'series' }]);
+	await ctx.reload();
+	await ctx.details.ensureSeasons(id, 'all');
+	const counts = () => ctx.state.movies.get(id).seasons.list.map(season => season.episodes);
+	assert.deepEqual(counts(), [2, 0], 'la stagione di soli segnaposto è annunciata, non da vedere');
+	await ctx.store.markEpisodes(id, [{ s: 1, e: 1 }, { s: 1, e: 2 }], { date: '2026-12-20' });
+	await ctx.store.setSeriesStatus(id, 'finished');
+	const old = '2026-01-01T00:00:00.000Z';
+	const age = async () => {
+		await ctx.reload();
+		await ctx.store.saveSeasons(id, { ...ctx.state.movies.get(id).seasons, checkedAt: old });
+		await ctx.reload();
+	};
+	await age();
+	offline = true;
+	await ctx.details.ensureSeasons(id, [1]);
+	assert.equal(ctx.state.movies.get(id).seasons.checkedAt, old, 'ricontrollo interrotto: si riprova alla prossima apertura');
+	assert.deepEqual(counts(), [2, 0]);
+	// Esce la seconda stagione: la serie, completata, torna in corso.
+	offline = false;
+	seasonsOnline = { ...seasonsOnline, 2: [episode(1, 'Tre')] };
+	await ctx.details.ensureSeasons(id, [1]);
+	await ctx.details.ensureSeasons(id, 'all');
+	assert.deepEqual(counts(), [2, 1]);
+	assert.equal(ctx.state.series.get(id).status, 'watching');
+	// Un episodio nuovo nell'ultima stagione, che era già scaricata.
+	seasonsOnline = { ...seasonsOnline, 2: [episode(1, 'Tre'), episode(2, 'Quattro', '2027-01-08', 'N/A')] };
+	await age();
+	await ctx.details.ensureSeasons(id, [1]);
+	assert.deepEqual(counts(), [2, 2]);
+});
+
+test('keeps numbered episodes of little known series and never drops watched ones on a recheck', async () => {
+	const raw = { Response: 'True', Episodes: [1, 2].map(n => ({ Title: `Episode #1.${n}`, Episode: String(n), Released: 'N/A', imdbRating: 'N/A' })) };
+	assert.deepEqual(await fetchOmdbSeason('tt1', 1, { key: 'x', fetchImpl: async () => json(raw) }), { titles: ['Episode #1.1', 'Episode #1.2'], announced: true, totalSeasons: null });
+	const saved = structureFromOmdb(2, { 1: ['A', 'Episode #1.2'], 2: ['B'] });
+	assert.deepEqual(seasonsToRefresh(saved), [1, 2], 'quella col segnaposto salvato e l’ultima');
+	const count = watched => fillOmdbSeasons(saved, { 1: ['A'] }, { refresh: [1, 2], watched: new Set(watched) }).list[0].episodes;
+	assert.equal(count(['1-1']), 1);
+	assert.equal(count(['1-1', '1-2']), 2);
 });
 
 test('uses a new key only after OMDb accepts it, then completes saved titles', async () => {

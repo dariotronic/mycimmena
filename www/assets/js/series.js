@@ -171,10 +171,25 @@ export function structureFromOmdb(omdbTotal, fetchedSeasons = {}, now = new Date
 	};
 }
 
+// Titolo che IMDb mette agli episodi di cui sa solo il numero.
+export const isPlaceholderTitle = title => /^Episode #\d+\.\d+$/.test(title || '');
+
+// Stagioni già scaricate da ricontrollare ogni tanto: l'ultima con episodi (può essere ancora in onda) e quelle salvate
+// con un episodio segnaposto in fondo.
+export function seasonsToRefresh(seasons) {
+	const known = (seasons?.list || []).filter(season => season.source === 'omdb' && season.titles?.length);
+	return known.filter((season, index) => index === known.length - 1 || isPlaceholderTitle(season.titles.at(-1))).map(season => season.n);
+}
+
 // Le stagioni appena scaricate (n → titoli) dentro la struttura com'è adesso: nel frattempo può essere stata cambiata a
-// mano, quindi si riempiono solo quelle di OMDb che ci sono ancora e che aspettavano gli episodi.
-export function fillOmdbSeasons(seasons, fetched) {
+// mano, quindi si riempiono solo quelle di OMDb che ci sono ancora e che aspettavano gli episodi, più quelle ricontrollate
+// (`refresh`), che però non perdono mai episodi già visti.
+export function fillOmdbSeasons(seasons, fetched, { refresh = [], watched = new Set() } = {}) {
 	const waiting = new Set(missingOmdbSeasons(seasons));
+	for (const n of refresh) {
+		const seen = [...watched].map(parseEpisodeKey).filter(episode => episode.s === n).map(episode => episode.e);
+		if (fetched[n]?.length && fetched[n].length >= Math.max(0, ...seen)) waiting.add(n);
+	}
 	return Object.entries(fetched).reduce((result, [n, titles]) => (waiting.has(Number(n)) ? withOmdbSeason(result, Number(n), titles) : result), seasons);
 }
 

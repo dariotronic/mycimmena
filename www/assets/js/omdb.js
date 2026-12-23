@@ -1,5 +1,7 @@
 // OMDb con la chiave personale dell'utente (PIANO.md, §2 e §5): dettagli dei titoli, verifica della chiave ed episodi
 // delle stagioni. OMDb risponde con CORS aperto, quindi basta un fetch. I dati OMDb sono sotto licenza CC BY-NC 4.0.
+import { isPlaceholderTitle } from './series.js';
+
 export const OMDB_URL = 'https://www.omdbapi.com/';
 export const OMDB_SIGNUP_URL = 'https://www.omdbapi.com/apikey.aspx';
 // Titolo usato per verificare una chiave nuova: Alien (1979).
@@ -98,10 +100,19 @@ export async function fetchOmdbSeason(imdbId, season, options) {
 	const episodes = Array.isArray(payload.Episodes) ? payload.Episodes : [];
 	const count = Math.max(0, ...episodes.map(item => Number.parseInt(item.Episode, 10)).filter(Number.isInteger));
 	const titles = Array.from({ length: count }, () => '');
+	const announced = new Set();
 	for (const item of episodes) {
 		const index = Number.parseInt(item.Episode, 10) - 1;
-		if (index >= 0 && index < count) titles[index] = value(item.Title) || '';
+		if (index >= 0 && index < count) {
+			titles[index] = value(item.Title) || '';
+			if (isPlaceholderTitle(titles[index]) && !value(item.Released) && !value(item.imdbRating)) announced.add(index);
+		}
 	}
+	// IMDb tiene in coda alle stagioni degli episodi segnaposto ("Episode #1.10", senza data né voto): non esistono, o non
+	// ancora, e con loro la stagione non si finiva mai. Se lo sono tutti decide chi chiama (`announced`): può essere una
+	// stagione annunciata o una serie poco nota di cui IMDb sa solo i numeri.
+	const allAnnounced = count > 0 && announced.size === count;
+	while (!allAnnounced && announced.has(titles.length - 1)) titles.pop();
 	const totalSeasons = Number.parseInt(payload.totalSeasons, 10);
-	return { titles, totalSeasons: Number.isInteger(totalSeasons) ? totalSeasons : null };
+	return { titles, announced: allAnnounced, totalSeasons: Number.isInteger(totalSeasons) ? totalSeasons : null };
 }

@@ -231,7 +231,7 @@ seasons: {
   - Le stagioni trovate su OMDb restano con i loro titoli degli episodi; quelle aggiunte a mano sono segnate "inserita da te" e hanno solo i numeri. In questo caso `source` diventa `'mixed'`.
   - "Ripristina da OMDb" riporta la struttura a quella del servizio.
 - Se una struttura personalizzata ha **meno** episodi di quelli già segnati come visti, l'app avvisa prima di salvare ("3 episodi visti non esisterebbero più: li togliamo dal diario?").
-- Le stagioni nuove (serie ancora in corso) si aggiungono dall'editor; in modalità completa l'app riprova OMDb al massimo una volta alla settimana per le serie non finite.
+- Le stagioni nuove (serie ancora in corso) si aggiungono dall'editor; in modalità completa l'app riprova OMDb al massimo una volta alla settimana, quando si apre la scheda (dalla 2.0 anche per le serie finite: se è uscita una stagione nuova tornano "In corso"), e ricontrolla anche l'ultima stagione, che può essere ancora in onda. Gli episodi segnaposto di IMDb ("Episode #1.10" senza data né voto, in coda alla stagione) non si contano.
 
 ### Avanzamento
 > Dalla 1.1 le serie sono più semplici: niente giri, niente voti e note sui singoli episodi (stanno su stagioni e serie), una data sola in cima alla sezione per tutto quello che si segna, niente finestre a fine stagione. Quello che segue è il piano originale; dove non torna, vale il codice (series-ui.js).

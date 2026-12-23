@@ -156,7 +156,7 @@ export function renderSeriesSection(movie, info, { mode }) {
 			${seriesDays(movie, info)}
 		`;
 	}
-	const current = next?.s || seasons.list[seasons.list.length - 1].n;
+	const current = next?.s || missingOmdbSeasons(seasons)[0] || seasons.list[seasons.list.length - 1].n;
 	const date = markDate(movie.id);
 	// Stagioni che OMDb conosce ma non ancora scaricate: il totale vero non si sa, quindi non si mostra.
 	const partial = missingOmdbSeasons(seasons).length > 0;
@@ -606,8 +606,9 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 		const form = voteFormOf(event);
 		if (form && event.target.closest('[data-rating-slider]')) saveVote(form);
 	});
-	// La data scelta vale finché la scheda resta aperta.
+	// La data scelta e le stagioni aperte valgono finché la scheda resta aperta: poi si riparte da quella in corso.
 	movieInfoDialog.addEventListener('close', () => {
+		openSeasons.clear();
 		markDates.clear();
 		allDays.clear();
 	});

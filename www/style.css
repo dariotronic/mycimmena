@@ -1633,6 +1633,7 @@ html[data-webview-too-old="true"] .site-shell { display: none; }
 .birthday-title { margin: 0; font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; }
 .birthday-banner .help-text { margin: 4px 0 0; }
 .watching { margin: 0 0 18px; }
+#watchlist-watching .watching { margin-top: 14px; }
 .watching .home-section-title { margin-bottom: 4px; }
 .watching-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
 .watching-row:first-of-type { border-top: 0; }
@@ -1842,7 +1843,7 @@ html[data-onboarding="true"] .site-shell { flex: none; min-height: 0; margin: 0;
 .key-form { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
 .key-form input { flex: 1 1 10rem; min-width: 0; min-height: 46px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; font-family: ui-monospace, monospace; letter-spacing: .08em; }
 .key-form input:focus, .movie-picker input:focus, .review-editor-wrap textarea:focus, .series-note-form textarea:focus, .feedback-form textarea:focus { outline: none; border-color: var(--apricot); box-shadow: 0 0 0 4px var(--accent-focus); }
-.key-status { min-height: 1.2em; margin: 0; font-size: .9rem; font-weight: 600; }
+.key-status { min-height: 1.2em; margin: 0; scroll-margin-block: 56px; font-size: .9rem; font-weight: 600; }
 .key-status.ok { color: var(--rust); }
 .key-status.error { color: var(--error-color); }
 .key-suggestion { margin: 0; padding: 10px 14px; border-radius: var(--radius-md); background: var(--accent-wash-strong); font-size: .9rem; }
