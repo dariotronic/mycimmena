@@ -48,7 +48,7 @@ export function flavourLine(profile) {
 	const parts = [
 		find(LANGUAGES, profile?.language)?.title,
 		optionLabel(SPECTATORS, profile?.spectator),
-		find(POPCORN, profile?.popcorn)?.emoji
+		profile?.popcorn === 'niente' ? 'niente popcorn' : find(POPCORN, profile?.popcorn)?.emoji
 	].filter(Boolean);
 	const line = parts.join(' · ');
 	return line ? line[0].toUpperCase() + line.slice(1) : '';

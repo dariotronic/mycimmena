@@ -2,6 +2,7 @@
 // lo lascia, qualche informazione tecnica. Si mandano a feedback.php sul sito, che le inoltra per mail a Dario.
 // Mai la chiave OMDb né i dati del diario.
 import { APP_VERSION } from './app-info.js';
+import { canvasBlob } from './canvas-blob.js';
 
 export const FEEDBACK_URL = 'https://www.clubdelcimmena.it/mycimmena/feedback.php';
 export const FEEDBACK_TYPES = Object.freeze([
@@ -37,7 +38,9 @@ export async function shrinkImage(file) {
 	context.fillRect(0, 0, width, height);
 	context.drawImage(bitmap, 0, 0, width, height);
 	bitmap.close?.();
-	return new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Non riesco a preparare l’immagine.'))), 'image/jpeg', 0.85));
+	const blob = canvasBlob(canvas, 'image/jpeg', 0.85);
+	if (!blob) throw new Error('Non riesco a preparare l’immagine.');
+	return blob;
 }
 
 // Informazioni tecniche, in righe leggibili: le stesse che l'utente vede con "Vedi cosa viene inviato".

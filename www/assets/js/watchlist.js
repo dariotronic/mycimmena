@@ -220,9 +220,13 @@ export function createWatchlist({ getData, viewRenderer, scheduleMovie, clearSel
 		});
 		rowMenu.querySelector('.row-menu-item:not(:disabled)')?.focus({ preventScroll: true });
 	}
+	// Toccando fuori il menu si chiude e basta: quel tocco non deve anche aprire la scheda che c'è sotto.
 	document.addEventListener('click', event => {
-		if (rowMenu && !rowMenu.contains(event.target) && !rowMenuToggle?.contains(event.target)) closeRowMenu();
-	});
+		if (!rowMenu || rowMenu.contains(event.target) || rowMenuToggle?.contains(event.target)) return;
+		event.preventDefault();
+		event.stopPropagation();
+		closeRowMenu();
+	}, true);
 	document.addEventListener('keydown', event => {
 		if (event.key === 'Escape' && rowMenu) closeRowMenu(true);
 	});
@@ -303,6 +307,11 @@ export function createWatchlist({ getData, viewRenderer, scheduleMovie, clearSel
 		}
 		const list = document.getElementById('movie-list-rows');
 		if (!list) return;
+		const watching = document.getElementById('watchlist-watching');
+		if (watching) {
+			watching.innerHTML = viewRenderer.renderWatchingMatches();
+			hydrateIcons(watching);
+		}
 		redrawKeepingHeights(() => {
 			list.innerHTML = viewRenderer.renderMovieRows();
 			list.dataset.view = watchlistView;

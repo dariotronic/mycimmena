@@ -415,6 +415,12 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 		});
 	}
 
+	// Cambiando pagina a metà giro ci si ferma: altrimenti il vincitore arrivava, con suoni e ridisegno, su un'altra pagina.
+	function stop() {
+		window.clearTimeout(rouletteTimer);
+		rouletteTimer = null;
+	}
+
 	// isSpinning: i rulli stanno girando (script.js non ridisegna la pagina in sottofondo, che rimpiazzerebbe la slot).
-	return { getSelectedMovieId: () => selectedMovieId, getState, clearSelectedMovie, bind, isSpinning: () => Boolean(rouletteTimer) };
+	return { getSelectedMovieId: () => selectedMovieId, getState, clearSelectedMovie, stop, bind, isSpinning: () => Boolean(rouletteTimer) };
 }

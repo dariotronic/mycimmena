@@ -246,3 +246,39 @@ test('keeps every page heading below the Android status bar, with buttons or und
 	assert.match(styles, /\.page-heading, \.page-heading\.with-actions \{ position: sticky;[^}]*padding-top: calc\(8px \+ env\(safe-area-inset-top\)\);/);
 	assert.match(styles, /\.mode-banner:not\(\[hidden\]\) \+ #app \.page-heading \{ margin-top: calc\(-1 \* env\(safe-area-inset-top\)\); \}/);
 });
+
+test('hides the bottom bar only while the phone keyboard is open', async () => {
+	const { keyboardOpen } = await import('../www/assets/js/keyboard.js');
+	assert.equal(keyboardOpen({ full: 781, height: 496, writing: true }), true);
+	assert.equal(keyboardOpen({ full: 781, height: 781, writing: true }), false, 'tastiera chiusa con Indietro, campo ancora attivo');
+	assert.equal(keyboardOpen({ full: 781, height: 496, writing: false }), false);
+	assert.equal(keyboardOpen({ full: 781, height: 725, writing: true }), false, 'la barra dell’indirizzo di un browser non è una tastiera');
+	const styles = read('../www/style.css');
+	assert.match(styles, /\.keyboard-open \.touch-nav \{ display: none; \}/);
+	assert.match(styles, /\.poster-lightbox-close, \.poster-lightbox-download \{ position: fixed; top: calc\(max\(20px, env\(safe-area-inset-top\)/);
+});
+
+test('makes image files without canvas.toBlob, which stalls in a just opened WebView', async () => {
+	const { canvasBlob } = await import('../www/assets/js/canvas-blob.js');
+	const blob = canvasBlob({ toDataURL: (type, quality) => `data:${type};base64,${btoa(`img${quality}`)}` }, 'image/jpeg', 0.85);
+	assert.equal(blob.type, 'image/jpeg');
+	assert.equal(await blob.text(), 'img0.85');
+	assert.equal(canvasBlob({ toDataURL: () => 'data:,' }), null, 'canvas vuoto');
+	for (const file of ['share', 'feedback']) assert.doesNotMatch(read(`../www/assets/js/${file}.js`), /\.toBlob\(/);
+});
+
+test('"Stai guardando" follows the watchlist search', () => {
+	const watching = ['Severance', 'Dark'].map((title, index) => ({ movie: { id: `tt${index}`, title, type: 'series' }, next: { s: 1, e: 1 }, remaining: 3, status: 'watching', seasons: { list: [{ n: 1, episodes: 3, titles: ['', '', ''], source: 'omdb' }] } }));
+	const html = query => makeViews({ getData: () => ({ upcoming: null, movies: [], viewings: [], watching }), getWatchlistQuery: () => query }).renderWatchingMatches();
+	assert.match(html(''), /Severance[\s\S]*Dark/);
+	assert.match(html('sever'), /Severance/);
+	assert.doesNotMatch(html('sever'), /Dark/);
+	assert.equal(html('solaris'), '');
+});
+
+test('counts the hours of a series in episodes, not in diary sessions', () => {
+	const series = (id, runtime) => ({ id, title: id, type: 'series', runtime });
+	const viewing = (movie, episodes) => ({ movieId: movie.id, movie, scope: 'episodes', date: '2026-12-01', episodes: Array.from({ length: episodes }, (_, index) => ({ s: 1, e: index + 1 })) });
+	const stats = computeStats({ viewings: [viewing(series('a', '50 min'), 4), viewing(series('b', null), 3)], movies: [] }, { today: '2026-12-23', kind: 'series' });
+	assert.deepEqual([stats.timedUnits, stats.units, stats.episodes], [4, 7, 7]);
+});

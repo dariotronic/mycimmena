@@ -1,3 +1,4 @@
+import { canvasBlob } from './canvas-blob.js';
 import { POSTER_CARD_WIDTH, sizedPosterUrl } from './movie-info.js';
 
 function loadSharePoster(movie) {
@@ -291,7 +292,9 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	context.textAlign = 'right';
 	context.fillText(year, width - margin, footerY + 30);
 	context.textAlign = 'left';
-	return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Impossibile creare la locandina.')), 'image/png'));
+	const blob = canvasBlob(canvas);
+	if (!blob) throw new Error('Impossibile creare la locandina.');
+	return blob;
 }
 
 // Restituisce l'esito ('shared', 'downloaded', 'cancelled') per i toast; in caso di errore rilancia l'eccezione.

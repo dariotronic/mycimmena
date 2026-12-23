@@ -126,12 +126,14 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 	// Ore: i film con la durata nota (schede complete), più gli episodi per la durata di un episodio della serie.
 	let minutes = 0;
 	let timedWatches = 0;
+	let timedUnits = 0;
 	for (const viewing of watches) {
 		const runtime = minutesOf(viewing.movie.runtime);
 		if (runtime === null) continue;
 		const episodes = viewing.movie.type === 'series' ? (viewing.episodes || []).length : 1;
 		minutes += runtime * episodes;
 		timedWatches += 1;
+		timedUnits += units(viewing);
 	}
 
 	const watchedAll = all.filter(isWatch);
@@ -219,6 +221,8 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 		episodes: sessions.reduce((sum, viewing) => sum + (viewing.episodes || []).length, 0),
 		hours: Math.round(minutes / 60),
 		timedWatches,
+		timedUnits,
+		units: sumUnits(watches),
 		rated: rated.length,
 		average: average(rated.map(viewing => Number(viewing.rating))),
 		perMonth,

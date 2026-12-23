@@ -504,7 +504,7 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 			${series
 				? `${tile(stats.episodes, `${stats.episodes === 1 ? 'episodio' : 'episodi'} ${period}`)}${tile(stats.series, stats.series === 1 ? 'serie' : 'serie diverse', stats.completed ? plural(stats.completed, 'completata', 'completate') : '')}`
 				: `${tile(stats.watches, `${stats.watches === 1 ? 'visione' : 'visioni'} ${period}`, stats.rewatches ? plural(stats.rewatches, 'film rivisto', 'film rivisti') : '')}${tile(stats.films, stats.films === 1 ? 'film diverso' : 'film diversi')}`}
-			${stats.hours ? tile(`${stats.hours} h`, 'davanti allo schermo', stats.timedWatches < stats.watches ? `contate ${stats.timedWatches} visioni su ${stats.watches}, quelle con la durata` : '') : ''}
+			${stats.hours ? tile(`${stats.hours} h`, 'davanti allo schermo', stats.timedUnits < stats.units ? `${series ? `contati ${stats.timedUnits} episodi su ${stats.units}, quelli` : `contate ${stats.timedUnits} visioni su ${stats.units}, quelle`} con la durata` : '') : ''}
 			${stats.pending ? tile(stats.pending, 'in watchlist', stats.pendingHours ? `ti aspettano altre ${stats.pendingHours} ore` : '') : ''}
 			${stats.rated ? tile(stats.rated, stats.rated === 1 ? 'voto dato' : 'voti dati') : ''}
 			${stats.average !== null ? tile(formatAverage(stats.average), 'voto medio, in spipe') : ''}
@@ -522,7 +522,7 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 			{ wide: true, html: stats.rated ? columns({
 				id: 'stats-ratings',
 				title: 'I tuoi voti',
-				subtitle: 'Quante volte hai dato ogni voto, da ½ a 10 spipe. Le colonne più chiare sono le mezze spipe.',
+				subtitle: 'Quante volte hai dato ogni voto, da ½ a 10 spipe. Le colonne più tenui sono le mezze spipe.',
 				items: stats.ratingBuckets,
 				describe: item => `${item.tableLabel}: ${voti(item.count)}`,
 				head: ['', 'Voti'],

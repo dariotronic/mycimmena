@@ -79,6 +79,8 @@ export function bindKeySetup(root, { useKey, onDone = () => {}, onLater = () => 
 				: error.message;
 		} finally {
 			submit.disabled = false;
+			// Con la tastiera aperta l'esito restava sotto.
+			status.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 		}
 	}
 

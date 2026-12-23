@@ -5,6 +5,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { createStore } from '../www/assets/js/store.js';
 import { fetchOmdbDetails, fetchOmdbSeason, looksLikeOmdbKey, normalizeOmdbDetails, OmdbError, verifyOmdbKey } from '../www/assets/js/omdb.js';
 import { COMPLETION_MAX_PER_SESSION, createDetails, detailModeOf } from '../www/assets/js/details.js';
+import { completedBy, customStructure, fillOmdbSeasons, structureFromOmdb } from '../www/assets/js/series.js';
 
 const ALIEN = { Response: 'True', Title: 'Alien', Year: '1979', Runtime: '117 min', Genre: 'Horror, Sci-Fi', Director: 'Ridley Scott', Writer: 'Dan O\'Bannon', Actors: 'Sigourney Weaver, Tom Skerritt', Plot: 'Nello spazio.', Awards: 'Won 1 Oscar', imdbRating: '8.5', BoxOffice: 'N/A', Type: 'movie' };
 const SERIES = { Response: 'True', Title: 'Severance', Type: 'series', totalSeasons: '2', Director: 'N/A' };
@@ -142,6 +143,46 @@ test('builds the season structure from OMDb and downloads seasons when needed', 
 	const requests = ctx.calls.length;
 	assert.equal(await ctx.details.ensureSeasons('tt11280740', [1, 2]), false);
 	assert.equal(ctx.calls.length, requests, 'niente richieste per stagioni già scaricate');
+});
+
+test('a series is not complete while OMDb seasons are still unknown, and all of them are downloaded', async () => {
+	const three = { ...SERIES, totalSeasons: '3' };
+	let offline = false;
+	const ctx = await setup(params => {
+		if (offline) throw new TypeError('Failed to fetch');
+		if (params.get('Season') === '3') return json({ Response: 'False', Error: 'Series or season not found!' });
+		if (params.get('Season')) return json({ Response: 'True', totalSeasons: '3', Episodes: [{ Title: 'Uno', Episode: '1' }, { Title: 'Due', Episode: '2' }] });
+		return json(three);
+	});
+	const id = 'tt11280740';
+	await ctx.store.addToWatchlist([{ id, title: 'Severance', type: 'series' }]);
+	await ctx.reload();
+	await ctx.details.ensureSeasons(id, [1]);
+	const seasons = () => ctx.state.movies.get(id).seasons;
+	const first = [{ s: 1, e: 1 }, { s: 1, e: 2 }];
+	assert.deepEqual(completedBy(seasons(), new Set(), first), { seasons: [1], series: false }, 'la stagione è finita, la serie no');
+	// Com'era nella 1.1: segnata "Completata" con le altre stagioni mai scaricate. Quando arrivano torna in corso.
+	await ctx.store.markEpisodes(id, first, { date: '2026-12-20' });
+	await ctx.store.setSeriesStatus(id, 'finished');
+	await ctx.reload();
+	offline = true;
+	assert.equal(await ctx.details.ensureSeasons(id, 'all'), false);
+	assert.equal(ctx.state.series.get(id).status, 'finished', 'senza rete non cambia niente');
+	offline = false;
+	const before = ctx.calls.length;
+	await Promise.all([ctx.details.ensureSeasons(id, 'all'), ctx.details.ensureSeasons(id, 'all')]);
+	assert.equal(ctx.calls.length - before, 2, 'due richieste insieme non scaricano due volte le stesse stagioni');
+	assert.deepEqual(seasons().list.map(season => [season.n, season.episodes, Boolean(season.titles)]), [[1, 2, true], [2, 2, true], [3, 0, true]]);
+	assert.equal(ctx.state.series.get(id).status, 'watching');
+	// La terza è annunciata ma vuota: finiti gli episodi che ci sono, la serie è completa.
+	assert.equal(completedBy(seasons(), new Set(['1-1', '1-2']), [{ s: 2, e: 1 }, { s: 2, e: 2 }]).series, true);
+});
+
+test('seasons downloaded in the background never overwrite a structure edited by hand meanwhile', () => {
+	const omdb = structureFromOmdb(3, { 1: ['A'] });
+	const edited = customStructure(omdb, [1, 8]);
+	assert.deepEqual(fillOmdbSeasons(edited, { 2: ['X', 'Y'], 3: ['Z'] }).list.map(season => [season.n, season.episodes, season.source]), [[1, 1, 'omdb'], [2, 8, 'custom']]);
+	assert.deepEqual(fillOmdbSeasons(omdb, { 2: ['X', 'Y'] }).list.map(season => season.episodes), [1, 2, 0]);
 });
 
 test('uses a new key only after OMDb accepts it, then completes saved titles', async () => {

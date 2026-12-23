@@ -16,7 +16,7 @@ import { morphDialog } from './modals.js';
 import { clearDraft, flushDrafts, getDraft, inheritForm, queueDraft, rememberForm } from './review-drafts.js';
 import {
 	completedBy, customStructure, episodeKey, episodesSummary, episodesUpTo, episodeTitle, formatEpisode, formatEpisodes, lostEpisodes,
-	MAX_EPISODES, MAX_SEASONS, parseEpisodeKey, seasonProgress, SERIES_STATUSES, structureFromOmdb
+	MAX_EPISODES, MAX_SEASONS, missingOmdbSeasons, parseEpisodeKey, seasonProgress, SERIES_STATUSES, structureFromOmdb
 } from './series.js';
 
 const LONG_PRESS_MS = 550;
@@ -97,12 +97,12 @@ function seasonBlock(movie, info, season, current) {
 		<p class="series-hint">Tocca: visto o non visto · tieni premuto: fino a qui</p>
 		${done ? '' : `<button class="button secondary series-season-all" type="button" data-season-all="${season.n}">Segna tutta la stagione</button>`}
 		${voteForm(movie.id, { scope: 'season', season: season.n, rating: vote, label: `Voto alla stagione ${season.n}` })}`
-		: '<p class="help-text" role="status">Caricamento degli episodi…</p>';
+		: `<p class="help-text" role="status">${season.titles ? 'Su OMDb questa stagione non ha ancora episodi.' : 'Caricamento degli episodi…'}</p>`;
 	return `
 		<details class="series-season" data-season="${season.n}"${(openSeasons.get(movie.id)?.has(season.n) ?? season.n === current) ? ' open' : ''}>
 			<summary>
 				<span class="series-season-name">Stagione ${season.n}</span>
-				<span class="series-season-count">${seen}/${season.episodes || '?'}${vote ? ` · <strong aria-label="${escapeHtml(formatSpipe(vote))}">${shortVote(vote)}</strong>` : ''}</span>
+				<span class="series-season-count">${season.titles && !season.episodes ? 'In arrivo' : `${seen}/${season.episodes || '?'}`}${vote ? ` · <strong aria-label="${escapeHtml(formatSpipe(vote))}">${shortVote(vote)}</strong>` : ''}</span>
 				${bar(seen, season.episodes)}
 				${done && !vote ? '<span class="series-season-invite">Finita! Vota la stagione</span>' : ''}
 			</summary>
@@ -158,15 +158,17 @@ export function renderSeriesSection(movie, info, { mode }) {
 	}
 	const current = next?.s || seasons.list[seasons.list.length - 1].n;
 	const date = markDate(movie.id);
+	// Stagioni che OMDb conosce ma non ancora scaricate: il totale vero non si sa, quindi non si mostra.
+	const partial = missingOmdbSeasons(seasons).length > 0;
 	const main = next
 		? `<button class="button series-next" type="button" data-series-next data-movie-id="${escapeHtml(movie.id)}">${icon('task_alt')}<span>Visto ${escapeHtml(formatEpisode(next))}</span></button>`
-		: `<p class="series-all-seen">${total ? 'Hai visto tutti gli episodi.' : ''}</p>`;
+		: `<p class="series-all-seen">${partial ? (mode === 'full' ? 'Le stagioni successive si caricano da OMDb appena c’è la connessione.' : 'Le stagioni successive arrivano da OMDb con la versione completa.') : total ? 'Hai visto tutti gli episodi.' : ''}</p>`;
 	return `
 		<h3 class="section-title">Episodi</h3>
 		<div class="series-head">
 			<div class="series-head-top">
 				${statusSelect(movie, status)}
-				<span class="series-count">${total ? `${seen} di ${total} episodi` : ''}</span>
+				<span class="series-count">${partial ? `${seen} ${seen === 1 ? 'episodio visto' : 'episodi visti'}` : total ? `${seen} di ${total} episodi` : ''}</span>
 			</div>
 			${bar(seen, total)}
 			<div class="series-mark-row">
@@ -179,7 +181,7 @@ export function renderSeriesSection(movie, info, { mode }) {
 					<div id="series-date-calendar" class="date-calendar" role="group" aria-label="Calendario" hidden></div>
 				</div>
 			</div>
-			${next ? `<p class="series-summary">Prossimo: <strong>${escapeHtml(episodeLabel(seasons, next))}</strong> · ${escapeHtml(remainingText(remaining))}</p>` : ''}
+			${next ? `<p class="series-summary">Prossimo: <strong>${escapeHtml(episodeLabel(seasons, next))}</strong>${partial ? '' : ` · ${escapeHtml(remainingText(remaining))}`}</p>` : ''}
 		</div>
 		<div class="series-block">
 			<h4 class="series-label">Stagioni</h4>
@@ -198,7 +200,8 @@ export function renderWatchingRow(item, { poster }) {
 	const upNext = next && status !== 'paused';
 	const meta = status === 'paused'
 		? `In pausa${next ? ` · prossimo ${formatEpisode(next)}` : ''}`
-		: next ? remainingText(remaining) : seasons ? 'Tutti gli episodi visti' : 'Struttura da indicare';
+		: missingOmdbSeasons(seasons).length ? (next ? '' : 'Prossima stagione in arrivo da OMDb')
+			: next ? remainingText(remaining) : seasons ? 'Tutti gli episodi visti' : 'Struttura da indicare';
 	const nextTitle = upNext ? episodeTitle(seasons, next) : '';
 	return `
 		<article class="watching-row" data-movie-row="${escapeHtml(movie.id)}">
@@ -206,7 +209,7 @@ export function renderWatchingRow(item, { poster }) {
 			<div class="watching-copy">
 				<h3 class="movie-title">${escapeHtml(movieName(movie))}</h3>
 				${upNext ? `<p class="watching-next"><span class="watching-next-label">Prossimo</span><strong>${escapeHtml(formatEpisode(next))}</strong>${nextTitle ? `<span class="watching-next-title">«${escapeHtml(nextTitle)}»</span>` : ''}</p>` : ''}
-				<p class="movie-year">${escapeHtml(meta)}</p>
+				${meta ? `<p class="movie-year">${escapeHtml(meta)}</p>` : ''}
 			</div>
 			${upNext
 				? `<button class="icon-button watching-seen" type="button" data-series-next data-movie-id="${escapeHtml(movie.id)}" aria-label="Segna ${escapeHtml(formatEpisode(next))} di ${escapeHtml(movie.title)} come visto" title="Visto ${escapeHtml(formatEpisode(next))}">${icon('task_alt')}</button>`
@@ -300,6 +303,8 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 			await finishIfDone(movieId, before, episodes);
 			await refresh();
 			showToast('episodesMarked', { label: formatEpisodes(episodes, before.seasons) });
+			// Le stagioni non ancora scaricate, così il prossimo episodio c'è anche a cavallo tra due stagioni.
+			if (missingOmdbSeasons(before.seasons).length) details.ensureSeasons(movieId, 'all');
 		} catch (error) {
 			showErrorToast(error);
 		}
@@ -452,7 +457,7 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 	// Editor delle stagioni: una riga per stagione con − e + (niente tastiera), "Aggiungi una stagione" in fondo.
 	const structureRow = (n, episodes, source) => `
 		<div class="structure-row" data-structure-row>
-			<div class="structure-row-copy"><span class="structure-row-name">Stagione ${n}</span><span class="series-custom-badge">${source === 'omdb' ? 'da OMDb' : 'inserita da te'}</span></div>
+			<div class="structure-row-copy"><span class="structure-row-name">Stagione ${n}</span><span class="series-custom-badge">${source === 'omdb' ? (episodes ? 'da OMDb' : 'da OMDb, senza episodi') : 'inserita da te'}</span></div>
 			<div class="structure-stepper">
 				<button class="icon-button small" type="button" data-structure-step="-1" aria-label="Un episodio in meno alla stagione ${n}">${icon('remove')}</button>
 				<output class="structure-value" data-structure-episodes aria-label="Episodi della stagione ${n}">${episodes}</output>

@@ -230,6 +230,8 @@ h1, h2, h3, h4 { text-wrap: balance; }
 /* Touch: niente barra in alto, la barra in basso al suo posto. */
 .site-shell { padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .touch-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; gap: 4px; padding: 4px max(12px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 86%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+/* Con la tastiera aperta (keyboard.js) la barra si toglie: sul sito resta coperta dai tasti, qui ci salirebbe sopra. */
+.keyboard-open .touch-nav { display: none; }
 .touch-nav a { display: grid; justify-self: center; align-content: center; justify-items: center; gap: 5px; width: 100%; max-width: 76px; height: 52px; color: var(--muted); }
 .touch-nav a > :first-child { box-sizing: content-box; margin: -3px -16px; padding: 3px 16px; border-radius: 999px; transition: background .2s ease; }
 .touch-nav a[aria-current="page"] { color: var(--ink); }
@@ -581,7 +583,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 /* Skeleton scuro, con le proporzioni dell'immagine che sta arrivando. */
 .poster-lightbox-loader { aspect-ratio: var(--ratio, 2 / 3); max-width: 80vw; border-radius: var(--radius-md); background: linear-gradient(90deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, .16) 50%, rgba(255, 255, 255, .07) 100%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; }
 .poster-lightbox-loader[hidden] { display: none; }
-.poster-lightbox-close, .poster-lightbox-download { position: fixed; top: 20px; z-index: 1; width: 42px; height: 42px; border: 0; background: rgba(20, 17, 14, .55); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.poster-lightbox-close, .poster-lightbox-download { position: fixed; top: calc(max(20px, env(safe-area-inset-top) + 12px)); z-index: 1; width: 42px; height: 42px; border: 0; background: rgba(20, 17, 14, .55); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .poster-lightbox-close { right: 20px; }
 .poster-lightbox-download { right: 72px; }
 .poster-lightbox-close:hover, .poster-lightbox-download:hover { background: rgba(20, 17, 14, .75); }
@@ -626,7 +628,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .home-hero-backdrop { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
 .home-hero-backdrop-img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: .8; filter: blur(34px) saturate(1.4); transform: scale(1.4); }
 .home-hero-backdrop .placeholder { display: none; }
-.home-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(14, 11, 8, .35) 0%, rgba(14, 11, 8, .86) 75%); }
+.home-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(14, 11, 8, .45) 0%, rgba(14, 11, 8, .86) 75%); }
+/* Sopra una locandina calda il blu chiaro non si leggeva (contrasto 3,2): lì etichette e icone sono avorio. */
+.home-hero:has(> .home-hero-backdrop) { --rust: rgba(246, 243, 238, .92); }
 .home-eyebrow-row { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
 .home-eyebrow-row .eyebrow { margin: 0 auto 0 0; font-weight: 700; }
 .home-eyebrow-row .icon-button { width: 34px; height: 34px; border: 0; background: var(--surface-2); }
@@ -1257,6 +1261,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
   .movie-list[data-view="cards"][data-mobile-cards-per-row="3"] .movie-card-badge { top: 5px; left: 5px; max-width: calc(100% - 40px); padding: 2px 7px; font-size: .6rem; }
   .movie-card-poster > .movie-poster.placeholder { font-size: 1.8rem; }
   /* Ricerca OMDb da bordo a bordo, come l'elenco. */
+  .search-empty { padding-inline: 16px; }
   .search-results { width: auto; gap: 0; margin: 14px -16px 0; border-block: 1px solid var(--line); background: var(--surface); }
   .search-result { grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; padding: 10px 8px 10px 16px; border-radius: 0; }
   .search-result + .search-result { border-top: 1px solid var(--line); }
@@ -1270,6 +1275,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 /* Col dito la barra in basso è fissa: la coda le resta sopra. */
 /* La fila dei film scorre di lato. */
 #pending-additions { bottom: calc(70px + env(safe-area-inset-bottom)); }
+.keyboard-open #pending-additions { bottom: 8px; }
 .pending-movie-list { display: flex; max-height: none; margin: 0 -12px 0 -16px; padding: 0 28px 0 16px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 16px; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .pending-movie-list::-webkit-scrollbar { display: none; }
 .pending-movie-row { flex: 0 0 auto; width: 200px; }
@@ -1560,6 +1566,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .toast.error .toast-action { color: inherit; text-decoration: underline; }
 /* Sopra la barra di navigazione in basso e lontano dal pulsante "torna su". */
 .toast, .toast.error { bottom: calc(86px + env(safe-area-inset-bottom)); max-width: calc(100% - 140px); }
+.keyboard-open .toast { bottom: 16px; }
 /* Menu ⋮ delle righe e delle card della watchlist (watchlist.js), appeso al body accanto al pulsante. */
 .row-menu { position: fixed; z-index: 70; display: grid; min-width: 230px; padding: 6px; border-radius: var(--radius-md); background: var(--surface-strong); box-shadow: var(--shadow-lift); animation: row-menu-in .14s ease-out; }
 @keyframes row-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }

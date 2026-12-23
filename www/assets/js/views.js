@@ -287,8 +287,7 @@ export function createViews(context) {
 	}
 
 	// "Stai guardando" (Home e Watchlist): serie in corso o in pausa, con il pulsante per segnare il prossimo episodio.
-	function renderWatching() {
-		const watching = getData().watching || [];
+	function renderWatching(watching = getData().watching || []) {
 		if (!watching.length) return '';
 		return `
 			<section class="home-section watching" aria-labelledby="watching-title">
@@ -607,7 +606,7 @@ export function createViews(context) {
 					</div>
 					<div id="omdb-search-input" class="search-input-wrap" ${adding ? '' : 'hidden'}>
 						<label class="visually-hidden" for="movie-query">Cerca un titolo da aggiungere</label>
-						<input id="movie-query" type="search" placeholder="Cerca un film o una serie" aria-label="Cerca un film o una serie da aggiungere" value="${escapeHtml(getOmdbQuery())}">
+						<input id="movie-query" type="search" placeholder="Cerca su IMDb" aria-label="Cerca un film o una serie da aggiungere" value="${escapeHtml(getOmdbQuery())}">
 					</div>
 					<button id="search-mode-toggle" class="icon-button search-mode-toggle" type="button" aria-label="${toggleLabel}" title="${toggleLabel}" aria-controls="watchlist-search-input omdb-search-input" aria-expanded="${adding}">
 						${icon(adding ? 'close' : 'add')}
@@ -624,7 +623,7 @@ export function createViews(context) {
 				<div id="search-results" class="search-results" hidden></div>
 			</section>
 			<div id="pending-additions" data-toast-avoid hidden></div>
-			${adding ? '' : renderWatching()}
+			<div id="watchlist-watching"${adding ? ' hidden' : ''}>${renderWatchingMatches()}</div>
 			<section id="watchlist-section" ${adding ? 'hidden' : ''}>
 				${sortToolbar()}
 				<div id="watchlist-filter-pills">${renderWatchlistFilterPills()}</div>
@@ -675,6 +674,14 @@ export function createViews(context) {
 			&& matchesVotes(movie, votesFilter)
 			&& (!myVote || (watchlistVotes(movie).mine === null) === (myVote === 'todo'))
 			&& [movie.title, movie.director, movie.stars, movie.year].some(value => String(value || '').toLocaleLowerCase('it').includes(query)));
+	}
+
+	// "Stai guardando" nella Watchlist segue la ricerca: scrivendo un titolo restano solo le serie che corrispondono, così
+	// i risultati non finiscono sotto la tastiera.
+	function renderWatchingMatches() {
+		const query = getWatchlistQuery().trim().toLocaleLowerCase('it');
+		return renderWatching((getData().watching || []).filter(({ movie }) => [movie.title, movie.director, movie.stars, movie.year]
+			.some(value => String(value || '').toLocaleLowerCase('it').includes(query))));
 	}
 
 	// Card: locandina con i bollini (in programma in alto, l'emoji dell'Hypometro in basso), sotto l'anno con il menu dei tre
@@ -759,6 +766,7 @@ export function createViews(context) {
 		renderRandomizerCount,
 		renderRandomizerOdds,
 		renderWatching,
+		renderWatchingMatches,
 		renderWatchlistFilterPills,
 		resetHomePicks
 	};

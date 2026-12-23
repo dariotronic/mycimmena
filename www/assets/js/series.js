@@ -141,7 +141,8 @@ export function episodesUpTo(seasons, watched, target) {
 	return allEpisodes(seasons).filter(episode => compareEpisodes(episode, target) <= 0 && !watched.has(episodeKey(episode)));
 }
 
-// Stagioni e serie appena completate dagli episodi aggiunti (per proporre il voto).
+// Stagioni e serie appena completate dagli episodi aggiunti (per proporre il voto). Con stagioni ancora da scaricare la
+// serie non è completa: ne mancano, solo che non si sa ancora quanti episodi hanno.
 export function completedBy(seasons, watchedBefore, added) {
 	const after = new Set([...watchedBefore, ...added.map(episodeKey)]);
 	const touched = [...new Set(added.map(episode => episode.s))];
@@ -150,7 +151,7 @@ export function completedBy(seasons, watchedBefore, added) {
 		return total > 0 && seen === total && seasonProgress(seasons, watchedBefore, n).seen < total;
 	});
 	const { total, remaining } = progress(seasons, after);
-	const seriesDone = total > 0 && remaining === 0 && progress(seasons, watchedBefore).remaining > 0;
+	const seriesDone = total > 0 && remaining === 0 && progress(seasons, watchedBefore).remaining > 0 && !missingOmdbSeasons(seasons).length;
 	return { seasons: seasonsDone, series: seriesDone };
 }
 
@@ -168,6 +169,13 @@ export function structureFromOmdb(omdbTotal, fetchedSeasons = {}, now = new Date
 		updatedAt: now,
 		checkedAt: now
 	};
+}
+
+// Le stagioni appena scaricate (n → titoli) dentro la struttura com'è adesso: nel frattempo può essere stata cambiata a
+// mano, quindi si riempiono solo quelle di OMDb che ci sono ancora e che aspettavano gli episodi.
+export function fillOmdbSeasons(seasons, fetched) {
+	const waiting = new Set(missingOmdbSeasons(seasons));
+	return Object.entries(fetched).reduce((result, [n, titles]) => (waiting.has(Number(n)) ? withOmdbSeason(result, Number(n), titles) : result), seasons);
 }
 
 // Una stagione scaricata da OMDb entra nella struttura, se quella stagione non è stata scritta a mano.

@@ -2,7 +2,7 @@
 // all'apertura della scheda, completamento in sottofondo dei titoli già salvati e stagioni delle serie.
 // OMDb si chiama solo quando serve: ogni titolo costa una richiesta, poi i dettagli restano sul telefono.
 import { fetchOmdbDetails, fetchOmdbSeason, OmdbError, verifyOmdbKey } from './omdb.js';
-import { missingOmdbSeasons, structureFromOmdb, withOmdbSeason } from './series.js';
+import { fillOmdbSeasons, missingOmdbSeasons, progress, structureFromOmdb, watchedEpisodes } from './series.js';
 
 export const COMPLETION_INTERVAL_MS = 1000;
 export const COMPLETION_MAX_PER_SESSION = 100;
@@ -125,9 +125,28 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 	}
 
 	// Stagioni di una serie: con OMDb si costruisce la struttura da totalSeasons e si scaricano le stagioni richieste
-	// (di solito la prima e quella in corso; le altre quando si aprono). Una volta alla settimana, per le serie non
-	// finite, si ricontrolla se OMDb conosce stagioni nuove.
-	async function ensureSeasons(movieId, wanted = [1]) {
+	// (prima quelle che si vedono subito, poi con 'all' tutte le altre: senza, il totale degli episodi e "Completata"
+	// tenevano conto solo di quelle già aperte). Una volta alla settimana, per le serie non finite, si ricontrolla se OMDb
+	// conosce stagioni nuove. Le richieste per la stessa serie si mettono in fila, così nessuna stagione si chiede due volte.
+	const seasonQueue = new Map();
+	function ensureSeasons(movieId, wanted = [1]) {
+		const job = (seasonQueue.get(movieId) || Promise.resolve()).then(() => loadSeasons(movieId, wanted));
+		const settled = job.catch(() => {});
+		seasonQueue.set(movieId, settled);
+		settled.then(() => { if (seasonQueue.get(movieId) === settled) seasonQueue.delete(movieId); });
+		return job;
+	}
+
+	// Fino alla 1.1 una serie diventava "Completata" finite le sole stagioni scaricate: se quelle appena arrivate hanno
+	// episodi da vedere, e gli altri erano tutti visti, torna "In corso".
+	function wronglyFinished(state, movieId, before, after) {
+		if (state?.series?.get(movieId)?.status !== 'finished' || !missingOmdbSeasons(before).length) return false;
+		const watched = watchedEpisodes(state.viewings, movieId);
+		const known = progress(before, watched);
+		return known.total > 0 && known.remaining === 0 && progress(after, watched).remaining > 0;
+	}
+
+	async function loadSeasons(movieId, wanted) {
 		if (mode() !== 'full' || paused()) return false;
 		const state = getState();
 		let movie = state?.movies?.get(movieId);
@@ -143,20 +162,39 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 				const known = new Set(seasons.list.map(season => season.n));
 				const added = Array.from({ length: total }, (_, index) => index + 1).filter(n => !known.has(n))
 					.map(n => ({ n, episodes: 0, titles: null, source: 'omdb' }));
-				seasons = { ...seasons, list: [...seasons.list, ...added], omdbTotal: total, checkedAt: new Date().toISOString() };
+				// Le stagioni annunciate e trovate vuote si richiedono: intanto possono essere uscite.
+				const list = seasons.list.map(season => (season.source === 'omdb' && season.titles && !season.titles.length ? { ...season, titles: null } : season));
+				seasons = { ...seasons, list: [...list, ...added], omdbTotal: total, checkedAt: new Date().toISOString() };
 			}
 			if (!seasons) return false;
-			const missing = missingOmdbSeasons(seasons).filter(n => wanted.includes(n));
+			const missing = missingOmdbSeasons(seasons).filter(n => wanted === 'all' || wanted.includes(n));
+			const fetched = {};
+			let problem = null;
 			for (const n of missing) {
-				const { titles } = await fetchOmdbSeason(movieId, n, options());
-				seasons = withOmdbSeason(seasons, n, titles);
+				try {
+					fetched[n] = (await fetchOmdbSeason(movieId, n, options())).titles;
+				} catch (error) {
+					// Annunciata ma senza episodi (OMDb la conta e poi non la trova): si segna vuota. Per il resto (rete, limite)
+					// ci si ferma, ma le stagioni già arrivate si salvano.
+					if (error instanceof OmdbError && error.kind === 'not-found') fetched[n] = [];
+					else {
+						problem = error;
+						break;
+					}
+				}
 			}
-			if (seasons !== movie.seasons) {
-				await store.saveSeasons(movieId, seasons);
+			// La struttura si rilegge: mentre si scaricava può essere stata cambiata a mano.
+			const latest = getState()?.movies?.get(movieId)?.seasons;
+			const base = latest && latest !== movie.seasons ? latest : seasons;
+			const next = fillOmdbSeasons(base, fetched);
+			const changed = next !== latest;
+			if (changed) {
+				await store.saveSeasons(movieId, next);
+				if (wronglyFinished(getState(), movieId, base, next)) await store.setSeriesStatus(movieId, 'watching');
 				await onChange();
-				return true;
 			}
-			return false;
+			if (problem) await handleError(problem);
+			return changed;
 		} catch (error) {
 			if (!(error instanceof OmdbError && error.kind === 'not-found')) await handleError(error);
 			return false;

@@ -14,6 +14,7 @@ import { hydrateIcons } from './assets/js/icons.js';
 import { hideToast, showErrorToast, showToast } from './assets/js/toasts.js';
 import { addMeetingToCalendar } from './assets/js/calendar-file.js';
 import { initColorMode } from './assets/js/theme.js';
+import { initKeyboard } from './assets/js/keyboard.js';
 import { initNavigation, route, updateScrolled } from './assets/js/navigation.js';
 import { closeDialogNow, enableModals } from './assets/js/modals.js';
 import { enableSheetGestures } from './assets/js/sheet-gestures.js';
@@ -55,6 +56,7 @@ const getData = () => data;
 
 initColorMode();
 initNavigation();
+initKeyboard();
 // Indietro, dopo le finestre: i passaggi dell'onboarding, poi in Home esce dalla modifica della serata.
 initBackButton({ onBack: () => onboarding.handleBack() || (route() === 'home' && meetingActions.stopEditing()) });
 const { askConfirmation, openImageLightbox } = createDialogs();
@@ -87,11 +89,14 @@ const { infoButton, titleWithInfo, refreshMovieInfo, openMovieInfo } = createMov
 	renderMyViewings: movie => viewRenderer.renderMyViewings(movie),
 	// Gli episodi solo per le serie salvate: un risultato della ricerca non ancora aggiunto ha la scheda semplice, come i film.
 	renderSeries: movie => (data.movieById(movie.id) ? renderSeriesSection(movie, data.seriesOf(movie.id), { mode: data.mode }) : ''),
-	// All'apertura della scheda: dettagli da OMDb se mancano (la promessa tiene lo skeleton), e per le serie la prima
-	// stagione e quella in corso.
+	// All'apertura della scheda: dettagli da OMDb se mancano (la promessa tiene lo skeleton), e per le serie prima le
+	// stagioni che si vedono (la prima e quella in corso), poi le altre in sottofondo.
 	onShow: movie => {
 		const request = details.ensure(movie.id);
-		if (movie.type === 'series' && data.movieById(movie.id)) details.ensureSeasons(movie.id, [1, data.seriesOf(movie.id).next?.s || 1]);
+		if (movie.type === 'series' && data.movieById(movie.id)) {
+			details.ensureSeasons(movie.id, [1, data.seriesOf(movie.id).next?.s || 1]);
+			details.ensureSeasons(movie.id, 'all');
+		}
 		return details.isLoading(movie.id) ? request : null;
 	},
 	onVotesChanged: () => watchlist.updateWatchlistRows(),
@@ -400,6 +405,7 @@ window.addEventListener('hashchange', () => {
 	document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 	if (route() !== 'impostazioni') restoreNotice = null;
 	viewRenderer.resetHomePicks();
+	randomizer.stop();
 	randomizer.clearSelectedMovie();
 	render();
 	// Le viste sono simulate nella stessa pagina: senza questo, la nuova vista si apre all'altezza di quella precedente.

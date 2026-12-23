@@ -222,7 +222,7 @@ seasons: {
 }
 ```
 
-- **Modalità completa:** quando l'utente apre la sezione "Episodi" di una serie (o la segna come iniziata), l'app legge `totalSeasons` dai dettagli già scaricati e chiede a OMDb le stagioni una alla volta (`&Season=N`), **solo quando servono**: prima la stagione 1 e quella in corso, le altre quando si aprono. Ogni stagione costa una richiesta e poi resta sul telefono.
+- **Modalità completa:** quando l'utente apre la sezione "Episodi" di una serie (o la segna come iniziata), l'app legge `totalSeasons` dai dettagli già scaricati e chiede a OMDb le stagioni una alla volta (`&Season=N`), **solo quando servono**: prima la stagione 1 e quella in corso, poi tutte le altre in sottofondo (dalla 2.0: con stagioni ancora sconosciute il totale era sbagliato e la serie risultava finita troppo presto). Una stagione che OMDb annuncia ma non trova resta "In arrivo" e si ricontrolla una volta alla settimana. Ogni stagione costa una richiesta e poi resta sul telefono.
 - **Modalità light:** la struttura si inserisce a mano (sotto). I titoli degli episodi non ci sono, si vedono solo i numeri.
 - **Struttura personalizzata:** a volte OMDb conosce solo una parte della serie (per esempio una sola stagione, quando le stagioni sono quasi dieci). Nella sezione "Episodi" c'è sempre **"La struttura non è giusta?"**, che apre un piccolo editor:
   - "Numero di stagioni": un campo numerico.

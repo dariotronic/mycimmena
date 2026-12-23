@@ -23,11 +23,17 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 		window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 	}
 
+	// La Home in lettura è più corta del modulo: si riparte dall'alto, altrimenti la serata resta fuori dallo schermo.
+	function renderFromTop() {
+		render();
+		window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+	}
+
 	// Restituisce true se c'era una modifica aperta (il tasto Indietro la chiude prima di uscire dalla Home).
 	function stopEditing() {
 		if (!draft) return false;
 		draft = null;
-		render();
+		renderFromTop();
 		return true;
 	}
 
@@ -48,7 +54,7 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 			await store.savePlanned(next);
 			draft = null;
 			await loadData();
-			render();
+			renderFromTop();
 			showToast('meetingSaved', { past: next.date !== null && next.date < today() });
 			onPlannedSaved();
 		} catch (error) {
@@ -87,7 +93,7 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 			await store.completePlanned(today());
 			draft = null;
 			await loadData();
-			render();
+			renderFromTop();
 			showToast('meetingCompleted', { count });
 		} catch (error) {
 			showErrorToast(error);
@@ -101,7 +107,7 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 			await store.clearPlanned();
 			draft = null;
 			await loadData();
-			render();
+			renderFromTop();
 			showToast('meetingCleared');
 		} catch (error) {
 			showErrorToast(error);
