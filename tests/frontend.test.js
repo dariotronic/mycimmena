@@ -13,7 +13,9 @@ const APP_MODULES = [
 	'theme', 'navigation', 'dialogs', 'movie-info', 'undo', 'diary', 'meeting', 'randomizer', 'watchlist',
 	'search', 'review-editor', 'lightbox-zoom', 'store', 'posters', 'imdb', 'app-data', 'series', 'series-ui', 'details',
 	'omdb', 'onboarding', 'settings', 'key-setup', 'movie-picker', 'profile', 'backup', 'backup-ui', 'zip',
-	'watchlist-import', 'import-ui', 'updates', 'update-ui', 'feedback', 'feedback-ui', 'notifications', 'stats', 'stats-ui', 'history-import'
+	'watchlist-import', 'import-ui', 'updates', 'update-ui', 'feedback', 'feedback-ui', 'notifications', 'stats', 'stats-ui', 'history-import', 'app-info', 'back-button', 'calendar-file',
+	'cats', 'components', 'custom-select', 'date-picker', 'diary-view', 'domain', 'draw', 'hype', 'hype-zoom', 'icons', 'kept-heights',
+	'modals', 'poster-theme', 'poster-theme-ui', 'review-drafts', 'sanitize', 'settings-view', 'sheet-gestures', 'share', 'slot-sounds', 'toasts', 'views'
 ];
 const readAppScripts = () => ['../www/script.js', ...APP_MODULES.map(name => `../www/assets/js/${name}.js`)]
 	.map(path => readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -65,10 +67,36 @@ test('uses the Rome calendar day rather than UTC near midnight', () => {
 	assert.equal(today(new Date('2026-12-31T23:30:00Z')), '2027-01-01');
 });
 
-test('renders the evening form markup without patch artifacts', () => {
-	const html = makeViews({ isAuthorized: () => true }).renderMeetingForm();
-	assert.match(html, /<form id="calendar-form"/);
+test('edits the evening from the home on the same dark stage: labelled fields, a cross on every film, named actions', () => {
+	const movie = { id: 'tt1', title: 'Dune', year: 2021 };
+	const upcoming = { date: '2026-11-01', place: 'Cineforum', movies: [movie] };
+	const html = makeViews({
+		getData: () => ({ upcoming, viewings: [], movies: [] }),
+		getMeetingDraft: () => ({ date: '2026-11-02', place: 'Casa <b>' })
+	}).renderHome();
+	// Il modulo è il palco della serata, con lo sfondo della prima locandina.
+	assert.match(html, /<form id="meeting-form" class="home-hero meeting-form" autocomplete="off">\s*<div class="home-hero-backdrop"/);
+	assert.match(html, /<h2 id="home-title" class="eyebrow">Modifica la serata<\/h2>\s*<button id="cancel-meeting-edit" class="icon-button" type="button" aria-label="Esci dalla modifica senza salvare"/);
+	// La data col calendario dell'app (date-picker.js): campo nascosto e pulsante con la data per intero.
+	assert.match(html, /<label class="meeting-field-label" for="meeting-date-button">[\s\S]*?<span>Quando<\/span><\/label>\s*<div class="date-picker" data-date-picker/);
+	assert.match(html, /<input id="meeting-date" type="hidden" name="date" value="2026-11-02">[\s\S]*?<span class="date-picker-value">Lunedì 2 novembre 2026<\/span>/);
+	assert.doesNotMatch(html, /type="date"/);
+	assert.match(html, /<span>Dove<\/span><\/label>\s*<input id="meeting-place" class="detail-input" name="place" type="text" maxlength="120" value="Casa &lt;b&gt;"/);
+	assert.match(html, /<h3 class="meeting-films-title">In programma<\/h3>\s*<span class="meeting-films-count">1 titolo<\/span>/);
+	assert.match(html, /<input type="hidden" name="movieIds" value="tt1">/);
+	assert.match(html, /class="icon-button home-film-remove remove-scheduled-movie" data-movie-id="tt1"/);
+	assert.match(html, /<button class="button meeting-save" type="submit">[\s\S]*?<span>Salva serata<\/span><\/button>/);
+	assert.match(html, /id="complete-meeting"[\s\S]*?<span>Segna come vista<\/span>[\s\S]*id="clear-meeting" class="button secondary compact meeting-delete" type="button">[\s\S]*?<span>Elimina<\/span>/);
 	assert.doesNotMatch(html, /^\+/m);
+	// Nuova serata: niente da segnare o eliminare; senza titoli l'invito alla Watchlist e al Randomizer.
+	const fresh = makeViews({ getMeetingDraft: () => ({ date: '', place: '' }) }).renderHome();
+	assert.match(fresh, /<h2 id="home-title" class="eyebrow">Nuova serata<\/h2>/);
+	assert.doesNotMatch(fresh, /id="complete-meeting"|id="clear-meeting"|home-hero-backdrop|meeting-films-count/);
+	assert.match(fresh, /<div class="meeting-films-empty">[\s\S]*?href="#lista"[\s\S]*?href="#prossimi"/);
+	// Senza bozza la Home si legge, con la matita per entrare in modifica. Il vecchio indirizzo #serata resta valido.
+	const readOnly = makeViews({ getData: () => ({ upcoming, viewings: [], movies: [] }) }).renderHome();
+	assert.match(readOnly, /data-edit-meeting aria-label="Modifica la prossima serata"/);
+	assert.doesNotMatch(readOnly, /id="meeting-form"/);
 });
 
 test('renders the home appointment from injected state', () => {
@@ -93,13 +121,14 @@ test('confirmation dialog references only existing markup', () => {
 
 test('draws films weighted by the Hypometro, with filters and exclusions', async () => {
 	const draw = await import('../www/assets/js/draw.js');
-	const movie = (id, total, extra = {}) => ({ id, title: id, year: 2000, votes: { total, count: total ? 1 : 0, mine: null }, ...extra });
-	const alien = movie('Alien', 3);
+	const movie = (id, hype, extra = {}) => ({ id, title: id, year: 2000, votes: { total: hype, count: 1, mine: hype }, ...extra });
+	const alien = movie('Alien', 2);
 	const thing = movie('Thing', 0, { type: 'series' });
 	const dune = movie('Dune', 1);
-	// Una pallina per film più una per punto: 4, 1 e 2 su 7.
+	// Ogni livello in più dell'Hypometro raddoppia la probabilità: pesi 4, 1 e 2 su 7.
 	assert.equal(draw.drawWeight(alien, true), 4);
 	assert.equal(draw.drawWeight(thing, true), 1);
+	assert.equal(draw.drawWeight(movie('Molto', 5), true) / draw.drawWeight(movie('Tanto', 4), true), 2);
 	assert.equal(draw.drawWeight(alien, false), 1);
 	const chances = draw.drawChances([alien, thing, dune], true);
 	assert.deepEqual(chances.map(({ movie: item, chance }) => [item.id, Number(chance.toFixed(4))]), [['Alien', 0.5714], ['Dune', 0.2857], ['Thing', 0.1429]]);
@@ -113,6 +142,12 @@ test('draws films weighted by the Hypometro, with filters and exclusions', async
 	assert.deepEqual(pool({ type: 'series' }), ['Thing']);
 	assert.equal('addedBy' in draw.DEFAULT_DRAW_FILTERS, false);
 	assert.deepEqual(pool({ minVotes: 1 }), ['Alien', 'Dune']);
+	// Hypometro massimo: solo i meno attesi; null = nessun tetto.
+	assert.deepEqual(pool({ maxVotes: 0 }), ['Thing']);
+	assert.deepEqual(pool({ maxVotes: null }), ['Alien', 'Thing', 'Dune']);
+	// Con un minimo o un massimo restano i titoli votati: quelli senza voto si cercano con "Da votare".
+	assert.equal(draw.matchesVotes({ votes: { total: 0, count: 0, mine: null } }, { maxVotes: 3 }), false);
+	assert.deepEqual(pool({ minVotes: 1, maxVotes: 1 }), ['Dune']);
 	assert.deepEqual(draw.drawPool([alien, thing, dune], { excluded: new Set(['Dune']) }).map(item => item.id), ['Alien', 'Thing']);
 	assert.equal(draw.formatChance(0.5714), '57%');
 	assert.equal(draw.formatChance(0.0083), '0,8%');
@@ -134,18 +169,25 @@ test('shows the randomizer options, a big spin button and the odds of every film
 	assert.match(html, /id="exclude-picked"[^>]*aria-label="Escludi e rigira"/);
 	assert.match(html, /<p class="filter-label">Calibrazione<\/p>[\s\S]*?id="randomizer-weighted" class="switch" type="checkbox" role="switch" data-randomizer-control checked/);
 	assert.doesNotMatch(html, /data-randomizer-filter="addedBy"|Aggiunto da/);
-	assert.match(html, /id="randomizer-min-votes" type="range" min="0" max="3"/);
+	// Un solo cursore per l'Hypometro, con lo switch minimo/massimo; il valore sta sopra il cursore.
+	assert.match(html, /data-votes-mode="min" data-randomizer-control aria-pressed="true"[\s\S]*?data-votes-mode="max" data-randomizer-control aria-pressed="false"/);
+	assert.match(html, /<output id="randomizer-votes-value"[^>]*>[^<]*<\/output>\s*<input id="randomizer-votes" type="range" min="0" max="3" step="1" value="0"/);
+	assert.equal(views.votesFilterLabel({ votesMode: 'max', minVotes: 0, maxVotes: 1 }), views.maxVotesLabel(1));
+	assert.equal(views.maxVotesLabel(null), 'Tutti');
+	assert.equal(views.votesSliderValue({ votesMode: 'max', minVotes: 0, maxVotes: null }, 5), 5);
 	// La slot non è una regione aria-live; il film estratto non ha toast, scartarlo sì.
 	assert.doesNotMatch(html, /id="roulette"[^>]*aria-live/);
 	assert.equal(TOASTS.filmPicked, undefined);
 	assert.equal(toastMessage('movieExcluded', { title: 'Alien (1979)' }), 'Scartato: Alien (1979)');
-	// Il conteggio sta sopra la slot, le probabilità sotto; su mobile le opzioni si aprono in un modale.
+	// Il conteggio sta sopra la slot; opzioni e probabilità si aprono in un foglio.
 	assert.ok(html.indexOf('id="randomizer-count"') < html.indexOf('id="roulette"'));
 	assert.ok(html.indexOf('id="randomizer-odds"') > html.indexOf('id="roulette"'));
 	assert.match(html, /id="randomizer-filter-open"[^>]*aria-controls="randomizer-filter-dialog" aria-pressed="false"/);
 	assert.match(html, /<dialog id="randomizer-filter-dialog"/);
+	assert.match(html, /id="randomizer-odds-open"[^>]*aria-controls="randomizer-odds-dialog"/);
+	assert.match(html, /<dialog id="randomizer-odds-dialog"/);
 	assert.match(views.renderRandomizerCount(), /<strong>2<\/strong> titoli in gioco · 1 escluso <button id="restore-excluded"/);
-	assert.match(views.renderRandomizerOdds(), /Alien \(1979\)<\/span>[\s\S]*?80%[\s\S]*?The Thing \(1982\)<\/span>[\s\S]*?20%/);
+	assert.match(views.renderRandomizerOdds(), /Alien \(1979\)<\/span>[\s\S]*?89%[\s\S]*?The Thing \(1982\)<\/span>[\s\S]*?11%/, '3 livelli di distacco: 8 contro 1');
 	assert.equal(views.randomizerFiltered({ weighted: false, filters: { type: '', minVotes: 0 } }), true);
 });
 
@@ -239,16 +281,16 @@ test('provides an accessible, persisted color-mode switch for desktop and touch 
 	assert.match(readFileSync(new URL('../www/assets/js/boot.js', import.meta.url), 'utf8'), /localStorage\.getItem\('mycimmena-color-mode'\)/);
 	assert.match(script, /localStorage\.setItem\(COLOR_MODE_KEY/);
 	assert.match(styles, /:root\[data-theme="night"\]/);
-	assert.match(styles, /--paper: #141114;/);
+	assert.match(styles, /--paper: #0e0d0c;/);
 });
 
 test('keeps the settings route in touch navigation; the evening lives in Home', () => {
 	const page = readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
 	const touchNav = page.match(/<nav class="touch-nav"[\s\S]*?<\/nav>/)?.[0];
 	assert.ok(touchNav);
-	const items = [...touchNav.matchAll(/data-route="([^"]+)"|class="touch-nav-home"|data-theme-toggle/g)]
-		.map(([, route]) => route || 'home');
-	assert.deepEqual(items, ['prossimi', 'diario', 'lista', 'impostazioni', 'home']);
+	const items = [...touchNav.matchAll(/data-route="([^"]+)"/g)].map(match => match[1]);
+	assert.deepEqual(items, ['home', 'prossimi', 'diario', 'lista', 'impostazioni']);
+	assert.deepEqual([...touchNav.matchAll(/class="touch-nav-label" aria-hidden="true">([^<]+)</g)].map(match => match[1]), ['Home', 'Random', 'Diario', 'Watchlist', 'Impostazioni']);
 	assert.doesNotMatch(touchNav, / hidden>/);
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
 	assert.match(styles, /\.touch-nav \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
@@ -277,18 +319,16 @@ test('keeps disabled icon buttons visibly inactive without hover lift', () => {
 	assert.match(styles, /\.icon-button\.small:disabled, \.icon-button\.small:disabled:hover \{[^}]*background: transparent;/);
 });
 
-test('matches watchlist secondary icon hover for review and info controls without lifting', () => {
+test('keeps the hover of icon buttons, review and info controls flat, without lifting', () => {
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
-	assert.match(styles, /\.button\.secondary\.icon-only:hover:not\(:disabled\) \{ background: var\(--clay-wash-subtle\); color: var\(--rust\); border-color: transparent; \}/);
-	assert.match(styles, /\.review-toggle:hover:not\(:disabled\), \.movie-info-trigger:hover:not\(:disabled\) \{ background: var\(--clay-wash-subtle\); border-color: transparent; color: var\(--rust\); transform: none; box-shadow: none; \}/);
+	assert.match(styles, /\.button\.icon-only:hover:not\(:disabled\) \{ background: var\(--surface-2\); color: var\(--ink\); \}/);
+	assert.match(styles, /\.review-toggle:hover:not\(:disabled\), \.movie-info-trigger:hover:not\(:disabled\) \{ background: var\(--surface-2\); color: var\(--ink\); \}/);
 });
 
-test('adds the back-to-top button to the watchlist and diary only', () => {
-	const movie = { id: 'tt1', title: 'Alien' };
-	const views = makeViews({ getData: () => ({ upcoming: null, movies: [], viewings: [{ id: 'v1', movieId: 'tt1', date: '2026-10-20', rating: null, movie }] }) });
-	assert.match(views.renderMovieList(), /id="back-to-top".*aria-label="Torna su"/);
-	assert.match(views.renderDiary(), /id="back-to-top".*aria-label="Torna su"/);
-	assert.doesNotMatch(views.renderHome(), /id="back-to-top"/);
+test('goes back to the top by tapping the active item of the bottom bar, without a floating button', () => {
+	assert.doesNotMatch(makeViews().renderMovieList(), /back-to-top/);
+	const navigation = readFileSync(new URL('../www/assets/js/navigation.js', import.meta.url), 'utf8');
+	assert.match(navigation, /window\.scrollTo\(\{ top: 0, behavior: /);
 });
 
 test('hides watchlist and sorting as soon as OMDb mode opens', () => {
@@ -299,51 +339,35 @@ test('hides watchlist and sorting as soon as OMDb mode opens', () => {
 });
 
 test('renders the persisted watchlist layout and cards-per-row setting', () => {
-	const html = makeViews({
-		getWatchlistCardsPerRow: () => 5,
-		getWatchlistMobileCardsPerRow: () => 2,
-		getWatchlistView: () => 'cards'
-	}).renderMovieList();
-	assert.match(html, /class="list-stack movie-list" data-view="cards" data-mobile-cards-per-row="2" style="--cards-per-row: 5; --mobile-cards-per-row: 2"/);
+	const html = makeViews({ getWatchlistMobileCardsPerRow: () => 2, getWatchlistView: () => 'cards' }).renderMovieList();
+	assert.match(html, /class="list-stack movie-list" data-view="cards" data-mobile-cards-per-row="2" style="[^"]*--mobile-cards-per-row: 2"/);
 });
 
-test('provides a mobile-only two-or-three-card switch independent of the desktop slider', () => {
-	const html = makeViews({
-		getWatchlistCardsPerRow: () => 5,
-		getWatchlistMobileCardsPerRow: () => 3,
-		getWatchlistView: () => 'cards'
-	}).renderMovieList();
+test('provides a two-or-three-card switch for the grid view', () => {
+	const html = makeViews({ getWatchlistMobileCardsPerRow: () => 3, getWatchlistView: () => 'cards' }).renderMovieList();
 	assert.match(html, /data-mobile-cards-per-row="3"/);
 	const page = readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
-	assert.match(page, /id="watchlist-card-count" type="range" min="2" max="6"/);
-	assert.match(page, /class="sort-switch mobile-card-count-switch" role="group" aria-label="Cards per riga su mobile"/);
 	assert.match(page, /data-mobile-cards="2" aria-pressed="false">2 per riga/);
 	assert.match(page, /data-mobile-cards="3" aria-pressed="true">3 per riga/);
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
-	assert.match(styles, /\.movie-list\[data-view="cards"\] \{ grid-template-columns: repeat\(var\(--mobile-cards-per-row, 3\), minmax\(0, 1fr\)\); \}/);
-	assert.match(styles, /\.desktop-card-count-control \{ display: none; \}/);
+	assert.match(styles, /\.movie-list\[data-view="cards"\] \{ grid-template-columns: repeat\(var\(--mobile-cards-per-row, 3\), minmax\(0, 1fr\)\);/);
 	assert.match(styles, /\.mobile-card-count-switch \{ display: flex; \}/);
-	assert.match(styles, /\.movie-list\[data-view="cards"\]\[data-mobile-cards-per-row="3"\] \.movie-info-trigger \{ display: none; \}/);
 });
 
-test('renders cards with only the poster and evenly spaced action controls', () => {
-	const views = makeViews({
-		getData: () => ({
-			upcoming: null,
-			archive: [],
-			movies: [{ id: 'tt1', title: 'Alien', year: 1979 }]
-		}),
-		getWatchlistView: () => 'cards',
-		isAuthorized: () => true,
-		infoButton: () => '<button class="movie-info-trigger"></button>',
-		poster: () => '<img class="movie-poster">'
-	});
-	const html = views.renderMovieRows();
-	assert.match(html, /<button class="movie-poster-trigger movie-card-poster" data-movie-id="tt1" type="button" aria-label="Apri i dettagli di Alien"><img class="movie-poster"><\/button>\s*<div class="movie-actions">/);
-	assert.doesNotMatch(html, /movie-title|movie-director|movie-year/);
-	assert.match(html, /movie-info-trigger/);
-	assert.match(html, /remove-movie/);
-	assert.match(html, /schedule-movie/);
+test('renders cards with the poster and its badges, year and title below, actions in the ⋮ menu', () => {
+	const movies = [{ id: 'tt1', title: 'Alien', year: 1979 }, { id: 'tt2', title: 'Heat', year: 1995, hype: 5, votes: { total: 5, count: 1, mine: 5 } }];
+	const options = { getWatchlistView: () => 'cards', infoButton: () => '<button class="movie-info-trigger"></button>', poster: () => '<img class="movie-poster">' };
+	const html = makeViews({ ...options, getData: () => ({ upcoming: null, viewings: [], movies }) }).renderMovieRows();
+	assert.match(html, /<article class="movie-row movie-card" data-movie-id="tt1">/);
+	assert.match(html, /<div class="movie-card-poster-wrap">\s*<button class="movie-poster-trigger movie-card-poster" data-movie-id="tt1" type="button" aria-label="Apri i dettagli di Alien"><img class="movie-poster"><\/button>/);
+	assert.match(html, /<h2 class="movie-title">Alien<\/h2>\s*<p class="movie-card-meta"><span>1979<\/span><\/p>/);
+	assert.doesNotMatch(html, /movie-director|class="movie-year"|movie-card-badge/);
+	// L'emoji dell'Hypometro sta sulla locandina; senza voto niente bolla.
+	assert.equal((html.match(/movie-card-hype/g) || []).length, 1);
+	assert.match(html.slice(html.indexOf('data-movie-id="tt2"')), /<span class="movie-card-hype"><span class="vote-marker"[^>]*><span aria-hidden="true">🔥<\/span>/);
+	assert.match(html, /class="icon-button small movie-row-menu" data-movie-menu="tt1"/);
+	const scheduled = makeViews({ ...options, getData: () => ({ upcoming: { date: '2099-01-01', place: 'Cinema', movies: [movies[0]] }, viewings: [], movies }) }).renderMovieRows();
+	assert.match(scheduled, /<span class="movie-card-badge">In programma<\/span>/);
 });
 
 test('makes posters open movie details in home, diary, randomizer, and list views', () => {
@@ -362,23 +386,22 @@ test('makes posters open movie details in home, diary, randomizer, and list view
 	assert.match(script, /posterButton\(movie, 'pending-movie-poster', 'pending-movie-poster-trigger'\)/);
 });
 
-test('uses the sort switch padding inside watchlist cards', () => {
+test('lays out watchlist cards without a frame, with the menu as their only button', () => {
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
-	assert.match(styles, /\.sort-switch \{[^}]*padding: 4px;/);
-	assert.match(styles, /\.movie-list\[data-view="cards"\] \.movie-row \{[^}]*padding: 4px;/);
-	assert.match(styles, /\.movie-row \{[^}]*padding: 4px;/);
-	assert.match(styles, /\.movie-row \{ grid-template-columns: 60px minmax\(0, 1fr\) 34px; gap: 10px; padding: 4px; \}/);
+	assert.match(styles, /\.movie-card \{[^}]*padding: 0; border-radius: 0; background: transparent; \}/);
+	assert.match(styles, /\.movie-actions:has\(\.movie-row-menu\) \.movie-info-trigger \{ display: none; \}/);
+	assert.match(styles, /\.movie-row-menu \{ display: inline-grid; \}/);
 });
 
-test('stretches row-view posters to the full card height', () => {
+test('gives row-view posters a fixed size on phones', () => {
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
-	assert.match(styles, /\.movie-row \.movie-poster \{ width: 64px; height: auto; min-height: 92px; align-self: stretch; \}/);
-	assert.match(styles, /\.movie-row \.movie-poster \{ width: 60px; min-height: 86px; \}/);
+	assert.match(styles, /\.movie-list\[data-view="list"\] \.movie-row \.movie-poster \{ width: 60px; height: 90px; min-height: 90px; \}/);
 });
 
-test('stretches posters across cards on home, calendar, archive, search and queue', () => {
+test('stretches posters across cards on home, diary and search; queued films get a small fixed poster', () => {
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
-	for (const selector of ['.home-movie-poster', '.calendar-film-poster', '.archive-film-poster', '.search-result .movie-poster', '.pending-movie-poster']) {
+	assert.match(styles, /\.pending-movie-poster \{ display: block; width: 34px; height: 50px;/);
+	for (const selector of ['.home-movie-poster', '.archive-film-poster', '.search-result .movie-poster']) {
 		const rule = styles.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{[^}]*\\}`))?.[0];
 		assert.ok(rule, `Missing poster rule for ${selector}`);
 		assert.match(rule, /height: auto;/);
@@ -387,36 +410,26 @@ test('stretches posters across cards on home, calendar, archive, search and queu
 	}
 });
 
-test('stacks archive film info and review actions in a right-side column', () => {
+test('keeps the diary actions in a narrow right-side column', () => {
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
-	assert.match(styles, /\.archive-film-row \{[^}]*grid-template-columns: 72px minmax\(0, 1fr\) 30px;/);
+	assert.match(styles, /\.archive-film-row \{[^}]*grid-template-columns: 72px minmax\(0, 1fr\) 34px;/);
 	assert.match(styles, /\.archive-film-actions \{ display: flex; flex-direction: column; align-self: stretch; align-items: center; justify-content: space-evenly;/);
-	assert.match(styles, /\.archive-film-actions \.icon-button\.small \.material-icons-outlined \{[^}]*transform: translateX\(-1px\);/);
-	assert.match(styles, /\.archive-film-row \{ grid-template-columns: 58px minmax\(0, 1fr\) 30px; gap: 13px; \}/);
+	assert.match(styles, /\.archive-film-row \{ grid-template-columns: 60px minmax\(0, 1fr\) auto; gap: 12px;/);
 });
 
-test('uses compact row-card padding, preserves archive spacing and removes empty queue space', () => {
+test('runs search results and the diary edge to edge on phones, with the queue above the bottom bar', () => {
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
-	for (const selector of ['.home-film-row', '.calendar-film-row', '.search-result', '.pending-additions-panel', '.pending-movie-row']) {
-		const rule = styles.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{[^}]*\\}`))?.[0];
-		assert.ok(rule, `Missing card rule for ${selector}`);
-		assert.match(rule, /padding: 4px;/);
-	}
-	assert.match(styles, /\.home-film-row \{[^}]*padding: 4px; \}/);
-	assert.match(styles, /\.calendar-film-row \{[^}]*padding: 4px; \}/);
-	assert.match(styles, /\.archive-entry \{ padding: 24px;/);
-	assert.match(styles, /\.archive-entry \{ padding: 18px; \}/);
-	assert.match(styles, /\.search-result \{[^}]*padding: 4px;/);
-	assert.match(styles, /\.pending-additions-panel \{[^}]*margin: 22px 0 0;/);
+	assert.match(styles, /\.search-results \{ width: auto; gap: 0; margin: 14px -16px 0; border-block: 1px solid var\(--line\); background: var\(--surface\); \}/);
+	assert.match(styles, /\.archive-entry \{ margin: 0 -16px; padding: 0 16px 14px; border-radius: 0; \}/);
+	assert.match(styles, /#pending-additions \{ bottom: calc\(70px \+ env\(safe-area-inset-bottom\)\); \}/);
 	// Il messaggio di stato della coda è passato ai toast: niente riga vuota nella griglia.
 	assert.doesNotMatch(styles, /pending-additions-status/);
-	assert.match(styles, /\.pending-additions-panel \{[^}]*padding: 4px;/);
-	assert.match(styles, /\.pending-movie-row \{[^}]*padding: 4px;/);
+	assert.match(readFileSync(new URL('../www/assets/js/views.js', import.meta.url), 'utf8'), /<div id="pending-additions" data-toast-avoid hidden><\/div>/);
 });
 
 test('styles missing queued-film posters like search-result placeholders', () => {
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
-	assert.match(styles, /\.movie-poster\.placeholder, \.pending-movie-poster\.placeholder \{ display: grid; place-items: center; color: var\(--clay\); font-family: Spectral, serif; font-size: 1\.7rem; border-radius: var\(--radius-sm\); \}/);
+	assert.match(styles, /\.movie-poster\.placeholder, \.pending-movie-poster\.placeholder,[^{]*\{ display: grid; place-items: center; color: var\(--clay\); font-family: var\(--font-display\); font-size: 1\.7rem;/);
 });
 
 test('uses matching queue action icons and allows clearing all queued movies', () => {
@@ -454,10 +467,10 @@ test('uses matching queue action icons and allows clearing all queued movies', (
 	const markup = source.slice(source.indexOf('function renderPendingAdditions() {'), start);
 	assert.match(markup, /class="button secondary icon-only remove-pending-movie"/);
 	assert.match(markup, /id="clear-pending-movies" class="button secondary icon-only"/);
-	assert.match(markup, /id="commit-pending-movies" class="button icon-only"/);
+	assert.match(markup, /id="commit-pending-movies" class="button pending-commit"[^>]*>\s*\$\{icon\('done_all'\)\}<span>Aggiungi<\/span>/);
 	assert.match(markup, /class="pending-additions-actions"/);
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
-	assert.match(styles, /grid-template-areas: "header" "list" "actions";/);
+	assert.match(styles, /grid-template-areas: "header actions" "list list";/);
 	assert.match(styles, /\.pending-additions-actions \{ grid-area: actions;[^}]*justify-content: flex-end;/);
 });
 
@@ -640,8 +653,12 @@ test('sorts the watchlist by personal hype, filters by a minimum level and shows
 	assert.deepEqual(order(sorted), ['Beta', 'Alfa', 'Delta', 'Gamma']);
 	assert.match(sorted, /<span aria-hidden="true">🔥<\/span><span class="visually-hidden">Hypometro: Non vedo l’ora \(5 su 5\)<\/span>/);
 	assert.doesNotMatch(sorted, /🍿|membri/);
-	const filtered = makeViews({ getData: () => data, getMovieSort: () => 'votes-desc', getWatchlistMinVotes: () => 3 }).renderMovieRows();
-	assert.deepEqual(order(filtered), ['Beta', 'Alfa']);
+	const filtered = filter => order(makeViews({ getData: () => data, getMovieSort: () => 'votes-desc', getWatchlistVotesFilter: () => ({ votesMode: 'min', minVotes: 0, maxVotes: null, ...filter }) }).renderMovieRows());
+	assert.deepEqual(filtered({ minVotes: 3 }), ['Beta', 'Alfa']);
+	assert.deepEqual(filtered({ votesMode: 'max', maxVotes: 3 }), ['Alfa', 'Delta']);
+	const mine = value => order(makeViews({ getData: () => data, getMovieSort: () => 'votes-desc', getWatchlistMyVote: () => value }).renderMovieRows());
+	assert.deepEqual(mine('todo'), ['Gamma']);
+	assert.deepEqual(mine('done'), ['Beta', 'Alfa', 'Delta']);
 	assert.equal(makeViews().minVotesLabel(3), 'Almeno 😃');
 });
 

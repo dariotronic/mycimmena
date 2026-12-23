@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { contrast, decorations, maxChroma, oklchToHex, posterColors, posterPalette, rgbToOklch } from '../www/assets/js/poster-theme.js';
-import { themeForPixels } from '../www/assets/js/poster-theme-ui.js';
+import { contrast, maxChroma, oklchToHex, posterColors, posterPalette, rgbToOklch } from '../www/assets/js/poster-theme.js';
+import { POSTER_THEME_VERSION, themeForPixels } from '../www/assets/js/poster-theme-ui.js';
 
 // Locandina finta: `parts` = [[r, g, b], quota] in ordine, su 48 × 72 pixel; il resto nero.
 function poster(parts) {
@@ -29,7 +29,8 @@ test('takes the red as accent and the small but striking blue as secondary (Sona
 	assert.ok(near(accent.H, 28), `accento rosso, non ${accent.H}`);
 	assert.ok(secondary && near(secondary.H, 265, 30), 'il blu del pesce entra come secondario');
 	const day = posterPalette({ accent, secondary }, 'day');
-	assert.ok(near(hueOf(day['--apricot']), secondary.H, 30), 'il secondario prende il posto dell’ambra');
+	assert.ok(near(hueOf(day['--accent']), 28), 'l’accento dei pulsanti è il rosso');
+	assert.ok(near(hueOf(day['--loader-accent']), secondary.H, 30), 'il secondario resta nei dettagli');
 });
 
 test('lets the most vivid color win over a larger dull one (Blade Runner)', () => {
@@ -42,31 +43,36 @@ test('lets the most vivid color win over a larger dull one (Blade Runner)', () =
 test('keeps the app colors for a black and white poster (Get Out)', () => {
 	const getOut = poster([[[240, 240, 240], 0.5], [[120, 120, 120], 0.3]]);
 	assert.deepEqual([posterColors(getOut).accent, posterColors(getOut).secondary], [null, null]);
-	assert.deepEqual(themeForPixels('tt5052448', getOut), { v: 1, movieId: 'tt5052448', none: true });
+	assert.deepEqual(themeForPixels('tt5052448', getOut), { v: 2, movieId: 'tt5052448', none: true });
 });
 
-test('builds readable day and night palettes, decorations included, for any accent', () => {
+test('builds a readable accent for day, night and the dark stages, whatever the poster', () => {
+	const paper = { day: ['#f4f2ee', '#ffffff'], night: ['#0e0d0c', '#181614', '#24211e'] };
 	for (const H of [0, 30, 60, 110, 150, 200, 250, 300]) {
 		for (const C of [0.05, 0.12, 0.25]) {
-			const day = posterPalette({ accent: { H, C } }, 'day');
-			const night = posterPalette({ accent: { H, C } }, 'night');
-			assert.ok(contrast(day['--rust'], day['--paper']) >= 4.5, `accento giorno H${H} C${C}`);
-			assert.ok(contrast(night['--rust'], night['--paper']) >= 4.5, `accento notte H${H} C${C}`);
-			assert.ok(contrast(day['--ink'], day['--paper']) >= 12 && contrast(night['--ink'], night['--paper']) >= 12, 'testo');
-			assert.ok(contrast(day['--muted'], day['--paper']) >= 4.5 && contrast(night['--muted'], night['--paper']) >= 4.5, 'testo secondario');
+			for (const mode of ['day', 'night']) {
+				const palette = posterPalette({ accent: { H, C } }, mode);
+				const label = `${mode} H${H} C${C}`;
+				assert.ok(contrast(palette['--accent'], palette['--on-accent']) >= 4.5, `scritta sui pulsanti, ${label}`);
+				assert.ok(contrast(palette['--stage-accent'], palette['--stage-on-accent']) >= 4.5, `scritta sul dado, ${label}`);
+				for (const background of paper[mode]) assert.ok(contrast(palette['--rust'], background) >= 4.5, `testo d'accento su ${background}, ${label}`);
+				assert.ok(contrast(palette['--stage-rust'], '#1f1b18') >= 4.5, `testo d'accento sul palco, ${label}`);
+			}
 		}
 	}
-	const palette = posterPalette({ accent: { H: 28, C: 0.18 }, secondary: { H: 250, C: 0.1 } }, 'day');
-	assert.match(palette['--deco-circles'], /^url\("data:image\/svg\+xml,.*%23[0-9a-f]{6}/);
-	assert.equal(decorations({ rust: '#aa2726', apricot: '#83bdf4', clay: '#8c6a6a' })['--deco-wave'].includes('%238c6a6a'), true);
+	// I neutri restano quelli di myCimmena: cambia solo l'accento.
+	assert.equal('--paper' in posterPalette({ accent: { H: 28, C: 0.18 } }, 'day'), false);
 });
 
 test('applies the saved palette before the first paint and follows day and night', () => {
 	const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 	assert.match(read('../www/assets/js/boot.js'), /localStorage\.getItem\('mycimmena-poster-theme'\)/);
 	assert.match(read('../www/assets/js/theme.js'), /new CustomEvent\('colormodechange'/);
-	assert.match(read('../www/style.css'), /background-image:\s*var\(--deco-circles\),\s*var\(--deco-wave\),/);
-	assert.match(read('../www/assets/js/views.js'), /data-poster-theme-switch>/);
+	// Le palette della versione vecchia (tutto il tema rosso) non si applicano: il numero in boot.js è quello del modulo.
+	assert.match(read('../www/assets/js/boot.js'), new RegExp(`posterTheme\\.v === ${POSTER_THEME_VERSION} `));
+	// Spenti finché non li si accende: il blu è il colore di myCimmena.
+	assert.match(read('../www/assets/js/poster-theme-ui.js'), /posterTheme !== true/);
+	assert.match(read('../www/assets/js/settings-view.js'), /attributes: 'data-poster-theme-switch'/);
 });
 
 test('binds the settings switch to the button only, never to the page that carries the poster theme', () => {

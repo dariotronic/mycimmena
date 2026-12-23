@@ -5,6 +5,7 @@ import { showErrorToast, showToast } from './toasts.js';
 import { bindKeySetup, renderKeySetup } from './key-setup.js';
 import { bindMoviePicker } from './movie-picker.js';
 import { profileValues } from './profile.js';
+import { setSettingsGroupOpen } from './settings-view.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -30,6 +31,7 @@ export function createSettings({ store, details, getData, refresh, onProfileSave
 		keyDialog.showModal();
 	}
 	document.getElementById('omdb-key-close').addEventListener('click', () => keyDialog.close());
+	keyDialog.addEventListener('click', event => event.target === keyDialog && keyDialog.close());
 	keyDialog.addEventListener('close', () => {
 		unbindKey();
 		keyBody.innerHTML = '';
@@ -85,6 +87,8 @@ export function createSettings({ store, details, getData, refresh, onProfileSave
 		// Il film scelto entra nel catalogo; nel profilo va con "Salva il profilo", insieme al resto (prima si salvava
 		// subito e la pagina, ridisegnata, perdeva quello che si stava scrivendo).
 		bindMoviePicker(form, { onPick: movie => store.saveMovie(movie) });
+		// I gruppi aperti restano aperti quando la pagina si ridisegna dopo un salvataggio.
+		document.querySelectorAll('[data-settings-group]').forEach(group => group.addEventListener('toggle', () => setSettingsGroupOpen(group.dataset.settingsGroup, group.open)));
 		document.querySelectorAll('[data-settings-mode]').forEach(button => button.addEventListener('click', () => setMode(button.dataset.settingsMode)));
 		document.querySelector('[data-open-key]')?.addEventListener('click', openKeyDialog);
 	}

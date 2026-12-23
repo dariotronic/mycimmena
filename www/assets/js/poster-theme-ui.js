@@ -1,11 +1,13 @@
-// Colori dal film del cuore (Impostazioni → Aspetto): la locandina salvata sul telefono dà accento, secondario e il resto
-// della palette (poster-theme.js), per il tema chiaro e per quello scuro. Si calcola una volta per film e si tiene in
-// localStorage, così boot.js la applica prima del primo disegno (niente lampo rosso all'apertura).
+// Colori dal film del cuore (Impostazioni → Aspetto, spenti finché non li si accende): la locandina salvata sul telefono
+// dà l'accento al posto del blu di myCimmena (poster-theme.js), per il tema chiaro e per quello scuro. Si calcola una
+// volta per film e si tiene in localStorage, così boot.js lo applica prima del primo disegno (niente lampo blu
+// all'apertura).
 import { posterColors, posterPalette } from './poster-theme.js';
 
 export const POSTER_THEME_KEY = 'mycimmena-poster-theme';
-// Si alza quando cambia il calcolo dei colori: le palette salvate con un numero diverso si rifanno.
-export const POSTER_THEME_VERSION = 1;
+// Si alza quando cambia il calcolo dei colori: le palette salvate con un numero diverso si rifanno. Il numero è scritto
+// anche in boot.js, che non può importare moduli.
+export const POSTER_THEME_VERSION = 2;
 const SAMPLE_WIDTH = 48;
 const SAMPLE_HEIGHT = 72;
 
@@ -49,7 +51,6 @@ export function themeForPixels(movieId, pixels) {
 
 export function createPosterTheme({ store, getData }) {
 	const root = document.documentElement;
-	const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 	let applied = [];
 	let working = null;
 
@@ -67,14 +68,13 @@ export function createPosterTheme({ store, getData }) {
 		for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
 		applied = Object.keys(vars);
 		root.dataset.posterThemeMovie = theme.movieId;
-		if (themeColorMeta) themeColorMeta.content = vars['--paper'];
 	}
 
 	// Dopo ogni lettura dei dati e quando arriva una locandina: se serve, ricalcola; altrimenti riapplica quello salvato.
 	async function sync() {
 		const data = getData();
 		const favorite = data.favorite;
-		if (data.settings?.posterTheme === false || !favorite) {
+		if (data.settings?.posterTheme !== true || !favorite) {
 			writeSaved(null);
 			clear();
 			return;

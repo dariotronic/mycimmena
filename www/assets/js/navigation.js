@@ -1,39 +1,20 @@
-// Navigazione: vista corrente, menu e "torna su".
+// Navigazione: vista corrente, vetro dell'intestazione quando la pagina scorre e ritorno in cima dalla barra in basso.
 
 export const route = () => (location.hash.replace(/^#\/?/, '') || 'home');
 
-export function updateBackToTopButton() {
-	const button = document.getElementById('back-to-top');
-	if (button) button.hidden = window.scrollY <= 300;
+// L'intestazione della pagina resta in alto: appena il contenuto ci scorre sotto prende lo sfondo (style.css).
+export function updateScrolled() {
+	document.documentElement.classList.toggle('is-scrolled', window.scrollY > 4);
 }
 
-export function createNavigation({ app }) {
-	const menu = document.getElementById('site-menu');
-	const menuToggle = document.getElementById('menu-toggle');
-	window.addEventListener('scroll', updateBackToTopButton, { passive: true });
-	app.addEventListener('click', event => {
-		if (event.target.closest('#back-to-top')) window.scrollTo({ top: 0, behavior: 'smooth' });
+export function initNavigation() {
+	window.addEventListener('scroll', updateScrolled, { passive: true });
+	// Toccare la voce già attiva della barra in basso riporta in cima alla pagina (l'hash non cambia, quindi la pagina
+	// non si ridisegna).
+	document.querySelector('.touch-nav').addEventListener('click', event => {
+		const link = event.target.closest('a[aria-current="page"]');
+		if (!link || (link.getAttribute('href') !== location.hash && !(route() === 'home' && !location.hash))) return;
+		event.preventDefault();
+		window.scrollTo({ top: 0, behavior: 'smooth' });
 	});
-	menuToggle.addEventListener('click', () => {
-		const expanded = menuToggle.getAttribute('aria-expanded') === 'true';
-		menuToggle.setAttribute('aria-expanded', String(!expanded));
-		menu.hidden = expanded;
-	});
-	function closeMenu() {
-		menu.hidden = true;
-		menuToggle.setAttribute('aria-expanded', 'false');
-	}
-	menu.addEventListener('click', event => {
-		if (event.target.closest('a')) closeMenu();
-	});
-	document.addEventListener('click', event => {
-		if (!menu.hidden && !menu.contains(event.target) && !menuToggle.contains(event.target)) closeMenu();
-	});
-	document.addEventListener('keydown', event => {
-		if (event.key === 'Escape' && !menu.hidden) {
-			closeMenu();
-			menuToggle.focus();
-		}
-	});
-	return { closeMenu };
 }

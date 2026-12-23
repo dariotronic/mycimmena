@@ -26,7 +26,9 @@ export function viewMovie(movie, posterUrlFor = () => '') {
 		imdb_rating: details.imdbRating || null,
 		box_office: details.boxOffice || null,
 		has_details: Boolean(movie.details),
-		seasons: movie.seasons || null
+		seasons: movie.seasons || null,
+		// L'Hypometro che aveva quando lo si è visto (store.js, keepHype), null se non c'era.
+		seen_hype: movie.seenHype ?? null
 	};
 }
 

@@ -78,16 +78,15 @@ test('has no server calls, login, push or social features left', () => {
 	}
 });
 
-test('handles the Android back button: dialog, then menu, then previous view, then background', () => {
+test('handles the Android back button: row menu, then the top sheet, then previous view, then background', () => {
 	const source = read('../www/assets/js/back-button.js');
-	assert.match(read('../www/script.js'), /initBackButton\(\{ closeMenu: navigation\.closeMenu, onBack: \(\) => onboarding\.handleBack\(\) \}\)/);
-	// Durante l'onboarding il tasto torna al passaggio precedente, prima di tutto il resto.
-	assert.match(source, /if \(onBack\(\)\) return;/);
+	// Durante l'onboarding il tasto torna al passaggio precedente; in Home prima esce dalla modifica della serata.
+	assert.match(read('../www/script.js'), /initBackButton\(\{ onBack: \(\) => onboarding\.handleBack\(\) \|\| \(route\(\) === 'home' && meetingActions\.stopEditing\(\)\) \}\)/);
 	assert.ok(JSON.parse(read('../package.json')).dependencies['@capacitor/app']);
-	const order = ["dialog[open]", 'closeMenu()', 'history.back()', 'minimizeApp()'].map(text => source.indexOf(text));
-	assert.ok(order.every(index => index >= 0) && order.every((index, i) => !i || index > order[i - 1]));
-	// La chiusura passa dall'evento cancel, che i moduli annullano per non perdere un testo non salvato.
-	assert.match(source, /new Event\('cancel', \{ cancelable: true \}\)[\s\S]*if \(dialog\.dispatchEvent\(cancel\)\) dialog\.close\(\);/);
+	const order = ["querySelector('.row-menu')", 'topDialog();', 'if (busy) return;', 'if (onBack()) return;', 'history.back()', 'app.minimizeApp()'].map(text => source.indexOf(text));
+	assert.ok(order.every(index => index >= 0) && order.every((index, i) => !i || index > order[i - 1]), String(order));
+	// La chiusura passa dall'evento cancel, che i moduli annullano per non perdere un'operazione in corso.
+	assert.match(source, /new Event\('cancel', \{ cancelable: true \}\)[\s\S]*if \(dialog\.dispatchEvent\(cancel\) && dialog\.open\) dialog\.close\(\);/);
 });
 
 test('matches the Android system bars to the app theme', () => {

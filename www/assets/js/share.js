@@ -62,28 +62,27 @@ function sharePalette() {
 	const night = document.documentElement.dataset.theme === 'night';
 	return {
 		night,
-		paper: value('--paper', '#f8f2ef'),
-		ink: value('--ink', '#2b1419'),
-		muted: value('--muted', '#77595f'),
-		rust: value('--rust', '#8a1f2d'),
-		apricot: value('--apricot', '#eaa83f'),
-		clay: value('--clay', '#94696f'),
+		paper: value('--paper', '#f4f2ee'),
+		ink: value('--ink', '#16130f'),
+		muted: value('--muted', '#6b645c'),
+		rust: value('--rust', '#1f45ea'),
+		apricot: value('--apricot', '#3a5cff'),
+		clay: value('--clay', '#9a938b'),
 		surface: value('--surface', '#ffffff'),
-		line: value('--line', 'rgba(43, 20, 25, .14)'),
-		icon: value('--icon-color', '#8a1f2d'),
-		clayWash: value('--clay-wash', 'rgba(156, 113, 81, .16)'),
-		dot: value('--page-dot', 'rgba(138, 31, 45, .045)'),
-		shadow: night ? 'rgba(0, 0, 0, .55)' : 'rgba(43, 20, 25, .16)'
+		line: value('--line', 'rgba(22, 19, 15, .1)'),
+		icon: value('--icon-color', '#2b2621'),
+		clayWash: value('--clay-wash', 'rgba(22, 19, 15, .06)'),
+		shadow: night ? 'rgba(0, 0, 0, .55)' : 'rgba(22, 19, 15, .12)'
 	};
 }
 
 // Il logo SVG non dichiara width/height: senza dimensioni alcuni browser non lo disegnano su canvas.
-// Il rapace di myCimmena nel colore dato (nel file è l'inchiostro #2b1419).
-async function loadShareLogo(color) {
+// Di notte la versione scura, come nella barra dell'app.
+async function loadShareLogo(night) {
 	try {
-		const response = await fetch('assets/logo-my.svg');
+		const response = await fetch(night ? 'assets/logo-scuro.svg' : 'assets/logo.svg');
 		if (!response.ok) return null;
-		const svg = (await response.text()).replace('<svg ', '<svg width="300" height="305" ').replace('#2b1419', color);
+		const svg = (await response.text()).replace('<svg ', '<svg width="336" height="336" ');
 		const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
 		const image = new Image();
 		await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = url; });
@@ -94,7 +93,7 @@ async function loadShareLogo(color) {
 	}
 }
 
-// Le icone si prendono dallo sprite SVG di index.php (viewBox 24 × 24); se un simbolo manca si omette.
+// Le icone si prendono dallo sprite SVG di index.html (viewBox 24 × 24); se un simbolo manca si omette.
 function shareIconPaths(glyph) {
 	const paths = [...(document.getElementById(`i-${glyph}`)?.querySelectorAll('path') || [])];
 	if (!paths.length || typeof Path2D !== 'function') return null;
@@ -123,38 +122,17 @@ function drawShareRoundedRect(context, x, y, width, height, radius) {
 	context.roundRect(x, y, width, height, radius);
 }
 
-// Fondo come quello del sito: griglia di puntini, cerchi concentrici in alto a destra e onda in basso a sinistra.
+// Fondo come quello dell'app: tinta unita, con un alone dell'accento in alto a destra come nel riquadro della Home.
 function drawShareBackground(context, palette, width, height) {
 	context.fillStyle = palette.paper;
 	context.fillRect(0, 0, width, height);
-	context.fillStyle = palette.dot;
-	for (let y = 4; y < height; y += 12) {
-		for (let x = 4; x < width; x += 12) {
-			context.beginPath();
-			context.arc(x, y, 1.1, 0, Math.PI * 2);
-			context.fill();
-		}
-	}
+	const glow = context.createRadialGradient(width, 0, 0, width, 0, 620);
+	glow.addColorStop(0, palette.apricot);
+	glow.addColorStop(1, 'transparent');
 	context.save();
-	// Come nel sito: cerchi e onda appena accennati, più tenui in modalità scura.
-	context.strokeStyle = palette.clay;
-	context.globalAlpha = palette.night ? .14 : .2;
-	context.lineWidth = 3;
-	for (const radius of [230, 160]) {
-		context.beginPath();
-		context.arc(width - 40, 40, radius, 0, Math.PI * 2);
-		context.stroke();
-	}
-	context.globalAlpha = palette.night ? .12 : .18;
-	context.lineWidth = 4;
-	context.beginPath();
-	const waveY = height - 160;
-	context.moveTo(-20, waveY);
-	for (let x = -20; x < width * .62; x += 240) {
-		context.quadraticCurveTo(x + 60, waveY - 60, x + 120, waveY);
-		context.quadraticCurveTo(x + 180, waveY + 60, x + 240, waveY);
-	}
-	context.stroke();
+	context.globalAlpha = palette.night ? .24 : .14;
+	context.fillStyle = glow;
+	context.fillRect(width - 620, 0, 620, 620);
 	context.restore();
 }
 
@@ -171,7 +149,7 @@ function drawSharePoster(context, palette, image, x, y, width, height) {
 		context.drawImage(image, x + (width - drawWidth) / 2, y + (height - drawHeight) / 2, drawWidth, drawHeight);
 	} else {
 		context.fillStyle = palette.clay;
-		setShareFont(context, '400 72px Spectral, serif');
+		setShareFont(context, '700 72px "Bricolage Grotesque", sans-serif');
 		context.textAlign = 'center';
 		context.textBaseline = 'middle';
 		context.fillText('C', x + width / 2, y + height / 2);
@@ -200,14 +178,14 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	if (!meeting) throw new Error('Non c’è una serata in programma da condividere.');
 	await Promise.all([
 		document.fonts?.ready,
-		document.fonts?.load('400 96px Spectral'),
-		document.fonts?.load('600 32px Montserrat'),
-		document.fonts?.load('700 22px Montserrat')
+		document.fonts?.load('700 96px "Bricolage Grotesque"'),
+		document.fonts?.load('600 32px Inter'),
+		document.fonts?.load('700 22px Inter')
 	]);
 	const palette = sharePalette();
 	const listedMovies = meetingMovies(meeting);
 	const movies = listedMovies.length ? listedMovies : [{ title: 'Film da definire', year: '', director: '' }];
-	const [posters, logo] = await Promise.all([Promise.all(movies.map(loadSharePoster)), loadShareLogo(palette.ink)]);
+	const [posters, logo] = await Promise.all([Promise.all(movies.map(loadSharePoster)), loadShareLogo(palette.night)]);
 	const icons = { event: shareIconPaths('event'), place: shareIconPaths('place') };
 	const canvas = document.createElement('canvas');
 	const context = canvas.getContext('2d');
@@ -230,17 +208,17 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	const metaTop = dividerY + 48;
 	const iconSpace = icons.event && icons.place ? 52 : 0;
 	const columnWidth = (contentWidth - 64 - 40) / 2 - iconSpace;
-	setShareFont(context, '600 32px Montserrat, sans-serif');
+	setShareFont(context, '600 32px Inter, sans-serif');
 	const dateLines = wrapShareText(context, formatDate(meeting.date) || 'Data da definire', columnWidth);
 	const placeLines = wrapShareText(context, meeting.place || 'Luogo da definire', columnWidth);
 	const metaHeight = 56 + Math.max(dateLines.length, placeLines.length) * 42;
 	const sectionTop = metaTop + metaHeight + 56;
 	const rowsTop = sectionTop + 48;
 	const rows = movies.map(movie => {
-		setShareFont(context, '400 54px Spectral, serif');
+		setShareFont(context, '700 54px "Bricolage Grotesque", sans-serif');
 		const titleText = `${movie.title || 'Film da definire'}${movie.year ? ` (${movie.year})` : ''}`;
 		const titleLines = wrapShareText(context, titleText, textWidth);
-		setShareFont(context, '500 30px Montserrat, sans-serif');
+		setShareFont(context, '500 30px Inter, sans-serif');
 		const directorLines = wrapShareText(context, movie.director || 'Regista non indicato', textWidth);
 		const textHeight = titleLines.length * 62 + 14 + directorLines.length * 40;
 		return { titleLines, directorLines, textHeight, height: Math.max(posterHeight + cardPadding * 2, textHeight + 56) };
@@ -256,15 +234,15 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	drawShareBackground(context, palette, canvas.width, canvas.height);
 
 	// Intestazione: logo, sopratitolo e titolo come in cima alle pagine del sito.
-	if (logo) context.drawImage(logo, margin, headerTop, 82, 84);
+	if (logo) context.drawImage(logo, margin, headerTop, 84, 84);
 	const eyebrowY = headerTop + 112;
 	context.fillStyle = palette.apricot;
 	context.fillRect(margin, eyebrowY + 9, 34, 3);
 	context.fillStyle = palette.rust;
-	setShareFont(context, '700 20px Montserrat, sans-serif', 3);
+	setShareFont(context, '700 20px Inter, sans-serif', 3);
 	context.fillText('MYCIMMENA', margin + 48, eyebrowY);
 	context.fillStyle = palette.ink;
-	setShareFont(context, '400 88px Spectral, serif');
+	setShareFont(context, '700 88px "Bricolage Grotesque", sans-serif');
 	context.fillText('La prossima serata', margin - 4, titleTop);
 	context.fillStyle = palette.line;
 	context.fillRect(margin, dividerY, contentWidth, 2);
@@ -278,13 +256,13 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 			drawShareIcon(context, icons[glyph], x, metaTop + 24, 40);
 		}
 		context.fillStyle = palette.ink;
-		setShareFont(context, '600 32px Montserrat, sans-serif');
+		setShareFont(context, '600 32px Inter, sans-serif');
 		drawShareText(context, lines, x + iconSpace, metaTop + 28, 42);
 	}
 
-	// Elenco dei film: card con locandina, titolo e anno in Spectral, regista sotto.
+	// Elenco dei film: card con locandina, titolo e anno in Bricolage Grotesque, regista sotto.
 	context.fillStyle = palette.rust;
-	setShareFont(context, '700 20px Montserrat, sans-serif', 3);
+	setShareFont(context, '700 20px Inter, sans-serif', 3);
 	context.fillText(`${movies.length === 1 ? 'IL FILM' : 'I FILM'} DELLA SERATA · ${movies.length}`, margin, sectionTop);
 	let rowTop = rowsTop;
 	rows.forEach((row, index) => {
@@ -294,10 +272,10 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 		context.textAlign = 'left';
 		context.textBaseline = 'top';
 		context.fillStyle = palette.ink;
-		setShareFont(context, '400 54px Spectral, serif');
+		setShareFont(context, '700 54px "Bricolage Grotesque", sans-serif');
 		drawShareText(context, row.titleLines, textX, textTop, 62);
 		context.fillStyle = palette.muted;
-		setShareFont(context, '500 30px Montserrat, sans-serif');
+		setShareFont(context, '500 30px Inter, sans-serif');
 		drawShareText(context, row.directorLines, textX, textTop + row.titleLines.length * 62 + 14, 40);
 		rowTop += row.height + rowGap;
 	});
@@ -307,7 +285,7 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	context.fillStyle = palette.line;
 	context.fillRect(margin, footerY, contentWidth, 2);
 	context.fillStyle = palette.muted;
-	setShareFont(context, '700 18px Montserrat, sans-serif', 3);
+	setShareFont(context, '700 18px Inter, sans-serif', 3);
 	context.fillText('MYCIMMENA', margin, footerY + 30);
 	const year = String(meeting.date || '').slice(0, 4) || String(new Date().getFullYear());
 	context.textAlign = 'right';

@@ -11,12 +11,12 @@
   -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f8f2ef">
+  <meta name="theme-color" content="#f4f2ee">
   <meta name="format-detection" content="telephone=no">
   <title>myCimmena</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon/favicon.svg">
-  <link rel="preload" href="assets/fonts/montserrat-variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/spectral/Spectral-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/inter/inter-base.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/bricolage/bricolage-700-base.woff2" as="font" type="font/woff2" crossorigin>
   <!-- Script classico, non a modulo: applica il tema salvato prima del primo disegno e controlla la WebView. -->
   <script src="assets/js/boot.js"></script>
   <link rel="stylesheet" href="style.css">
@@ -120,6 +120,12 @@
       <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.43 12.98c.04-.32.07-.64.07-.98 0-.34-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65A.488.488 0 0 0 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1a.566.566 0 0 0-.18-.03c-.17 0-.34.09-.43.25l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98 0 .33.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46a.5.5 0 0 0 .61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.06.02.12.03.18.03.17 0 .34-.09.43-.25l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zm-1.98-1.71c.04.31.05.52.05.73 0 .21-.02.43-.05.73l-.14 1.13.89.7 1.08.84-.7 1.21-1.27-.51-1.04-.42-.9.68c-.43.32-.84.56-1.25.73l-1.06.43-.16 1.13-.2 1.35h-1.4l-.19-1.35-.16-1.13-1.06-.43c-.43-.18-.83-.41-1.23-.71l-.91-.7-1.06.43-1.27.51-.7-1.21 1.08-.84.89-.7-.14-1.13c-.03-.31-.05-.54-.05-.74s.02-.43.05-.73l.14-1.13-.89-.7-1.08-.84.7-1.21 1.27.51 1.04.42.9-.68c.43-.32.84-.56 1.25-.73l1.06-.43.16-1.13.2-1.35h1.39l.19 1.35.16 1.13 1.06.43c.43.18.83.41 1.23.71l.91.7 1.06-.43 1.27-.51.7 1.21-1.07.85-.89.7.14 1.13zM12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></symbol>
       <symbol id="i-view_list" viewBox="0 0 24 24"><path d="M3 5v14h18V5H3zm4 2v2H5V7h2zm-2 6v-2h2v2H5zm0 2h2v2H5v-2zm14 2H9v-2h10v2zm0-4H9v-2h10v2zm0-4H9V7h10v2z"/></symbol>
       <symbol id="i-grid_view" viewBox="0 0 24 24"><path d="M3 3v8h8V3H3zm6 6H5V5h4v4zm-6 4v8h8v-8H3zm6 6H5v-4h4v4zm4-16v8h8V3h-8zm6 6h-4V5h4v4zm-6 4v8h8v-8h-8zm6 6h-4v-4h4v4z"/></symbol>
+      <symbol id="i-more_vert" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></symbol>
+      <symbol id="i-chevron_left" viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></symbol>
+      <symbol id="i-zoom_out_map" viewBox="0 0 24 24"><path d="m15 3 2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z"/></symbol>
+      <symbol id="i-percent" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="17" r="2.6"/><path d="M18.5 5.5 5.5 18.5" stroke-linecap="round"/></g></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 3 4 9v12h5.5v-7h5v7H20V9zm6 16h-1.5v-7h-9v7H6v-9l6-4.5 6 4.5z"/></symbol>
+      <symbol id="i-photo_camera" viewBox="0 0 24 24"><path d="M14.12 4l1.83 2H20v12H4V6h4.05l1.83-2h4.24M15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2zm-3 7c1.65 0 3 1.35 3 3s-1.35 3-3 3-3-1.35-3-3 1.35-3 3-3m0-2c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5z"/></symbol>
       <!-- Icone disegnate per il Club del Cimmena (linguette di ordinamento della watchlist), a tratto da 2px come le Material. -->
       <symbol id="i-sort_added" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h14M3 11h7M3 16h5"/><circle cx="16.5" cy="16.5" r="5"/><path d="M16.5 13.5v3.2l2 1.3"/></g></symbol>
       <symbol id="i-sort_title" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M3.5 11.5 7 3l3.5 8.5M4.8 8.5h4.4"/><path d="M13 13.5h7.5L13 21h7.5"/></g></symbol>
@@ -128,7 +134,7 @@
     </defs>
   </svg>
   <div id="webview-too-old" class="webview-too-old" hidden>
-    <span class="logo-mark webview-too-old-logo" aria-hidden="true"></span>
+    <img class="webview-too-old-logo" src="assets/logo.svg" alt="">
     <h1>Serve un aggiornamento</h1>
     <p>myCimmena ha bisogno di una versione più recente di <strong>Android System WebView</strong>, il componente di Android che mostra le pagine dentro le app.</p>
     <p>Aggiornala dal Play Store (cerca "Android System WebView", oppure aggiorna Chrome) e riapri l'app.</p>
@@ -136,40 +142,26 @@
   <!-- Onboarding del primo avvio (onboarding.js): al suo posto si nasconde il resto dell'app. -->
   <div id="onboarding" class="onboarding" hidden></div>
   <div class="site-shell">
-    <header class="site-header">
-      <a class="brand" href="#home" aria-label="myCimmena, home">
-        <span class="brand-logo logo-mark" aria-hidden="true"></span>
+    <nav class="touch-nav" aria-label="Navigazione">
+      <a class="touch-nav-home" href="#home" data-route="home" aria-label="Home" title="Home">
+        <svg class="touch-nav-logo" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path class="logo-head" d="M20 100C14 80 14 55 22 40C30 24 44 16 58 16C68 16 75 20 78 26L80 40C79 45 78 48 76 51C71 56 69 64 70 72C71 84 74 93 78 100Z" fill="#16130f"/><ellipse class="logo-eye" cx="57" cy="34.5" rx="7" ry="6.2" fill="#d63c17"/><circle class="logo-pupil" cx="58" cy="35.2" r="2.8" fill="#16130f"/><circle cx="55.4" cy="32.8" r="1.3" fill="#fff" opacity=".85"/><path d="M43 29L74 22L74 27L47 33Z" fill="#8f7f6c"/><path d="M71 26C75 22 84 22 89 27C95 33 98 46 94 57C92 62 89 66 85 68C87 62 86 55 82 51C79 49 75 49 72 50C70 41 70 33 71 26Z" fill="#efe4d2"/><path d="M97.4 47C97 51 95.8 54.5 94 57C92 62 89 66 85 68C86.6 63 86.6 58 85 54.5Z" fill="#8f7f6c"/><path class="logo-collar" d="M12 100L17 85L23 92L28 79L35 89L41 77L48 88L54 76L60 87L66 78L71 88L78 82L81 100Z" fill="#4a4038"/></svg>
+        <span class="touch-nav-label" aria-hidden="true">Home</span>
       </a>
-      <div class="site-header-actions">
-        <button id="menu-toggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Menu">
-          <span class="menu-icon" aria-hidden="true">
-            <i></i>
-            <i></i>
-          </span>
-        </button>
-        <nav id="site-menu" class="site-menu" aria-label="Navigazione principale" hidden>
-          <a href="#diario" data-route="diario">Diario</a>
-          <a href="#prossimi" data-route="prossimi">Randomizer</a>
-          <a href="#lista" data-route="lista">Watchlist</a>
-          <a href="#impostazioni" data-route="impostazioni">Impostazioni</a>
-        </nav>
-      </div>
-    </header>
-    <nav class="touch-nav" aria-label="Navigazione touch">
       <a href="#prossimi" data-route="prossimi" aria-label="Randomizer" title="Randomizer">
         <span class="material-icons-outlined" data-icon="casino" aria-hidden="true"></span>
+        <span class="touch-nav-label" aria-hidden="true">Random</span>
       </a>
       <a href="#diario" data-route="diario" aria-label="Diario" title="Diario">
         <span class="material-icons-outlined" data-icon="inventory_2" aria-hidden="true"></span>
+        <span class="touch-nav-label" aria-hidden="true">Diario</span>
       </a>
       <a href="#lista" data-route="lista" aria-label="Watchlist" title="Watchlist">
         <span class="material-icons-outlined" data-icon="movie" aria-hidden="true"></span>
+        <span class="touch-nav-label" aria-hidden="true">Watchlist</span>
       </a>
       <a href="#impostazioni" data-route="impostazioni" aria-label="Impostazioni" title="Impostazioni">
         <span class="material-icons-outlined" data-icon="settings" aria-hidden="true"></span>
-      </a>
-      <a class="touch-nav-home" href="#home" aria-label="Home" title="Home">
-        <span class="logo-mark" aria-hidden="true"></span>
+        <span class="touch-nav-label" aria-hidden="true">Impostazioni</span>
       </a>
     </nav>
     <div id="mode-banner" class="mode-banner" role="status" hidden>
@@ -193,7 +185,7 @@
       <button id="movie-info-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi">
         <span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>
       </button>
-      <div class="movie-info-content">
+      <div class="movie-info-content dialog-scroll">
         <!-- Su desktop il riquadro dei voti (#movie-info-vote) si sposta qui, sotto la locandina (vedi movie-info.js). -->
         <div id="movie-info-side" class="movie-info-side">
           <div id="movie-info-poster" class="movie-info-poster"></div>
@@ -211,28 +203,25 @@
       <button id="viewing-dialog-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
         <span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>
       </button>
-      <div class="reviews-dialog-content">
+      <div class="reviews-dialog-content dialog-scroll">
         <h2 id="viewing-dialog-title" class="section-title">Segna come visto</h2>
         <div id="viewing-dialog-body"></div>
       </div>
     </dialog>
-    <dialog id="meeting-dialog" class="action-dialog reviews-dialog" aria-labelledby="meeting-dialog-title">
-      <button id="meeting-dialog-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
+    <dialog id="series-note-dialog" class="action-dialog reviews-dialog" aria-labelledby="series-note-title">
+      <button id="series-note-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
         <span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>
       </button>
-      <div class="reviews-dialog-content">
-        <h2 id="meeting-dialog-title" class="section-title">La prossima serata</h2>
-        <div id="meeting-dialog-body"></div>
-      </div>
-    </dialog>
-    <dialog id="series-note-dialog" class="action-dialog reviews-dialog" aria-labelledby="series-note-title">
-      <div class="reviews-dialog-content">
+      <div class="reviews-dialog-content dialog-scroll">
         <h2 id="series-note-title" class="section-title">Nota sulla serie</h2>
         <div id="series-note-body"></div>
       </div>
     </dialog>
     <dialog id="series-structure-dialog" class="action-dialog reviews-dialog" aria-labelledby="series-structure-title">
-      <div class="reviews-dialog-content">
+      <button id="series-structure-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
+        <span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>
+      </button>
+      <div class="reviews-dialog-content dialog-scroll">
         <h2 id="series-structure-title" class="section-title">Stagioni ed episodi</h2>
         <div id="series-structure-body"></div>
       </div>
@@ -241,7 +230,7 @@
       <button id="omdb-key-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
         <span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>
       </button>
-      <div class="reviews-dialog-content">
+      <div class="reviews-dialog-content dialog-scroll">
         <h2 id="omdb-key-title" class="section-title">La chiave di OMDb</h2>
         <div id="omdb-key-body"></div>
       </div>
@@ -250,7 +239,7 @@
       <button id="backup-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
         <span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>
       </button>
-      <div class="reviews-dialog-content">
+      <div class="reviews-dialog-content dialog-scroll">
         <h2 id="backup-title" class="section-title">Backup</h2>
         <div id="backup-body"></div>
       </div>
@@ -259,7 +248,7 @@
       <button id="import-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
         <span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>
       </button>
-      <div class="reviews-dialog-content">
+      <div class="reviews-dialog-content dialog-scroll">
         <h2 id="import-title" class="section-title">Importa watchlist</h2>
         <div id="import-body"></div>
       </div>
@@ -268,7 +257,7 @@
       <button id="feedback-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
         <span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>
       </button>
-      <div class="reviews-dialog-content">
+      <div class="reviews-dialog-content dialog-scroll">
         <h2 id="feedback-title" class="section-title">Segnala un problema o proponi un’idea</h2>
         <div id="feedback-body"></div>
       </div>
@@ -293,8 +282,8 @@
       <a id="poster-lightbox-download" class="icon-button poster-lightbox-download" href="#" download aria-label="Scarica la locandina" title="Scarica la locandina" hidden>
         <span class="material-icons-outlined" data-icon="download" aria-hidden="true"></span>
       </a>
-      <div id="poster-lightbox-loader" class="search-loader poster-lightbox-loader" role="status" hidden>
-        <span class="loader" aria-hidden="true"></span>
+      <!-- Skeleton con la forma dell'immagine finché non arriva la versione grande (dialogs.js). -->
+      <div id="poster-lightbox-loader" class="poster-lightbox-loader" role="status" hidden>
         <span class="visually-hidden">Caricamento dell'immagine</span>
       </div>
       <img id="poster-lightbox-image" src="" alt="">
@@ -303,8 +292,12 @@
       <button id="watchlist-filter-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
         <span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>
       </button>
-      <div class="watchlist-filter-content">
-        <h2 id="watchlist-filter-title" class="section-title">Filtri</h2>
+      <div class="watchlist-filter-content dialog-scroll">
+        <h2 id="watchlist-filter-title" class="section-title">Ordina e filtra</h2>
+        <!-- watchlist.js sposta qui la barra dell'ordinamento a ogni disegno della pagina. -->
+        <div id="watchlist-sort-slot" class="watchlist-sort-slot">
+          <p class="filter-label">Ordina</p>
+        </div>
         <p class="filter-label">Tipo di contenuto</p>
         <div class="sort-switch" role="group" aria-label="Tipo di contenuto">
           <span class="sort-switch-indicator" aria-hidden="true"></span>
@@ -312,11 +305,26 @@
           <button class="sort-tab filter-tab" type="button" data-type="movie" aria-pressed="false">Film</button>
           <button class="sort-tab filter-tab" type="button" data-type="series" aria-pressed="false">Serie TV</button>
         </div>
-        <div id="watchlist-vote-filter-section" class="vote-filter" hidden>
-          <label class="filter-label" for="watchlist-min-votes">Hypometro</label>
+        <div id="watchlist-vote-filter-section" class="vote-filter watchlist-votes-filter" hidden>
+          <div class="vote-filter-head">
+            <label class="filter-label" for="watchlist-min-votes">Hypometro</label>
+            <div class="pill-switch" role="group" aria-label="Il cursore dell’Hypometro indica">
+              <button class="pill-switch-option icon-only active" type="button" data-watchlist-votes-mode="min" aria-pressed="true" aria-label="Minimo: almeno quel livello" title="Minimo: almeno quel livello"><span class="material-icons-outlined" data-icon="arrow_upward" aria-hidden="true"></span></button>
+              <button class="pill-switch-option icon-only" type="button" data-watchlist-votes-mode="max" aria-pressed="false" aria-label="Massimo: fino a quel livello" title="Massimo: fino a quel livello"><span class="material-icons-outlined" data-icon="arrow_downward" aria-hidden="true"></span></button>
+            </div>
+          </div>
           <div class="vote-filter-control">
-            <input id="watchlist-min-votes" type="range" min="0" max="1" step="1" value="0" aria-describedby="watchlist-min-votes-value">
             <output id="watchlist-min-votes-value" for="watchlist-min-votes">Tutti</output>
+            <input id="watchlist-min-votes" type="range" min="0" max="1" step="1" value="0" aria-describedby="watchlist-min-votes-value">
+          </div>
+        </div>
+        <div id="watchlist-my-vote-filter-section">
+          <p class="filter-label">Il mio voto</p>
+          <div class="sort-switch my-vote-switch" role="group" aria-label="Il mio voto">
+            <span class="sort-switch-indicator" aria-hidden="true"></span>
+            <button class="sort-tab my-vote-tab active" type="button" data-my-vote="" aria-pressed="true">Tutti</button>
+            <button class="sort-tab my-vote-tab" type="button" data-my-vote="todo" aria-pressed="false">Da votare</button>
+            <button class="sort-tab my-vote-tab" type="button" data-my-vote="done" aria-pressed="false">Votati</button>
           </div>
         </div>
         <p class="filter-label">Visualizzazione</p>
@@ -330,11 +338,7 @@
           </button>
         </div>
         <div id="watchlist-card-count-settings" class="card-count-settings" hidden>
-          <div class="desktop-card-count-control">
-            <label for="watchlist-card-count">Cards per riga <output id="watchlist-card-count-value" for="watchlist-card-count">3</output></label>
-            <input id="watchlist-card-count" type="range" min="2" max="6" step="1" value="3">
-          </div>
-          <div id="watchlist-mobile-card-count" class="sort-switch mobile-card-count-switch" role="group" aria-label="Cards per riga su mobile">
+          <div id="watchlist-mobile-card-count" class="sort-switch mobile-card-count-switch" role="group" aria-label="Cards per riga">
             <span class="sort-switch-indicator" aria-hidden="true"></span>
             <button class="sort-tab mobile-card-count-tab" type="button" data-mobile-cards="2" aria-pressed="false">2 per riga</button>
             <button class="sort-tab mobile-card-count-tab active" type="button" data-mobile-cards="3" aria-pressed="true">3 per riga</button>

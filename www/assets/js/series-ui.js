@@ -10,7 +10,10 @@ import {
 } from './review-editor.js';
 import { hydrateIcons, icon } from './icons.js';
 import { showErrorToast, showToast } from './toasts.js';
-import { catCells } from './views.js';
+import { catCells } from './cats.js';
+import { draftNotice, formActions } from './diary-view.js';
+import { morphDialog } from './modals.js';
+import { clearDraft, flushDrafts, getDraft, inheritForm, queueDraft, rememberForm } from './review-drafts.js';
 import {
 	completedBy, customStructure, episodeKey, episodesSummary, episodesUpTo, episodeTitle, formatEpisode, formatEpisodes, lostEpisodes,
 	MAX_EPISODES, MAX_SEASONS, parseEpisodeKey, seasonProgress, SERIES_STATUSES, structureFromOmdb
@@ -115,7 +118,7 @@ function seriesDays(movie, info) {
 	const shown = allDays.has(movie.id) ? days : days.slice(0, DAYS_SHOWN);
 	return `
 		<div class="series-block">
-			<p class="series-label">Diario della serie</p>
+			<h4 class="series-label">Diario della serie</h4>
 			<ul class="series-days">${shown.map(day => `
 				<li><button class="series-day" type="button" data-series-day="${escapeHtml(day.date)}" aria-label="${escapeHtml(`${formatDate(day.date)}: ${formatEpisodes(day.episodes, info.seasons)}`)}">
 					<span><strong>${escapeHtml(formatDate(day.date))}</strong> · ${escapeHtml(episodesSummary(day.episodes))}</span>
@@ -132,7 +135,7 @@ export function renderSeriesSection(movie, info, { mode }) {
 	const { seasons, next, status, remaining, total, seen } = info;
 	const verdict = `
 		<div class="series-block">
-			<p class="series-label">Il tuo giudizio</p>
+			<h4 class="series-label">Il tuo giudizio</h4>
 			<div class="series-verdict">
 				${voteForm(movie.id, { scope: 'series', rating: info.seriesVote, label: 'Voto alla serie' })}
 				${seriesNote(info)}
@@ -142,7 +145,7 @@ export function renderSeriesSection(movie, info, { mode }) {
 	if (!seasons || !seasons.list.length) {
 		const loading = mode === 'full' && !movie.has_details;
 		return `
-			<h3 class="movie-vote-title">Episodi</h3>
+			<h3 class="section-title">Episodi</h3>
 			<div class="series-head">${statusSelect(movie, status)}</div>
 			${loading ? '<p class="help-text" role="status">Caricamento delle stagioni da OMDb…</p>' : ''}
 			<div class="series-quick-structure">
@@ -159,7 +162,7 @@ export function renderSeriesSection(movie, info, { mode }) {
 		? `<button class="button series-next" type="button" data-series-next data-movie-id="${escapeHtml(movie.id)}">${icon('task_alt')}<span>Visto ${escapeHtml(formatEpisode(next))}</span></button>`
 		: `<p class="series-all-seen">${total ? 'Hai visto tutti gli episodi.' : ''}</p>`;
 	return `
-		<h3 class="movie-vote-title">Episodi</h3>
+		<h3 class="section-title">Episodi</h3>
 		<div class="series-head">
 			<div class="series-head-top">
 				${statusSelect(movie, status)}
@@ -168,16 +171,18 @@ export function renderSeriesSection(movie, info, { mode }) {
 			${bar(seen, total)}
 			<div class="series-mark-row">
 				${main}
-				<label class="series-date-chip" title="La data degli episodi che segni">
-					<span class="visually-hidden">Data degli episodi che segni</span>
-					<span class="series-date-text" aria-hidden="true">${escapeHtml(dateChip(date))}</span>${icon('expand_more')}
-					<input type="date" value="${escapeHtml(date)}" max="${escapeHtml(today())}" data-series-date>
-				</label>
+				<div class="series-date" data-date-picker data-max="${escapeHtml(today())}" data-today="${escapeHtml(today())}" data-clearable="false">
+					<input type="hidden" value="${escapeHtml(date)}" data-series-date>
+					<button class="series-date-chip date-picker-toggle" type="button" aria-expanded="false" aria-controls="series-date-calendar" title="La data degli episodi che segni">
+						<span class="visually-hidden">Data degli episodi che segni: </span><span class="series-date-text">${escapeHtml(dateChip(date))}</span>
+					</button>
+					<div id="series-date-calendar" class="date-calendar" role="group" aria-label="Calendario" hidden></div>
+				</div>
 			</div>
 			${next ? `<p class="series-summary">Prossimo: <strong>${escapeHtml(episodeLabel(seasons, next))}</strong> · ${escapeHtml(remainingText(remaining))}</p>` : ''}
 		</div>
 		<div class="series-block">
-			<p class="series-label">Stagioni</p>
+			<h4 class="series-label">Stagioni</h4>
 			<div class="series-seasons">${seasons.list.map(season => seasonBlock(movie, info, season, current)).join('')}</div>
 			<button class="text-button series-structure-link" type="button" data-series-structure>Modifica stagioni</button>
 		</div>
@@ -196,15 +201,15 @@ export function renderWatchingRow(item, { poster }) {
 		: next ? remainingText(remaining) : seasons ? 'Tutti gli episodi visti' : 'Struttura da indicare';
 	const nextTitle = upNext ? episodeTitle(seasons, next) : '';
 	return `
-		<article class="watching-row">
-			<button class="movie-poster-trigger" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="Apri i dettagli di ${escapeHtml(movie.title)}">${poster(movie, 'archive-film-poster')}</button>
+		<article class="watching-row" data-movie-row="${escapeHtml(movie.id)}">
+			<button class="movie-poster-trigger" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="Apri i dettagli di ${escapeHtml(movie.title)}">${poster(movie, 'movie-poster')}</button>
 			<div class="watching-copy">
-				<h3 class="archive-film-title">${escapeHtml(movieName(movie))}</h3>
+				<h3 class="movie-title">${escapeHtml(movieName(movie))}</h3>
 				${upNext ? `<p class="watching-next"><span class="watching-next-label">Prossimo</span><strong>${escapeHtml(formatEpisode(next))}</strong>${nextTitle ? `<span class="watching-next-title">«${escapeHtml(nextTitle)}»</span>` : ''}</p>` : ''}
 				<p class="movie-year">${escapeHtml(meta)}</p>
 			</div>
-			${next && status !== 'paused'
-				? `<button class="icon-button series-next-quick" type="button" data-series-next data-movie-id="${escapeHtml(movie.id)}" aria-label="Segna ${escapeHtml(formatEpisode(next))} di ${escapeHtml(movie.title)} come visto" title="Visto ${escapeHtml(formatEpisode(next))}">${icon('task_alt')}</button>`
+			${upNext
+				? `<button class="icon-button watching-seen" type="button" data-series-next data-movie-id="${escapeHtml(movie.id)}" aria-label="Segna ${escapeHtml(formatEpisode(next))} di ${escapeHtml(movie.title)} come visto" title="Visto ${escapeHtml(formatEpisode(next))}">${icon('task_alt')}</button>`
 				: ''}
 		</article>
 	`;
@@ -213,26 +218,35 @@ export function renderWatchingRow(item, { poster }) {
 // renderEditor: l'editor delle note del diario (views.js, richEditor), per la nota della serie.
 // openDay({ movieId, date }): il giorno del diario della serie (diary.js).
 export function createSeriesUi({ app, store, details, getData, refresh, askConfirmation, refreshMovieInfo, renderEditor = () => '', openDay = () => {} }) {
-	// Nota sulla serie: finestra con l'editor delle note del diario.
+	// Nota sulla serie: un foglio con l'editor delle note del diario. Come lì, chiudendo senza salvare resta la bozza.
 	const noteDialog = document.getElementById('series-note-dialog');
 	const noteBody = document.getElementById('series-note-body');
 	let noteMovieId = null;
+	const noteForm = () => noteBody.querySelector('[data-series-note-form]');
+	const renderNoteForm = draft => `
+		<form class="series-note-form review-form" data-series-note-form data-draft-key="series:${escapeHtml(noteMovieId)}">
+			${draftNotice(draft)}
+			<p class="viewing-form-title">${escapeHtml(movieName(getData().movieById(noteMovieId)))}</p>
+			${renderEditor({ label: 'La tua nota', toolbarLabel: 'Formattazione della nota', textLabel: 'Nota sulla serie', content: sanitizeNotes(draft?.content ?? getData().seriesOf(noteMovieId).notes ?? '').html })}
+			<p class="help-text">Qui va tutto quello che vuoi ricordare: anche i commenti ai singoli episodi.</p>
+			${formActions}
+		</form>
+	`;
+	function drawNote() {
+		noteBody.innerHTML = renderNoteForm(null);
+		const clean = noteForm();
+		rememberForm(clean);
+		const draft = getDraft(clean.dataset.draftKey);
+		if (draft) {
+			noteBody.innerHTML = renderNoteForm(draft);
+			inheritForm(noteForm(), clean);
+		}
+		hydrateIcons(noteBody);
+		updateReviewCounter(noteForm());
+	}
 	function openNoteEditor(movieId) {
 		noteMovieId = movieId;
-		const info = getData().seriesOf(movieId);
-		noteBody.innerHTML = `
-			<form class="series-note-form" data-series-note-form>
-				<p class="viewing-form-title">${escapeHtml(movieName(getData().movieById(movieId)))}</p>
-				${renderEditor({ label: 'Nota sulla serie', toolbarLabel: 'Formattazione della nota', textLabel: 'Nota sulla serie', content: sanitizeNotes(info.notes || '').html })}
-				<p class="help-text">Qui va tutto quello che vuoi ricordare: anche i commenti ai singoli episodi.</p>
-				<div class="button-row review-form-actions">
-					<button class="button icon-button-wide" type="submit" aria-label="Salva" title="Salva">${icon('save')}</button>
-					<button class="button secondary icon-button-wide" type="button" data-series-note-cancel aria-label="Annulla" title="Annulla">${icon('close')}</button>
-				</div>
-			</form>
-		`;
-		hydrateIcons(noteBody);
-		updateReviewCounter(noteBody.querySelector('form'));
+		drawNote();
 		noteDialog.showModal();
 		document.activeElement?.blur?.();
 	}
@@ -242,6 +256,7 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 		if (reviewTextLength(editor) > 20000) return void showErrorToast('La nota supera il limite di 20.000 caratteri.');
 		try {
 			await store.setSeriesNote(noteMovieId, editor.innerHTML);
+			clearDraft(noteForm().dataset.draftKey);
 			noteDialog.close();
 			await refresh();
 			showToast('seriesNoteSaved');
@@ -249,16 +264,27 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 			showErrorToast(error);
 		}
 	});
+	let pressedOutsideNote = false;
+	noteDialog.addEventListener('pointerdown', event => { pressedOutsideNote = event.target === noteDialog; });
 	noteDialog.addEventListener('click', event => {
-		if (event.target.closest('[data-series-note-cancel]')) return void noteDialog.close();
+		if (event.target === noteDialog) return void (pressedOutsideNote && noteDialog.close());
+		if (event.target.closest('.viewing-cancel, #series-note-close')) return void noteDialog.close();
+		if (event.target.closest('.review-draft-discard')) {
+			clearDraft(noteForm().dataset.draftKey);
+			return void morphDialog(noteDialog, drawNote);
+		}
 		const format = event.target.closest('[data-review-format]');
 		if (format) applyReviewFormat(format);
 	});
 	noteDialog.addEventListener('mousedown', event => {
 		if (event.target.closest('[data-review-format]')) event.preventDefault();
 	});
-	noteDialog.addEventListener('input', handleReviewInput);
+	noteDialog.addEventListener('input', event => {
+		handleReviewInput(event);
+		queueDraft(noteForm());
+	});
 	noteDialog.addEventListener('close', () => {
+		flushDrafts();
 		noteBody.innerHTML = '';
 		noteMovieId = null;
 	});
@@ -367,13 +393,6 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 	async function handleChange(event) {
 		const target = seriesTarget(event);
 		if (!target) return;
-		if (event.target.matches('[data-series-date]')) {
-			const value = event.target.value && event.target.value <= today() ? event.target.value : today();
-			markDates.set(target.movieId, value);
-			const text = event.target.closest('.series-date-chip')?.querySelector('.series-date-text');
-			if (text) text.textContent = dateChip(value);
-			return;
-		}
 		if (event.target.matches('[data-series-status]') && event.target.value) {
 			try {
 				await store.setSeriesStatus(target.movieId, event.target.value);
@@ -382,6 +401,16 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 				showErrorToast(error);
 			}
 		}
+	}
+
+	// La data scelta nel calendario (date-picker.js manda "input" dal campo nascosto).
+	function handleDate(event) {
+		const target = event.target.matches?.('[data-series-date]') && seriesTarget(event);
+		if (!target) return;
+		const value = event.target.value && event.target.value <= today() ? event.target.value : today();
+		markDates.set(target.movieId, value);
+		const text = event.target.closest('.series-date').querySelector('.series-date-text');
+		if (text) text.textContent = dateChip(value);
 	}
 
 	function handlePointerDown(event) {
@@ -445,8 +474,8 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 					<button class="text-button" type="button" data-structure-remove${list.length > 1 ? '' : ' hidden'}>Togli l'ultima</button>
 				</div>
 				<div class="button-row review-form-actions">
-					<button class="button" type="submit">Salva</button>
 					<button class="button secondary" type="button" data-structure-cancel>Annulla</button>
+					<button class="button" type="submit">Salva</button>
 				</div>
 				${seasons?.omdbTotal ? '<button class="text-button structure-reset" type="button" data-structure-reset>Ripristina da OMDb</button>' : ''}
 			</form>
@@ -500,7 +529,7 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 			else stepRow(step.closest('[data-structure-row]'), Number(step.dataset.structureStep));
 			return;
 		}
-		if (event.target.closest('[data-structure-cancel]')) return void structureDialog.close();
+		if (event.target === structureDialog || event.target.closest('[data-structure-cancel], #series-structure-close')) return void structureDialog.close();
 		if (event.target.closest('[data-structure-add]')) {
 			const rows = form.querySelector('.structure-rows');
 			const count = rows.querySelectorAll('[data-structure-row]').length;
@@ -520,7 +549,7 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 		}
 		if (event.target.closest('[data-structure-reset]')) {
 			const info = getData().seriesOf(structureMovieId);
-			if (!(await askConfirmation('Tornare alla struttura di OMDb? Le stagioni inserite a mano spariscono.'))) return;
+			if (!(await askConfirmation('Le stagioni inserite a mano spariscono e si torna a quelle di OMDb.', { title: 'Ripristinare le stagioni?', submitText: 'Ripristina', danger: true }))) return;
 			const seasons = structureFromOmdb(info.seasons.omdbTotal);
 			const lost = lostEpisodes(info.watched, { list: seasons.list.map(season => ({ ...season, episodes: MAX_EPISODES })) });
 			if (lost.length) await store.unmarkEpisodes(structureMovieId, lost);
@@ -537,7 +566,7 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 		const info = getData().seriesOf(structureMovieId);
 		const seasons = customStructure(info.seasons, counts);
 		const lost = lostEpisodes(info.watched, seasons);
-		if (lost.length && !(await askConfirmation(`${lost.length === 1 ? '1 episodio visto non esisterebbe più' : `${lost.length} episodi visti non esisterebbero più`} (${formatEpisodes(lost)}): li togliamo dal diario?`))) return;
+		if (lost.length && !(await askConfirmation(`${lost.length === 1 ? '1 episodio visto non esisterebbe più' : `${lost.length} episodi visti non esisterebbero più`} (${formatEpisodes(lost)}): li togliamo dal diario?`, { title: 'Togliere gli episodi?', submitText: 'Togli', danger: true }))) return;
 		try {
 			if (lost.length) await store.unmarkEpisodes(structureMovieId, lost);
 			await store.saveSeasons(structureMovieId, seasons);
@@ -563,6 +592,7 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 		root.addEventListener('toggle', handleToggle, true);
 	});
 	movieInfoDialog.addEventListener('change', handleChange);
+	movieInfoDialog.addEventListener('input', handleDate);
 	// Voti con la tastiera: frecce sui gatti, salvataggio al rilascio del tasto.
 	movieInfoDialog.addEventListener('keydown', event => {
 		if (voteFormOf(event)) handleRatingKeydown(event);

@@ -1,12 +1,12 @@
 // Ricerca su IMDb (imdb.js) e coda delle aggiunte alla watchlist. La stessa casella, nell'altra modalità, filtra la watchlist.
 // La modalità di ricerca si chiama ancora 'omdb' come sul sito: è solo un nome interno.
-import { escapeHtml } from './domain.js';
+import { escapeHtml, meetingMovies, today } from './domain.js';
 import { searchImdb } from './imdb.js';
 import { hydrateIcons, icon, setIcon } from './icons.js';
 import { showErrorToast, showToast } from './toasts.js';
 import { posterButton } from './movie-info.js';
 
-export function createSearch({ getData, render, addMovies, getWatchlistType, matchesContentType, updateWatchlistRows, infoButton, titleWithInfo }) {
+export function createSearch({ getData, render, addMovies, getWatchlistType, matchesContentType, updateWatchlistRows, revealMovie, infoButton, titleWithInfo }) {
 	let imdbResults = [];
 	const pendingMovies = new Map();
 	let pendingMovieConflicts = new Set();
@@ -83,39 +83,60 @@ export function createSearch({ getData, render, addMovies, getWatchlistType, mat
 		}
 	}
 
+	// Risultati del tipo scelto nei filtri, compresi i titoli già in watchlist: restano al loro posto, attenuati e senza
+	// pulsante per la coda, con "In watchlist" che porta al titolo nella lista. "In programma" e "Già visto" (nel
+	// diario) sono solo avvisi: un titolo già visto si può rimettere in watchlist.
 	function renderSearchResults() {
 		const status = document.getElementById('search-status');
 		const results = document.getElementById('search-results');
 		if (!status || !results) return;
-		const unique = imdbResults.filter(movie => matchesContentType(movie) && !getData().movies.some(existing => existing.id === movie.id));
-		if (!unique.length) {
-			status.textContent = getWatchlistType() ? 'Nessun risultato corrisponde ai filtri selezionati.' : imdbResults.length ? 'Tutti i risultati trovati sono già in watchlist.' : 'Nessun risultato. Prova con un altro titolo.';
+		const data = getData();
+		const inWatchlist = new Set(data.movies.map(movie => movie.id));
+		// Come in Home: una serata con la data già passata non è più "in programma".
+		const upcoming = data.upcoming && (!data.upcoming.date || data.upcoming.date >= today()) ? data.upcoming : null;
+		const scheduled = new Set(meetingMovies(upcoming).map(movie => movie.id));
+		const seen = new Set((data.viewings || []).map(viewing => viewing.movieId));
+		const shown = imdbResults.filter(movie => matchesContentType(movie));
+		if (!shown.length) {
+			status.textContent = getWatchlistType() && imdbResults.length ? 'Nessun risultato corrisponde ai filtri selezionati.' : 'Nessun risultato. Prova con un altro titolo.';
 			results.innerHTML = `
 				<p class="search-empty">${escapeHtml(status.textContent)}</p>
 			`;
 			return;
 		}
-		status.textContent = `${unique.length} risultati trovati.`;
-		results.innerHTML = unique.map(movie => {
+		const alreadyAdded = shown.filter(movie => inWatchlist.has(movie.id)).length;
+		status.textContent = `${shown.length} risultati trovati${alreadyAdded ? `, ${alreadyAdded} già in watchlist` : ''}.`;
+		results.innerHTML = shown.map(movie => {
 			const originalIndex = imdbResults.indexOf(movie);
+			const added = inWatchlist.has(movie.id);
 			const queued = pendingMovies.has(movie.id);
 			const directorLine = movie.stars
 				? `<p class="movie-director">${escapeHtml(movie.stars)}</p>`
 				: '';
-			const queueLabel = queued ? 'Già in coda' : 'Metti in coda';
+			const tags = [
+				added ? `<button class="search-result-tag in-watchlist-tag" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="In watchlist: mostra ${escapeHtml(movie.title)} nella watchlist" title="Mostra nella watchlist">In watchlist</button>` : '',
+				scheduled.has(movie.id) ? '<span class="search-result-tag scheduled-tag">In programma</span>' : '',
+				seen.has(movie.id) ? '<span class="search-result-tag seen-tag">Già visto</span>' : ''
+			].filter(Boolean).join('');
+			const queueLabel = added ? 'Già in watchlist' : queued ? 'Già in coda' : 'Metti in coda';
 			return `
-				<article class="search-result">
+				<article class="search-result${added ? ' in-watchlist' : ''}">
 					${posterButton(movie, 'movie-poster', 'search-result-poster')}
 					<div>
-						<h2 class="movie-title">${escapeHtml(movie.title)}</h2>
-						${directorLine}
-						<p class="movie-year">${escapeHtml(movie.year || 'Anno non indicato')}</p>
+						<div class="search-result-copy">
+							<h2 class="movie-title">${escapeHtml(movie.title)}</h2>
+							${directorLine}
+							<p class="movie-year">${escapeHtml(movie.year || 'Anno non indicato')}</p>
+						</div>
+						${tags ? `<p class="search-result-tags">${tags}</p>` : ''}
 					</div>
 					<div class="movie-actions">
 						${infoButton(movie)}
-						<button class="button secondary icon-only queue-search-result" data-index="${originalIndex}" type="button" aria-label="${queueLabel}" title="${queueLabel}" ${queued ? 'disabled' : ''}>
-							${icon(queued ? 'playlist_add_check' : 'playlist_add')}
-						</button>
+						${added
+							? `<button class="button secondary icon-only already-in-watchlist" type="button" aria-label="${queueLabel}" title="${queueLabel}" disabled>${icon('check')}</button>`
+							: `<button class="button secondary icon-only queue-search-result" data-index="${originalIndex}" type="button" aria-label="${queueLabel}" title="${queueLabel}" ${queued ? 'disabled' : ''}>
+								${icon(queued ? 'playlist_add_check' : 'playlist_add')}
+							</button>`}
 					</div>
 				</article>
 			`;
@@ -124,6 +145,22 @@ export function createSearch({ getData, render, addMovies, getWatchlistType, mat
 		results.querySelectorAll('.queue-search-result').forEach(button => {
 			button.addEventListener('click', () => queueMovie(button.dataset.index));
 		});
+		results.querySelectorAll('.in-watchlist-tag').forEach(button => {
+			button.addEventListener('click', () => showInWatchlist(button.dataset.movieId));
+		});
+	}
+
+	// Da "In watchlist": si chiude la ricerca (la coda resta) e si va al titolo nella lista.
+	function showInWatchlist(movieId) {
+		window.clearTimeout(movieSearchTimer);
+		movieSearchSequence += 1;
+		imdbResults = [];
+		watchlistQuery = '';
+		omdbQuery = '';
+		movieSearchMode = 'watchlist';
+		render();
+		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+		revealMovie(movieId);
 	}
 
 	function queueMovie(index) {
@@ -143,6 +180,7 @@ export function createSearch({ getData, render, addMovies, getWatchlistType, mat
 	}
 
 	function renderPendingAdditions() {
+		// Barra fissata in fondo mentre si scorrono i risultati: quanti sono, i titoli in fila, Svuota e Aggiungi.
 		const container = document.getElementById('pending-additions');
 		if (!container) return;
 		if (!pendingMovies.size) {
@@ -165,22 +203,22 @@ export function createSearch({ getData, render, addMovies, getWatchlistType, mat
 			</article>
 		`).join('');
 		container.innerHTML = `
-			<section class="pending-additions-panel">
+			<section class="pending-additions-panel" aria-label="Titoli da aggiungere alla watchlist">
 				<div class="pending-additions-header">
 					<div>
-						<p class="eyebrow">Aggiunte in attesa</p>
-						<p class="pending-additions-count">${pendingMovies.size} ${pendingMovies.size === 1 ? 'film selezionato' : 'film selezionati'}</p>
+						<p class="eyebrow">Da aggiungere</p>
+						<p class="pending-additions-count">${pendingMovies.size} ${pendingMovies.size === 1 ? 'titolo' : 'titoli'} in coda</p>
 					</div>
 				</div>
+				<div class="pending-movie-list">${rows}</div>
 				<div class="pending-additions-actions">
 					<button id="clear-pending-movies" class="button secondary icon-only" type="button" aria-label="Annulla tutte le aggiunte in coda" title="Svuota la coda">
-						${icon('close')}
+						${icon('delete')}
 					</button>
-					<button id="commit-pending-movies" class="button icon-only" type="button" aria-label="Aggiungi i film in coda alla watchlist" title="Aggiungi alla watchlist">
-						${icon('done_all')}
+					<button id="commit-pending-movies" class="button pending-commit" type="button" aria-label="Aggiungi i titoli in coda alla watchlist" title="Aggiungi alla watchlist">
+						${icon('done_all')}<span>Aggiungi</span>
 					</button>
 				</div>
-				<div class="pending-movie-list">${rows}</div>
 			</section>
 		`;
 		hydrateIcons(container);

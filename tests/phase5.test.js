@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
-import { computeStats, roundHalf, statsYears } from '../www/assets/js/stats.js';
-import { renderStats } from '../www/assets/js/stats-ui.js';
+import { computeStats, statsYears } from '../www/assets/js/stats.js';
+import { detailContent, renderStats } from '../www/assets/js/stats-ui.js';
 import { historyFromCsv, imdbHistory, readHistoryFile, reviewToHtml, viewingCount, viewingsToImport } from '../www/assets/js/history-import.js';
 import { createJob, resolveDoubt, runMatching } from '../www/assets/js/watchlist-import.js';
 import { renderImportBody } from '../www/assets/js/import-ui.js';
@@ -36,16 +36,25 @@ test('counts films and series apart: viewings, episodes, hours and ratings', () 
 	assert.deepEqual([all.series, all.episodes], [0, 0]);
 	assert.equal(all.hours, Math.round((109 * 2 + 117) / 60));
 	assert.equal(all.rated, 3);
-	assert.equal(all.average, roundHalf((9 + 8 + 7.5) / 3));
+	assert.equal(all.average, (9 + 8 + 7.5) / 3, 'la media non si arrotonda: lo fa chi la scrive');
 	assert.equal(all.perMonth.length, 12);
-	assert.deepEqual(all.perMonth.at(-1), { key: '2026-11', label: 'nov', year: '2026', count: 1 });
+	assert.deepEqual({ ...all.perMonth.at(-1), viewings: all.perMonth.at(-1).viewings.length }, { key: '2026-11', label: 'nov', year: '2026', count: 1, viewings: 1 });
 	assert.equal(all.perMonth[0].key, '2025-12');
 	assert.deepEqual(all.perYear.map(item => [item.key, item.count]), [['2025', 1], ['2026', 2]]);
-	assert.deepEqual(all.ratingBuckets.map(item => item.count), [0, 0, 0, 0, 0, 0, 0, 2, 1, 0], '7½ va con l’8');
-	assert.deepEqual(all.genres.slice(0, 2).map(item => [item.name, item.count]), [['Fantascienza', 3], ['Horror', 3]], 'a pari merito, in ordine alfabetico');
-	assert.deepEqual(all.directors[0], { name: 'John Carpenter', count: 2, average: 8.5 });
+	// I voti a mezze spipe: venti colonne, da ½ a 10.
+	assert.equal(all.ratingBuckets.length, 20);
+	assert.deepEqual(all.ratingBuckets.filter(item => item.count).map(item => [item.value, item.count]), [[7.5, 1], [8, 1], [9, 1]]);
+	// Generi e registi contano i titoli, non le visioni; un regista entra con almeno due titoli tra visti e watchlist.
+	assert.deepEqual(all.genres.slice(0, 2).map(item => [item.name, item.count]), [['Fantascienza', 2], ['Horror', 2]], 'a pari merito, in ordine alfabetico');
+	assert.deepEqual(all.directors, []);
+	assert.deepEqual(all.decades.map(item => [item.tableLabel, item.count]), [['Anni 1970', 1], ['Anni 1980', 1]]);
+	const waiting = movie('tt0080749', 'The Fog', { year: '1980', director: 'John Carpenter', genre: 'Horror', runtime: '89 min' });
+	const withList = computeStats({ ...data, movies: [waiting] }, { today: '2026-11-23' });
+	assert.deepEqual(withList.directors.map(item => [item.name, item.count, item.total]), [['John Carpenter', 1, 2]]);
+	assert.deepEqual([withList.pending, withList.pendingHours], [1, 1]);
+	assert.equal(computeStats({ ...data, movies: [waiting] }, { year: '2025', today: '2026-11-23' }).directors.length, 0, 'la watchlist conta solo su tutto il diario');
 	assert.deepEqual(all.favourite, { name: 'John Carpenter', count: 2, films: 1, average: 8.5, rank: 1 });
-	assert.equal(all.best[0].rating, 9);
+	assert.deepEqual(all.best.map(item => [item.movie.title, item.average, item.times]), [['The Thing', 8.5, 2], ['Alien', 7.5, 1]], 'i più amati per media dei propri voti');
 	const year = computeStats(data, { year: '2025', today: '2026-11-23' });
 	assert.equal(year.watches, 1);
 	assert.equal(year.perMonth[9].count, 1);
@@ -56,7 +65,7 @@ test('counts films and series apart: viewings, episodes, hours and ratings', () 
 	assert.equal(series.hours, 2);
 	assert.deepEqual([series.rated, series.average], [1, 10]);
 	assert.deepEqual(series.perMonth.at(-1).count, 2, 'per mese si contano gli episodi');
-	assert.equal(series.best[0].rating, 10);
+	assert.equal(series.best[0].average, 10);
 	assert.equal(series.films, 0);
 });
 
@@ -68,8 +77,13 @@ test('draws the statistics with one accent colour, tooltips and a table for ever
 	assert.match(html, /<span class="stat-value">3<\/span><span class="stat-label">visioni in tutto<\/span>/);
 	assert.match(html, /data-tip="nov 2026: 1 visione"/);
 	assert.match(html, /Visioni per anno/);
+	// Ogni barra con qualcosa dietro apre l'elenco dei suoi film.
+	const month = html.match(/data-stats-detail="(months:\d+)"/)[1];
+	assert.match(JSON.stringify(detailContent(computeStats(data, { today: '2026-11-23' }), month)), /Alien/);
 	assert.match(html, /Di <strong>John Carpenter<\/strong> hai visto 1 film \(2 visioni\) in tutto/);
-	assert.equal((html.match(/Vedi come tabella/g) || []).length, 5);
+	const charts = (html.match(/class="column-chart"|class="bar-chart"/g) || []).length;
+	assert.ok(charts >= 4, String(charts));
+	assert.equal((html.match(/Vedi come tabella/g) || []).length, charts, 'una tabella per ogni grafico');
 	assert.match(renderStats({ viewings: [] }, { today: '2026-11-23' }), /Nel diario non ci sono ancora film/);
 	assert.match(renderStats(data, { year: '2024', today: '2026-11-23' }), /Nel 2024 non ci sono film/);
 	const series = renderStats({ ...data, seriesOf: () => ({ status: 'finished' }) }, { today: '2026-11-23', kind: 'series' });
@@ -168,22 +182,29 @@ test('ships the in-app updater plugin and the release workflow without any secre
 	assert.match(mode, /^100755/, 'gradlew eseguibile per il runner Linux');
 });
 
-test('uses the myCimmena raptor (proposal A, "Sagoma") as logo and app icon', async () => {
+test('uses the raptor of the site as logo and app icon, on the blue of myCimmena', async () => {
 	const read = path => readFileSync(new URL(path, import.meta.url));
-	const { tintLogo, PAPER, VELVET, INK } = await import('../tools/icons.js');
-	assert.deepEqual([PAPER, VELVET, INK], ['#f8f2ef', '#8a1f2d', '#2b1419']);
-	// La sagoma piena color inchiostro, con occhio e taglio del becco vuoti (maschera).
-	const logo = read('../www/assets/logo-my.svg').toString();
-	assert.match(logo, /<mask id="cut"[\s\S]*<rect [^>]*fill="#2b1419" mask="url\(#cut\)"\/>/);
-	assert.match(tintLogo(logo, PAPER), /fill="#f8f2ef" mask=/);
-	// Nell'app è una maschera CSS che prende il colore del tema; il vecchio logo del Club non c'è più.
-	assert.match(read('../www/style.css').toString(), /\.logo-mark \{[^}]*mask: url\("assets\/logo-my\.svg"\)/);
-	assert.doesNotMatch(read('../www/index.html').toString() + read('../www/assets/js/onboarding.js').toString(), /logo\.svg/);
-	assert.match(read('../www/assets/favicon/favicon.svg').toString(), /fill="#8a1f2d"/);
-	assert.match(read('../android/app/src/main/res/values/ic_launcher_background.xml').toString(), /#8A1F2D/);
+	const text = path => read(path).toString();
+	const { ACCENT } = await import('../tools/icons.js');
+	assert.equal(ACCENT, '#2a4dff');
+	const styles = text('../www/style.css');
+	const page = text('../www/index.html');
+	assert.match(styles, /--accent: #2a4dff;/);
+	// Nella barra in basso il logo è scritto nella pagina, così di notte cambia colori.
+	assert.match(page, /<svg class="touch-nav-logo" viewBox="0 0 100 100"/);
+	for (const part of ['head', 'eye', 'pupil', 'collar']) {
+		assert.match(page, new RegExp(`class="logo-${part}"`));
+		assert.match(styles, new RegExp(`:root\\[data-theme="night"\\] \\.logo-${part} \\{ fill: #[0-9a-f]{6}; \\}`));
+	}
+	assert.match(text('../www/assets/js/onboarding.js'), /class="onboarding-logo" src="assets\/logo\.svg"/);
+	assert.match(styles, /:root\[data-theme="night"\] \.onboarding-logo \{ content: url\("assets\/logo-scuro\.svg"\); \}/);
+	assert.match(text('../www/assets/js/share.js'), /fetch\(night \? 'assets\/logo-scuro\.svg' : 'assets\/logo\.svg'\)/);
+	assert.doesNotMatch(text('../www/assets/logo.svg') + text('../www/assets/logo-scuro.svg'), /Club del Cimmena/);
+	assert.match(text('../www/assets/favicon/favicon.svg'), /fill="#2a4dff"/);
+	assert.match(text('../android/app/src/main/res/values/ic_launcher_background.xml'), /#2A4DFF/);
 	const foreground = read('../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png');
 	assert.deepEqual([foreground.readUInt32BE(16), foreground.readUInt32BE(20), foreground[25]], [432, 432, 6], 'primo piano 432×432 con trasparenza');
-	assert.match(read('../android/app/src/main/res/values/styles.xml').toString(), /windowSplashScreenBackground">@color\/ic_launcher_background/);
+	assert.match(text('../android/app/src/main/res/values/styles.xml'), /windowSplashScreenBackground">@color\/ic_launcher_background/);
 });
 
 test('opens the phone calendar and the Android share menu instead of downloading in the app', async () => {

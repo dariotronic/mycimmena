@@ -1,6 +1,6 @@
 # myCimmena
 
-<img src="www/assets/favicon/web-app-manifest-512x512.png" alt="Icona di myCimmena: il rapace color carta su rosso velluto" width="96" align="right">
+<img src="www/assets/favicon/web-app-manifest-512x512.png" alt="Icona di myCimmena: il rapace sul blu dell’app" width="96" align="right">
 
 **Il tuo diario di film e serie, sul telefono.** Tieni la lista di quello che vuoi vedere, organizza la prossima serata, fatti scegliere il film dal randomizer e annota cosa hai visto, con voto e note. Tutto resta sul tuo telefono: niente account, niente pubblicità, nessun server con i tuoi dati.
 
@@ -17,7 +17,7 @@ myCimmena è un'app per Android, gratuita. Nasce dal sito del [Club del Cimmena]
 - Importi la watchlist che hai già su **Letterboxd** o **IMDb**, dal file che quei siti ti fanno scaricare.
 
 **La prossima serata**
-- Data, luogo e titoli in programma, direttamente in Home.
+- Data, luogo e titoli in programma, direttamente in Home: si vedono e si modificano lì.
 - La condividi come immagine (WhatsApp, Telegram…) e la aggiungi al calendario del telefono.
 - Il giorno della serata ti arriva un promemoria; quando è passata, l'app ti chiede com'è andata e mette i titoli nel diario.
 
@@ -27,8 +27,9 @@ myCimmena è un'app per Android, gratuita. Nasce dal sito del [Club del Cimmena]
 
 **Diario**
 - Ogni visione con data, dove e con chi, voto da mezza a dieci "spipe" e note con grassetto, corsivo, citazioni ed elenchi.
-- Le visioni si leggono per intero con l'occhio 👁 e si modificano con la matita.
-- **Statistiche**: quanti film e episodi, quante ore, i voti, anno per anno.
+- Le visioni si leggono con un tocco e si modificano con la matita; se chiudi senza salvare, quello che hai scritto resta in bozza.
+- Ordini per data, per voto o per distanza da IMDb, e filtri per tipo, voto e periodo.
+- **Statistiche**: visioni, ore e voti, i più e i meno amati, generi, registi e decenni, quanto l'attesa ha ingannato e quanto sei lontano da IMDb. Toccando una barra vedi i suoi film.
 - Importi diario e voti da Letterboxd o IMDb.
 
 **Serie TV**
@@ -96,7 +97,7 @@ Hai un problema o un'idea? *Impostazioni → Segnalazioni*.
 - `tools/version.js`: cambia la versione in tutti i file (`npm run set-version -- 1.2.0`).
 - `tools/release.js`: controlla la firma dell'APK di release e lo copia in `dist/`.
 - `server/`: `feedback.php` per le segnalazioni (vedi sotto).
-- `tools/icons.js`: rigenera icona, schermate di avvio e favicon dal logo di myCimmena (`www/assets/logo-my.svg`, serve Chrome).
+- `tools/icons.js`: rigenera icona, schermate di avvio e favicon dal logo (`www/assets/logo.svg`, serve Chrome).
 - `tools/copy-server.js`: copia `server/` nella repo del sito (`--check` per confrontare).
 
 ## Cosa serve

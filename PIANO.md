@@ -51,8 +51,8 @@ L'app si distribuisce come APK fuori dal Play Store. I dati dell'utente restano 
 
 ### Versione minima di Android
 - **Android 7.0 (API 24)**: è il `minSdkVersion` di Capacitor 8, la versione attuale. Se in Fase 0 la versione di Capacitor in uso ne richiede una diversa, si aggiorna questa riga.
-- Il vero requisito è la **WebView**, non Android. Su Android 7+ "Android System WebView" (o Chrome) si aggiorna dal Play Store, ma su telefoni senza Play Store o mai aggiornati può essere vecchia. Lo stile dell'app usa `:has()`, le container query e le unità `dvh`, che richiedono **Chromium 108 o successivo** (fine 2022).
-- `www/assets/js/boot.js`, uno script classico in `<head>`, controlla queste tre funzioni con `CSS.supports` (e la presenza di `<dialog>`). Se mancano mostra "Serve un aggiornamento" con l'invito ad aggiornare Android System WebView dal Play Store, invece di una pagina rotta.
+- Il vero requisito è la **WebView**, non Android. Su Android 7+ "Android System WebView" (o Chrome) si aggiorna dal Play Store, ma su telefoni senza Play Store o mai aggiornati può essere vecchia. Lo stile dell'app usa `:has()`, le container query, le unità `dvh` e, dalla 2.0, `color-mix()`: serve **Chromium 111 o successivo** (marzo 2023).
+- `www/assets/js/boot.js`, uno script classico in `<head>`, controlla queste funzioni con `CSS.supports` (e la presenza di `<dialog>`). Se mancano mostra "Serve un aggiornamento" con l'invito ad aggiornare Android System WebView dal Play Store, invece di una pagina rotta.
 - `targetSdkVersion` quello richiesto dalla versione di Capacitor (oggi 36). Non conta per gli APK fuori dal Play Store, ma Android avvisa all'installazione se è troppo vecchio.
 
 ### Dati sul telefono
@@ -367,27 +367,22 @@ GitHub concede 60 richieste l'ora **per indirizzo IP** senza login, e il conto �
 
 ## 13. Temi
 
-Una variante "my" dei temi del Club: stessa struttura di variabili CSS di `style.css` del sito (`--paper`, `--ink`, `--rust`, …), stessi caratteri (Montserrat e Spectral), stessi gatti. Cambia la tavolozza, per riconoscere l'app senza perdere la parentela: il Club è terracotta e albicocca, myCimmena è **velluto rosso da sala e popcorn**.
+Dalla 2.0 l'app ha la grafica della versione mobile del sito: stesso foglio di stile di partenza, stessi neutri caldi, stessi caratteri (**Inter** per i testi, **Bricolage Grotesque** per i titoli), stesso rapace a colori. A distinguere i due ambienti è solo l'**accento**: vermiglio sul sito, **blu** in myCimmena.
 
-| Variabile | Club giorno | **my giorno** | Club notte | **my notte** |
-|---|---|---|---|---|
-| `--paper` (sfondo) | `#fbf4ec` | `#f8f2ef` | `#171512` | `#141114` |
-| `--ink` (testo) | `#422007` | `#2b1419` | `#f2e9dd` | `#f3e8e6` |
-| `--clay` (secondario) | `#9c7151` | `#94696f` | `#c6a281` | `#c9a1a6` |
-| `--rust` (accento scuro, icone) | `#7b3c10` | `#8a1f2d` | `#f3ab6d` | `#f29a8e` |
-| `--apricot` (accento chiaro) | `#ee9e59` | `#eaa83f` | `#edaa68` | `#f0b64f` |
-| `--muted` | `#795f4d` | `#77595f` | `#b8aa99` | `#b9a5a9` |
-| `--surface` | `#ffffff` | `#ffffff` | `#24211d` | `#221c21` |
-| `--surface-strong` | `#ffffff` | `#ffffff` | `#302b24` | `#2e262c` |
-| `--error-color` | `#9a2516` | `#a3301a` | `#ff9a8f` | `#ffa38a` |
-| `--loader-fill` | `#612329` | `#6b1824` | `#9d514e` | `#a3474f` |
-| `--loader-accent` | `#eb6b3e` | `#eaa83f` | `#ef9a68` | `#f0b64f` |
+| Variabile | A cosa serve | Giorno | Notte |
+|---|---|---|---|
+| `--paper` | sfondo | `#f4f2ee` | `#0e0d0c` |
+| `--ink` | testo | `#16130f` | `#f3f0eb` |
+| `--muted` | testo secondario | `#6b645c` | `#a39b92` |
+| `--accent` | pulsanti e barre pieni | `#2a4dff` | `#4164ff` |
+| `--rust` | testo e icone d'accento | `#1f45ea` | `#8fa8ff` |
+| `--apricot` | anelli di focus e dettagli | `#3a5cff` | `#6d8bff` |
 
-- Le trasparenze (`--line`, `--accent-wash`, `--rust-wash`, ombre…) si ricavano dai nuovi colori con le stesse opacità del sito.
-- `--error-color` si sposta verso l'arancio per non confondersi con il rosso dell'accento.
-- Prima di fissare i valori: prova a schermo su un telefono vero e controllo del contrasto (almeno 4.5:1 per testo e icone su `--paper` e `--surface`).
-- Colore della barra di stato e dello splash di Android uguali a `--paper` del tema attivo.
-- **Icona (decisa):** il rapace del Club ricolorato con la tavolozza "my", proposta A "Velluto": rossi velluto su carta crema. `node tools/icons.js` rigenera da `www/assets/logo.svg` il logo ricolorato (`www/assets/logo-my.svg`), l'icona adattiva (primo piano trasparente con il rapace al 46%, perché alcuni launcher come quello di HONOR ingrandiscono, e sfondo `#F8F2EF`), le icone classiche e tonde, le schermate di avvio e il favicon. Da Android 12 la schermata di avvio la disegna Android con l'icona sullo sfondo crema.
+- I nomi delle variabili sono quelli del sito, così i due fogli di stile si confrontano e le correzioni si riportano facilmente. I valori veri stanno in cima a `www/style.css`.
+- I palchi scuri (la serata in Home, la slot del Randomizer) restano scuri anche di giorno e hanno il loro accento (`--stage-*`).
+- **Colori dal film del cuore** (Impostazioni): sostituiscono solo l'accento, con contrasto di almeno 4,5:1; i neutri non cambiano. Spenti finché non li si accende.
+- Barra di stato e schermata di avvio di Android seguono il tema attivo.
+- **Icona:** il rapace a colori del sito sul blu `#2a4dff`. `node tools/icons.js` rigenera da `www/assets/logo.svg` icona adattiva, icone classiche e tonde, schermate di avvio e favicon. Di notte il logo usa i colori di `www/assets/logo-scuro.svg`.
 
 ---
 
@@ -526,5 +521,5 @@ Proposte; ne sceglierei 3 o 4, tutte saltabili, sulla stessa schermata. Le prime
 **Decise: tutte.** Stanno in una sola schermata, "Due chiacchiere", tutte saltabili (www/assets/js/profile.js).
 
 ### Altro
-- **Icona:** decisa, proposta A "Velluto" (§13). Scartate: B "Popcorn" (rapace velluto su giallo) e C "Sala buia" (rapace scuro su velluto rosso).
+- **Icona:** dalla 2.0 è il rapace a colori del sito sul blu di myCimmena (§13). Fino alla 1.1 era la proposta A "Velluto".
 - **Dominio di `feedback.php`:** deciso in Fase 4: `https://www.clubdelcimmena.it/mycimmena/feedback.php`, sullo stesso spazio IONOS del sito, caricato dal deploy del sito.

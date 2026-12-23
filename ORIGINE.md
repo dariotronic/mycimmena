@@ -16,8 +16,8 @@ Da allora le due repo vanno ognuna per conto suo. Quando si corregge qualcosa in
 | `script.js` | `www/script.js`, senza login, push, link per la password, copia offline dei dati e aggiornamento periodico dal server |
 | `style.css` | `www/style.css`, con i temi "my" e senza gli stili delle parti tolte |
 | `assets/js/*.js` | `www/assets/js/`, meno i moduli tolti (sotto) |
-| `assets/fonts/` | uguali |
-| `assets/logo.svg` | base della sagoma di `assets/logo-my.svg`, il rapace minimale di myCimmena (dalla 1.0.0 il file del sito non c’è più) |
+| `assets/fonts/` | uguali (dalla 2.0 Inter e Bricolage Grotesque) |
+| `assets/logo.svg`, `assets/logo-scuro.svg` | uguali dalla 2.0: il rapace a colori del sito, di giorno e di notte |
 | `assets/favicon/` | solo `favicon.svg` e l'immagine da 512 px, come base per l'icona |
 | `tests/frontend.test.js` | `tests/frontend.test.js`, senza i test delle parti tolte e con i percorsi in `www/` |
 
@@ -32,7 +32,7 @@ Da allora le due repo vanno ognuna per conto suo. Quando si corregge qualcosa in
 - Niente server: i dati stanno in IndexedDB (`store.js`), `app-data.js` li prepara per le viste, la ricerca chiama IMDb direttamente (`imdb.js`) e le locandine si salvano sul telefono (`posters.js`).
 - Archivio e recensioni sono diventati il **Diario** (`diary.js`): `archive.js` e `reviews.js` non ci sono più; l'editor e lo slider dei gatti (`review-editor.js`) sono gli stessi del sito. Le note passano da `sanitize.js`, al posto del filtro PHP del sito.
 - L'Hypometro è personale: niente totali dei membri.
-- Il "Calendario" si chiama "Serata", il "Profilo" diventa "Impostazioni" (`#impostazioni`; `#profilo` ci porta comunque).
+- Il "Calendario" si chiama "Serata" (dalla 2.0 si modifica in Home; `#calendario` ci porta comunque), il "Profilo" diventa "Impostazioni" (`#impostazioni`; `#profilo` ci porta comunque).
 - Chiavi di `localStorage` da `clubdelcimmena-*` a `mycimmena-*`.
 - Modalità colore "giorno" e "notte" al posto di "colonizzatore" e "colonizzato".
 - Testi del cineforum ("Il prossimo cineforum", "Quando ci vediamo?", "Solo horror e sci-fi, pls.") resi neutri.
@@ -42,4 +42,13 @@ Da allora le due repo vanno ognuna per conto suo. Quando si corregge qualcosa in
 
 | Data | Da → a | Commit di origine | Cosa |
 |---|---|---|---|
-| | | | |
+| 23 dicembre 2026 | sito → app | `d987c70` | Allineamento alla versione mobile del sito (sotto) |
+
+## Allineamento del 23 dicembre 2026 (2.0)
+
+Il punto di partenza per i confronti futuri è il commit `d987c70` del sito.
+
+- **Uguali o quasi al sito:** `style.css` (tolte le parti di gruppo e da computer, accento blu), `modals.js`, `sheet-gestures.js`, `kept-heights.js`, `date-picker.js`, `hype-zoom.js`, `draw.js`, `watchlist.js`, `search.js`, `randomizer.js`, `movie-info.js`, `share.js`.
+- **Riscritti sul modello del sito per una persona sola:** `views.js` (Home con la serata da modificare sul posto), `diary-view.js` (il Diario come l'Archivio), `settings-view.js` (le Impostazioni come il Profilo), `stats.js` e `stats-ui.js`, `review-drafts.js`.
+- **Non portati:** membri, avatar, inviti, admin, proponente, reazioni, risposte, spoiler, recensioni degli altri, push web, service worker, dati compatti, build del deploy, pannelli fissi e layout da computer.
+- **Differenze volute:** ogni livello dell'Hypometro raddoppia la probabilità nel Randomizer (sul sito ogni 3 punti, perché lì i voti si sommano); con un minimo o un massimo nell'Hypometro restano solo i titoli votati; l'immagine da condividere non ha cerchi e onde.

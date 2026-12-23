@@ -23,6 +23,7 @@ export const TOASTS = {
 	meetingCompleted: { enabled: true, message: ({ count }) => count === 1 ? 'Serata nel diario: ora puoi dare il voto' : 'Serata nel diario: ora puoi dare i voti' },
 	meetingCleared: { enabled: true, message: 'Serata rimossa' },
 	movieScheduled: { enabled: true, message: 'Aggiunto alla serata' },
+	movieUnscheduled: { enabled: true, message: 'Tolto dalla serata' },
 
 	// Randomizer
 	// Il film estratto non ha un toast (lo annuncia agli screen reader randomizer.js); lo scarto sì.
@@ -122,6 +123,12 @@ export function showToast(key, details = {}, action = null) {
 		});
 		element.append(' ', button);
 	}
+	// Sopra gli elementi in fondo da non coprire (la coda dei titoli da aggiungere): letta qui perché la coda può stare
+	// incollata in fondo o più in alto, a fine pagina.
+	const avoid = [...document.querySelectorAll('[data-toast-avoid]:not([hidden])')]
+		.map(item => item.getBoundingClientRect().top)
+		.filter(top => top > 0 && top < window.innerHeight);
+	element.style.bottom = avoid.length ? `${Math.round(window.innerHeight - Math.min(...avoid) + 12)}px` : '';
 	// Riaperto ogni volta per finire sopra un eventuale dialog aperto nel frattempo.
 	if (isPopoverOpen(element)) element.hidePopover();
 	if (element.popover) element.showPopover();

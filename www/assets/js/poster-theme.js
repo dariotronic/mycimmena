@@ -1,5 +1,5 @@
 // Tema dalla locandina del film del cuore: dai pixel della locandina (rimpicciolita) si ricavano un colore di accento e
-// uno secondario, e da questi le palette chiara e scura dell'app. Solo funzioni pure, senza DOM: si provano da sole.
+// uno secondario, e da questi l'accento dell'app di giorno e di notte (i neutri restano quelli di style.css). Solo funzioni pure, senza DOM: si provano da sole.
 // I colori si calcolano in OKLCH (luminosità, croma, tinta), così luminosità e contrasto restano quelli giusti
 // qualunque sia la tinta; alla fine si riportano in sRGB esadecimale, riducendo il croma se il colore non ci sta.
 
@@ -112,7 +112,7 @@ export function posterColors(pixels) {
 		return { H, C, median: percentile(sorted, 0.5), share: bin.count / total, vivid: Math.min(C, maxChroma(ACCENT_LIGHTNESS, H)) };
 	}).sort((first, second) => second.share - first.share);
 	const colorful = ranked.reduce((sum, bin) => sum + bin.share, 0);
-	// Locandina in bianco e nero (o quasi): niente accento, resta il tema dell'app.
+	// Locandina in bianco e nero (o quasi): niente accento, resta il blu dell'app.
 	const candidates = ranked.filter(bin => bin.share >= ACCENT_MIN_SHARE && bin.median >= 0.04);
 	if (colorful < 0.03 || !candidates.length) return { accent: null, secondary: null, bins: ranked };
 	const best = Math.max(...candidates.map(bin => bin.vivid));
@@ -124,73 +124,63 @@ export function posterColors(pixels) {
 }
 
 // --- Palette ---------------------------------------------------------------------------------------------------
-// Luminosità più alta (chiaro) o più bassa (scuro) che dà almeno `ratio` di contrasto con lo sfondo.
-function readableLightness({ C, H }, background, ratio, from, step) {
+// Dalla luminosità `from`, a passi di `step`, la prima che dà almeno `ratio` di contrasto con tutti gli sfondi.
+function readableLightness({ C, H }, backgrounds, ratio, from, step) {
 	let L = from;
-	for (let i = 0; i < 60 && contrast(oklchToHex({ L, C, H }), background) < ratio; i += 1) L += step;
-	return L;
+	for (let i = 0; i < 120 && backgrounds.some(background => contrast(oklchToHex({ L, C, H }), background) < ratio); i += 1) L += step;
+	return Math.min(0.97, Math.max(0.1, L));
 }
 
 const rgba = (hex, alpha) => `rgba(${hexToRgb(hex).join(', ')}, ${alpha})`;
 
-// Cerchi e onda dello sfondo (le stesse forme di style.css) con i colori del tema, come url("data:…") per il CSS.
-const svgUrl = svg => `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
-export function decorations({ rust, apricot, clay }) {
-	return {
-		'--deco-circles': svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><circle cx='210' cy='210' r='160' fill='none' stroke='${rust}' stroke-opacity='.07' stroke-width='2'/><circle cx='210' cy='210' r='108' fill='none' stroke='${apricot}' stroke-opacity='.12' stroke-width='2'/></svg>`),
-		'--deco-wave': svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='640' height='220'><path d='M0 110 Q 80 50 160 110 T 320 110 T 480 110 T 640 110' fill='none' stroke='${clay}' stroke-opacity='.1' stroke-width='3'/></svg>`)
-	};
+// Gli sfondi di style.css su cui l'accento si legge come testo: pagina, card e riquadri; di notte anche quelli rialzati.
+const BACKGROUNDS = { day: ['#f4f2ee', '#ffffff', '#ebe8e3'], night: ['#0e0d0c', '#181614', '#24211e'] };
+const WHITE = '#ffffff';
+const DARK = '#16130f';
+
+// Pieno d'accento (pulsanti, barre): il più acceso che regge la scritta bianca. Gialli e verdi chiari, scuriti fin lì,
+// diventerebbero oliva: di notte e sui palchi scuri restano chiari, con la scritta scura.
+function fill({ C, H }, dark) {
+	if (dark && H > 60 && H < 200) return { L: 0.8, on: DARK };
+	return { L: readableLightness({ C, H }, [WHITE], 4.6, 0.66, -0.005), on: WHITE };
 }
 
-// Le variabili CSS del tema ("day" o "night") per un accento { H, C } e un secondario facoltativo (altrimenti una
-// tinta vicina all'accento). I neutri prendono appena la tinta dell'accento, come oggi prendono il rosso.
+// Le variabili CSS del tema ("day" o "night") per un accento { H, C } e un secondario facoltativo (altrimenti una tinta
+// vicina all'accento). Cambia solo l'accento, con i suoi derivati e i palchi scuri (--stage-*); il secondario dà il
+// bagliore dei palchi e il dettaglio del caricamento.
 export function posterPalette({ accent, secondary = null }, mode = 'day') {
-	const H = accent.H;
-	const C = Math.min(Math.max(accent.C, 0.09), 0.17);
-	const second = secondary || { H: (H + 35) % 360, C: 0.13 };
 	const night = mode === 'night';
-	const paper = oklchToHex(night ? { L: 0.17, C: 0.012, H } : { L: 0.965, C: 0.012, H });
-	const surface = oklchToHex(night ? { L: 0.215, C: 0.016, H } : { L: 0.995, C: 0.003, H });
-	const surfaceStrong = oklchToHex(night ? { L: 0.255, C: 0.018, H } : { L: 1, C: 0, H });
-	const ink = oklchToHex(night ? { L: 0.94, C: 0.014, H } : { L: 0.22, C: 0.04, H });
-	const muted = oklchToHex(night ? { L: 0.76, C: 0.025, H } : { L: 0.48, C: 0.045, H });
-	const clay = oklchToHex(night ? { L: 0.76, C: 0.05, H } : { L: 0.56, C: 0.06, H });
-	// Accento: nel chiaro scuro abbastanza per il testo sulla carta (4,5:1), nello scuro chiaro abbastanza.
-	const accentL = night
-		? readableLightness({ C: Math.min(C, 0.14), H }, paper, 6, 0.72, 0.01)
-		: readableLightness({ C, H }, paper, 6, 0.5, -0.01);
-	const rust = oklchToHex({ L: accentL, C: night ? Math.min(C, 0.14) : C, H });
-	const apricot = oklchToHex({ L: night ? 0.8 : 0.78, C: Math.min(Math.max(second.C, 0.1), 0.15), H: second.H });
-	const shadow = night ? '0, 0, 0' : hexToRgb(ink).join(', ');
+	const H = accent.H;
+	const C = Math.min(Math.max(accent.C, 0.1), 0.24);
+	const second = secondary || { H: (H + 35) % 360, C: 0.13 };
+	const color = (L, chroma = C, hue = H) => oklchToHex({ L, C: chroma, H: hue });
+	const main = fill({ C, H }, night);
+	const stage = fill({ C, H }, true);
+	const textC = night ? Math.min(C, 0.15) : C;
+	const rust = color(readableLightness({ C: textC, H }, BACKGROUNDS[night ? 'night' : 'day'], 5, night ? 0.7 : 0.6, night ? 0.01 : -0.01), textC);
+	const accentHex = color(main.L);
+	const wash = night ? color(0.68, textC) : accentHex;
+	const secondC = Math.min(Math.max(second.C, 0.1), 0.17);
+	const hover = L => (night ? L + 0.05 : L - 0.05);
 	return {
-		'--paper': paper,
-		'--ink': ink,
-		'--clay': clay,
+		'--accent': accentHex,
+		'--accent-hover': color(hover(main.L)),
+		'--on-accent': main.on,
 		'--rust': rust,
-		'--apricot': apricot,
-		'--icon-color': rust,
-		'--icon-color-light': paper,
-		'--line': rgba(ink, night ? 0.14 : 0.12),
-		'--muted': muted,
-		'--surface': surface,
-		'--surface-strong': surfaceStrong,
-		'--header-glass': rgba(paper, night ? 0.82 : 0.75),
-		'--menu-glass': rgba(surface, night ? 0.96 : 0.88),
-		'--accent-wash': rgba(apricot, 0.16),
-		'--accent-wash-strong': rgba(apricot, 0.22),
-		'--accent-wash-hover': rgba(apricot, 0.18),
-		'--accent-focus': rgba(apricot, 0.3),
-		'--accent-border': rgba(apricot, 0.5),
-		'--clay-wash': rgba(clay, 0.16),
-		'--clay-wash-subtle': rgba(clay, 0.14),
-		'--rust-wash': rgba(rust, night ? 0.1 : 0.08),
-		'--page-dot': rgba(night ? apricot : rust, 0.045),
-		'--touch-shadow': night ? 'rgba(0, 0, 0, .28)' : rgba(ink, 0.08),
-		'--loader-fill': oklchToHex({ L: night ? 0.5 : 0.4, C: Math.min(C, 0.14), H }),
-		'--loader-accent': apricot,
-		'--shadow-sm': `0 1px 2px rgba(${shadow}, ${night ? 0.2 : 0.05}), 0 10px 24px -16px rgba(${shadow}, ${night ? 0.55 : 0.3})`,
-		'--shadow-md': `0 18px 36px -18px rgba(${shadow}, ${night ? 0.6 : 0.32})`,
-		'--shadow-lift': `0 26px 52px -20px rgba(${shadow}, ${night ? 0.7 : 0.38})`,
-		...decorations({ rust, apricot, clay })
+		'--apricot': night ? color(0.72, textC) : color(Math.min(0.6, main.L + 0.04)),
+		'--on-ink-accent': color(readableLightness({ C: Math.min(C, 0.14), H }, [night ? '#f3f0eb' : DARK], 5, night ? 0.6 : 0.72, night ? -0.01 : 0.01), Math.min(C, 0.14)),
+		'--accent-wash': rgba(wash, night ? 0.12 : 0.08),
+		'--accent-wash-strong': rgba(wash, night ? 0.2 : 0.13),
+		'--accent-wash-hover': rgba(wash, night ? 0.17 : 0.11),
+		'--accent-focus': rgba(wash, night ? 0.32 : 0.22),
+		'--accent-border': rgba(wash, night ? 0.5 : 0.45),
+		'--rust-wash': rgba(wash, night ? 0.12 : 0.07),
+		'--loader-fill': accentHex,
+		'--loader-accent': color(0.78, secondC, second.H),
+		'--stage-accent': color(stage.L),
+		'--stage-accent-hover': color(stage.L + 0.05),
+		'--stage-on-accent': stage.on,
+		'--stage-rust': color(0.8, Math.min(C, 0.13)),
+		'--stage-glow': rgba(color(0.62, secondC, second.H), 0.36)
 	};
 }

@@ -73,8 +73,8 @@ test('shows the series card in four blocks: progress, seasons, verdict and the d
 	assert.match(html, /<select class="series-status-select" data-series-status aria-label="Stato della serie"><option value="watching" selected>In corso<\/option>/);
 	assert.match(html, /<span class="series-count">2 di 5 episodi<\/span>/);
 	assert.match(html, /data-series-next data-movie-id="tt11280740"[^>]*>.*Visto S1·E3/s);
-	assert.match(html, /<span class="series-date-text" aria-hidden="true">oggi<\/span>/);
-	assert.match(html, /<input type="date" value="[\d-]+" max="[\d-]+" data-series-date>/);
+	assert.match(html, /<span class="series-date-text">oggi<\/span>/);
+	assert.match(html, /<div class="series-date" data-date-picker data-max="[\d-]+" data-today="[\d-]+" data-clearable="false">\s*<input type="hidden" value="[\d-]+" data-series-date>/);
 	assert.match(html, /Prossimo: <strong>S1·E3 «Tre»<\/strong> · 3 episodi rimasti/);
 	// Stagioni: righe con avanzamento e voto, la griglia dentro; nessun campo data per stagione.
 	assert.match(html, /<details class="series-season" data-season="1" open>/);
@@ -107,7 +107,7 @@ test('lists series in progress under "Stai guardando" with a quick button for th
 	const paused = renderWatchingRow({ ...data.watching[0], status: 'paused' }, { poster });
 	assert.match(paused, /In pausa/);
 	assert.doesNotMatch(paused, /data-series-next/);
-	assert.match(makeViews(data).renderHome(), /<h2 id="watching-title" class="section-title">Stai guardando<\/h2>/);
+	assert.match(makeViews(data).renderHome(), /<h2 id="watching-title" class="home-section-title">Stai guardando<\/h2>/);
 	assert.match(makeViews(data).renderMovieList(), /Stai guardando/);
 });
 
@@ -129,13 +129,16 @@ test('proposes place and company from the onboarding for a new film viewing', ()
 test('shows profile, detail mode, key actions, info page and credit in Settings', () => {
 	const views = makeViews(buildAppData(state));
 	const waiting = views.renderSettings();
-	assert.match(waiting, /<p>Ciao, Dario!<\/p>/);
+	assert.match(waiting, /<h1>Ciao, Dario<\/h1>/);
+	// Gli argomenti stanno in gruppi richiudibili, chiusi, con lo stato nel titolo.
+	assert.deepEqual([...waiting.matchAll(/data-settings-group="([^"]+)"( open)?/g)].map(match => [match[1], match[2]]), ['profile', 'colors', 'mode', 'backup', 'import', 'notifications'].map(name => [name, undefined]));
+	assert.match(waiting, /<span>Backup<\/span><span class="filter-fold-value">Mai fatto<\/span>/);
 	assert.match(waiting, /data-notify="notifyBirthday">/, 'con il compleanno l’interruttore degli auguri si usa');
 	assert.match(waiting, /<option value="11" selected>novembre<\/option>/);
 	assert.match(waiting, /<option value="22" selected>22<\/option>/);
 	// Senza nome si saluta e basta; senza compleanno gli auguri sono spenti e l'interruttore non si usa.
 	const anonymous = makeViews(buildAppData({ ...state, profile: {} })).renderSettings();
-	assert.match(anonymous, /<p>Ciao!<\/p>/);
+	assert.match(anonymous, /<h1>Impostazioni<\/h1>/);
 	// Film del cuore: card con la croce se c'è, altrimenti la ricerca; si salva con il resto del profilo.
 	assert.match(waiting, /<input type="hidden" name="favoriteMovieId" value="tt0084787">/);
 	assert.match(waiting, /data-movie-picker-chosen>[\s\S]*The Thing[\s\S]*data-movie-picker-clear/);
@@ -144,9 +147,9 @@ test('shows profile, detail mode, key actions, info page and credit in Settings'
 	assert.match(anonymous, /data-movie-picker-chosen hidden>/);
 	assert.match(readFileSync(new URL('../www/assets/js/settings.js', import.meta.url), 'utf8'), /bindMoviePicker\(form, \{ onPick: movie => store\.saveMovie\(movie\) \}\)/, 'scegliere il film non salva il profilo');
 	assert.doesNotMatch(anonymous, /Senza nome/);
-	assert.match(anonymous, /aria-checked="false" aria-labelledby="notify-birthday-label" data-notify="notifyBirthday" disabled>/);
+	assert.match(anonymous, /aria-checked="false" aria-labelledby="notify-birthday-label" aria-describedby="notify-birthday-help" data-notify="notifyBirthday" disabled>/);
 	assert.match(waiting, /Purista della lingua originale · Commento tutto · 🍿/);
-	assert.match(waiting, /Film del cuore: The Thing \(1982\)/);
+	assert.match(waiting, /<p class="field-label">Film del cuore<\/p>\s*<p class="settings-name">The Thing \(1982\)<\/p>/);
 	assert.match(waiting, /Completa, in attesa della chiave/);
 	assert.match(waiting, /data-open-key>Inserisci la chiave/);
 	assert.match(waiting, /data-settings-mode="light">Torna alla versione light/);

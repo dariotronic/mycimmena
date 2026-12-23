@@ -1,22 +1,19 @@
+// Le viste dell'app, in HTML: Home, Randomizer e Watchlist stanno qui, il diario in diary-view.js, Impostazioni e
+// Informazioni in settings-view.js. createViews le mette insieme. Solo disegno: stato ed eventi stanno negli altri moduli.
 import { pageHeader } from './components.js';
 import { icon } from './icons.js';
-import { catState, formatSpipe } from './domain.js';
-import { formatHype, HYPE_LEVELS, HYPE_POINTS_EMOJI, HYPE_TITLE, hypeLevel, watchlistVotes } from './hype.js';
-import { sanitizeNotes } from './sanitize.js';
-import { viewingLabel, viewingsOf } from './app-data.js';
-import { DEFAULT_DRAW_FILTERS, drawChances, formatChance } from './draw.js';
-import { soundEnabled } from './slot-sounds.js';
-import { APP_VERSION, CREDIT_HANDLE, CREDIT_URL, REPO_URL } from './app-info.js';
-import { birthdayFields, birthdayMonthDay, COMPANY, diaryDefaults, flavourLine, isBirthday, LANGUAGES, PLACES, POPCORN, SPECTATORS } from './profile.js';
+import { formatHype, HYPE_TITLE, hypeLevel, watchlistVotes } from './hype.js';
+import { DEFAULT_DRAW_FILTERS, drawChances, formatChance, matchesVotes } from './draw.js';
+import { catCell, catCells, ratingNumber } from './cats.js';
+import { datePickerField } from './date-picker.js';
+import { createDiaryViews, unratedViewings } from './diary-view.js';
+import { createSettingsViews } from './settings-view.js';
+import { isBirthday } from './profile.js';
 import { renderWatchingRow } from './series-ui.js';
-import { episodesSummary, formatEpisodes } from './series.js';
-import { renderMoviePicker } from './movie-picker.js';
-import { IMPORT_SOURCES } from './watchlist-import.js';
+import { episodesSummary } from './series.js';
+import { soundEnabled } from './slot-sounds.js';
 
-// Gatto SVG (simboli #cat-full e #cat-empty in index.html): la sagoma vuota sotto, quella calico sopra,
-// ritagliata da CSS in base allo stato della cella (full, half, empty).
-export const catCell = state => `<span class="cat-cell ${state}"><svg class="cat cat-empty-icon" aria-hidden="true" focusable="false"><use href="#cat-empty"/></svg><svg class="cat cat-fill" aria-hidden="true" focusable="false"><use href="#cat-full"/></svg></span>`;
-export const catCells = rating => Array.from({ length: 10 }, (_, index) => catCell(catState(rating, index))).join('');
+export { catCell, catCells };
 
 // Ordinamenti della watchlist: le icone delle linguette (sprite in index.html, disegnate per il Club) si cambiano qui;
 // `label` è il nome letto dagli screen reader e mostrato passando il mouse. Per l'Hypometro il secchiello di popcorn.
@@ -30,22 +27,19 @@ export const SORT_FIELDS = Object.freeze([
 export function createViews(context) {
 	const {
 		getData,
-		getDiaryQuery = () => '',
-		// Gruppi di episodi aperti nel diario (date|serie|giro), per tenerli aperti quando la lista si ridisegna.
-		// Esito dell'ultimo ripristino di un backup dalle Impostazioni ({ mode, text }), o null.
-		getRestoreNotice = () => null,
-		getColorMode = () => 'day',
+		getMeetingDraft = () => null,
 		getMovieSearchMode,
 		getMovieSort,
 		getOmdbQuery,
 		getRandomizerState,
 		getSelectedMovieId,
-		getWatchlistCardsPerRow = () => 3,
 		getWatchlistMobileCardsPerRow = () => 3,
 		getWatchlistQuery,
 		getWatchlistType,
-		getWatchlistMinVotes = () => 0,
+		getWatchlistVotesFilter = () => ({ votesMode: 'min', minVotes: 0, maxVotes: null }),
+		getWatchlistMyVote = () => '',
 		getWatchlistView = () => 'list',
+		random = Math.random,
 		contentType,
 		emptyState,
 		escapeHtml,
@@ -57,33 +51,62 @@ export function createViews(context) {
 		poster,
 		selectableMovies,
 		titleWithInfo,
-		today,
-		// Riga "Versione" con il controllo degli aggiornamenti (update-ui.js).
-		renderVersionRow = () => `<div class="profile-setting-row"><div><p class="field-label">Versione</p><span>myCimmena ${escapeHtml(APP_VERSION)}</span></div></div>`
+		today
 	} = context;
 	function moviePosterButton(movie, className, extraClass = '') {
 		const buttonClass = ['movie-poster-trigger', extraClass].filter(Boolean).join(' ');
 		return `<button class="${buttonClass}" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="Apri i dettagli di ${escapeHtml(movie.title)}">${poster(movie, className)}</button>`;
 	}
+	const diaryViews = createDiaryViews({ ...context, moviePosterButton });
+	const settingsViews = createSettingsViews(context);
 
+	// Home: la prossima serata sul palco scuro, e sotto cosa c'è da vedere e da votare. La serata si modifica qui (matita):
+	// data e luogo diventano campi, ogni titolo ha la croce per toglierlo. La bozza sta in meeting.js (getMeetingDraft),
+	// così sopravvive ai ridisegni della pagina finché non si salva o si annulla.
 	function renderHome() {
 		const data = getData();
-		const meeting = data.upcoming && (!data.upcoming.date || data.upcoming.date >= today()) ? data.upcoming : null;
-		if (data.upcoming && !meeting) return renderPastMeeting(data.upcoming);
-		if (!meeting) {
-			return `
-				<section class="home-view">
-					${pageHeader('Home', 'La prossima serata.')}
-					${renderBirthday(data)}
-					${renderWatching()}
-					<div class="empty-state">
-						<p>Non c’è ancora una serata in programma.</p>
-						<button class="button secondary" type="button" data-edit-meeting>Organizza la prossima serata</button>
-					</div>
-					${renderHomeSummary(data)}
-				</section>
-			`;
-		}
+		const draft = getMeetingDraft();
+		if (draft) return renderHomeEditor(draft);
+		const page = (labelledBy, stage) => `
+			<section class="home-view" aria-labelledby="${labelledBy}">
+				${pageHeader('Home', 'La prossima serata.')}
+				${renderBirthday(data)}
+				${stage}
+				${renderHomeExtras()}
+			</section>
+		`;
+		const meeting = data.upcoming;
+		if (!meeting) return page('home-title', emptyStage());
+		if (meeting.date && meeting.date < today()) return page('past-meeting-title', pastStage(meeting));
+		return page('home-title', meetingStage(meeting));
+	}
+
+	const backdrop = movie => (movie ? `<div class="home-hero-backdrop" aria-hidden="true">${poster(movie, 'home-hero-backdrop-img')}</div>` : '');
+	const editMeetingButton = label => `
+		<button class="icon-button" type="button" data-edit-meeting aria-label="${label}" title="Modifica">
+			${icon('edit')}
+		</button>
+	`;
+
+	// Senza serata: lo stesso palco scuro, con l'invito a crearne una (o al Randomizer).
+	const emptyStage = () => `
+		<div class="home-hero home-hero-empty">
+			<div class="home-eyebrow-row">
+				<p class="eyebrow">La prossima serata</p>
+			</div>
+			<div class="home-empty-copy">
+				<span class="home-empty-icon" aria-hidden="true">${icon('event')}</span>
+				<h2 id="home-title" class="display-title">Nessuna serata in programma</h2>
+				<p class="home-empty-text">Scegli quando, dove e cosa guardare: la serata compare qui.</p>
+			</div>
+			<div class="home-empty-actions">
+				<button class="button" type="button" data-edit-meeting>${icon('add')}<span>Nuova serata</span></button>
+				<a class="button secondary" href="#prossimi">${icon('casino')}<span>Randomizer</span></a>
+			</div>
+		</div>
+	`;
+
+	function meetingStage(meeting) {
 		const movies = meetingMovies(meeting);
 		const movieRows = movies.length
 			? movies.map((movie, index) => `
@@ -105,16 +128,20 @@ export function createViews(context) {
 					<h2 id="home-title" class="display-title">Film da definire</h2>
 				</article>
 			`;
-
 		return `
-			<section class="home-view" aria-labelledby="home-title">
-				${pageHeader('Home', 'La prossima serata.', homeActions(meeting))}
-				${renderBirthday(data)}
+			<div class="home-hero">
+				${backdrop(movies[0])}
 				<div class="home-eyebrow-row">
 					<p class="eyebrow">La prossima serata</p>
-					<button class="icon-button" type="button" data-edit-meeting aria-label="Modifica la prossima serata" title="Modifica">
-						${icon('edit')}
+					<button id="share-home" class="icon-button" type="button" aria-label="Condividi la prossima serata" title="Condividi">
+						${icon('share')}
 					</button>
+					${meeting.date ? `
+						<button id="calendar-home" class="icon-button" type="button" aria-label="Aggiungi la prossima serata al calendario" title="Aggiungi al calendario">
+							${icon('event_available')}
+						</button>
+					` : ''}
+					${editMeetingButton('Modifica la prossima serata')}
 				</div>
 				<div class="home-details">
 					<div>
@@ -133,21 +160,31 @@ export function createViews(context) {
 					</div>
 				</div>
 				<div class="home-film-list">${movieRows}</div>
-			</section>
+			</div>
 		`;
 	}
 
-	// Condividi e "Aggiungi al calendario" (solo con la data) di fianco al titolo "Home".
-	function homeActions(meeting) {
+	// Serata con la data già passata: si chiede com'è andata. "Segna come vista" mette i titoli nel diario
+	// (meeting.js), "Non si è fatta" cancella la serata e lascia i titoli in watchlist; la matita la sposta.
+	function pastStage(meeting) {
+		const movies = meetingMovies(meeting);
 		return `
-			<button id="share-home" class="icon-button" type="button" aria-label="Condividi la prossima serata" title="Condividi">
-				${icon('share')}
-			</button>
-			${meeting.date ? `
-				<button id="calendar-home" class="icon-button" type="button" aria-label="Aggiungi la prossima serata al calendario" title="Aggiungi al calendario">
-					${icon('event_available')}
-				</button>
-			` : ''}
+			<div class="home-hero past-meeting">
+				${backdrop(movies[0])}
+				<div class="home-eyebrow-row">
+					<p class="eyebrow">Serata del ${escapeHtml(formatDate(meeting.date))}</p>
+					${editMeetingButton('Modifica la serata')}
+				</div>
+				<h2 id="past-meeting-title" class="display-title">Com’è andata?</h2>
+				${movies.length ? `<ul class="past-meeting-titles">${movies.map(movie => `<li>${escapeHtml(movieName(movie))}</li>`).join('')}</ul>` : ''}
+				<p class="help-text">${movies.length
+					? `Con «Segna come vista» ${movies.length === 1 ? 'il titolo va' : `i ${movies.length} titoli vanno`} nel diario, dove puoi dare ${movies.length === 1 ? 'il voto' : 'i voti'}.`
+					: 'Non c’erano titoli in programma.'}</p>
+				<div class="button-row">
+					${movies.length ? `<button id="complete-meeting" class="button" type="button">${icon('task_alt')}<span>Segna come vista</span></button>` : ''}
+					<button id="clear-meeting" class="button secondary" type="button">Non si è fatta</button>
+				</div>
+			</div>
 		`;
 	}
 
@@ -159,457 +196,215 @@ export function createViews(context) {
 		return `<div class="birthday-banner" role="status"><p class="birthday-title">🎂 Buon compleanno${name}!</p>${favorite}</div>`;
 	}
 
-	// "Stai guardando": serie in corso o in pausa, con il pulsante per segnare il prossimo episodio.
+	// Film da votare mostrati nella Home: tre a caso tra quelli visti e mai votati, scelti di nuovo ogni volta che si
+	// arriva sulla Home (resetHomePicks, a ogni cambio di pagina in script.js). Finché si resta sulla pagina la scelta non
+	// cambia agli altri render (un voto dato, locandine arrivate in sottofondo): un film votato lascia il posto a un altro.
+	let homeTodoIds = null;
+	function resetHomePicks() {
+		homeTodoIds = null;
+	}
+	function pickHomeTodo(candidates) {
+		const ids = new Set(candidates.map(viewing => viewing.movieId));
+		const picked = (homeTodoIds || []).filter(id => ids.has(id));
+		const rest = candidates.map(viewing => viewing.movieId).filter(id => !picked.includes(id));
+		while (picked.length < 3 && rest.length) picked.push(rest.splice(Math.floor(random() * rest.length), 1)[0]);
+		homeTodoIds = picked;
+		return candidates.filter(viewing => picked.includes(viewing.movieId));
+	}
+
+	// Home, sotto la serata: i più attesi della watchlist (Hypometro; senza voti, gli ultimi aggiunti), le serie in corso,
+	// tre film visti ancora da votare e le ultime visioni. Toccando una riga si apre la scheda (data-movie-row, movie-info.js).
+	function renderHomeExtras() {
+		const data = getData();
+		const sections = [];
+		const byAdded = (first, second) => (second.added_at || '').localeCompare(first.added_at || '');
+		const voted = (data.movies || []).filter(movie => watchlistVotes(movie).total);
+		const awaited = (voted.length ? voted : [...(data.movies || [])])
+			.sort((first, second) => watchlistVotes(second).total - watchlistVotes(first).total || byAdded(first, second))
+			.slice(0, 8);
+		if (awaited.length) {
+			sections.push(homeSection(voted.length ? 'I più attesi' : 'Da vedere', awaited.map(movie => homePosterCard(movie, voteMarker(movie))).join(''), '#lista', 'Watchlist', 'carousel'));
+		}
+		const watching = renderWatching();
+		if (watching) sections.push(watching);
+		const todo = pickHomeTodo(unratedViewings(data.viewings));
+		if (todo.length) {
+			sections.push(homeSection('Da votare', todo.map(viewing => homeMiniRow(viewing.movie, escapeHtml(formatDate(viewing.date)), diaryViews.editButton(viewing))).join(''), '#diario', 'Diario'));
+		}
+		// Un titolo visto più volte (o una serie, episodio dopo episodio) compare una volta sola, con l'ultima visione;
+		// quelli già in "Da votare" non si ripetono.
+		const seen = new Set(todo.map(viewing => viewing.movieId));
+		const recent = (data.viewings || [])
+			.filter(viewing => (!viewing.scope || viewing.scope === 'episodes') && !seen.has(viewing.movieId) && seen.add(viewing.movieId))
+			.slice(0, 3);
+		if (recent.length) {
+			sections.push(homeSection('Visti di recente', recent.map(viewing => {
+				const parts = [
+					viewing.rating ? `<span class="home-mini-score">${catCell('full')}${ratingNumber(viewing.rating)}</span>` : '',
+					viewing.scope === 'episodes' ? escapeHtml(episodesSummary(viewing.episodes || [])) : '',
+					escapeHtml(formatDate(viewing.date))
+				].filter(Boolean);
+				return homeMiniRow(viewing.movie, parts.join(' · '));
+			}).join(''), '#diario', 'Diario'));
+		}
+		return sections.length ? `<div class="home-extras">${sections.join('')}</div>` : '';
+	}
+	function homeSection(title, rows, href, linkText, variant = 'list') {
+		return `
+			<section class="home-section${variant === 'carousel' ? ' home-section-carousel' : ''}">
+				<div class="home-section-head">
+					<h2 class="home-section-title">${escapeHtml(title)}</h2>
+					<a class="home-section-link" href="${href}">${escapeHtml(linkText)}</a>
+				</div>
+				<div class="${variant === 'carousel' ? 'home-carousel' : 'home-mini-list'}">${rows}</div>
+			</section>
+		`;
+	}
+	// Carosello orizzontale di locandine (I più attesi): la locandina grande con l'emoji dell'Hypometro in una bolla sopra,
+	// sotto il titolo su due righe al massimo (sempre due righe di spazio, così le locandine restano allineate).
+	function homePosterCard(movie, badge) {
+		return `
+			<article class="home-poster-card" data-movie-row="${escapeHtml(movie.id)}">
+				<div class="home-poster-card-poster">
+					${moviePosterButton(movie, 'home-poster-card-img')}
+					${badge ? `<span class="home-poster-card-badge">${badge}</span>` : ''}
+				</div>
+				<h3 class="home-poster-card-title">${escapeHtml(movieName(movie))}</h3>
+			</article>
+		`;
+	}
+	function homeMiniRow(movie, meta, action = '') {
+		return `
+			<article class="home-mini-row" data-movie-row="${escapeHtml(movie.id)}">
+				${moviePosterButton(movie, 'home-mini-poster')}
+				<div class="home-mini-copy">
+					<h3 class="home-mini-title">${escapeHtml(movieName(movie))}</h3>
+					<p class="home-mini-meta">${meta}</p>
+				</div>
+				${action ? `<div class="home-mini-action">${action}</div>` : ''}
+			</article>
+		`;
+	}
+
+	// "Stai guardando" (Home e Watchlist): serie in corso o in pausa, con il pulsante per segnare il prossimo episodio.
 	function renderWatching() {
 		const watching = getData().watching || [];
 		if (!watching.length) return '';
 		return `
-			<section class="watching" aria-labelledby="watching-title">
-				<h2 id="watching-title" class="section-title">Stai guardando</h2>
-				${watching.map(item => renderWatchingRow(item, { poster })).join('')}
+			<section class="home-section watching" aria-labelledby="watching-title">
+				<div class="home-section-head"><h2 id="watching-title" class="home-section-title">Stai guardando</h2></div>
+				<div class="home-mini-list">${watching.map(item => renderWatchingRow(item, { poster })).join('')}</div>
 			</section>
 		`;
 	}
 
-	// Serata con la data già passata: si chiede com'è andata. "Segna come vista" mette i titoli nel diario
-	// (meeting.js), "Non l'abbiamo fatta" cancella la serata e lascia i titoli in watchlist.
-	function renderPastMeeting(meeting) {
-		const movies = meetingMovies(meeting);
-		return `
-			<section class="home-view" aria-labelledby="past-meeting-title">
-				${pageHeader('Home', 'La prossima serata.')}
-				<div class="past-meeting">
-					<p class="eyebrow">Serata del ${escapeHtml(formatDate(meeting.date))}</p>
-					<h2 id="past-meeting-title" class="display-title">Com’è andata?</h2>
-					<p class="help-text">${movies.length
-						? `Con «Segna come vista» ${movies.length === 1 ? 'il titolo va' : `i ${movies.length} titoli vanno`} nel diario, dove puoi dare ${movies.length === 1 ? 'il voto' : 'i voti'}.`
-						: 'Non c’erano titoli in programma.'}</p>
-					${movies.length ? `<ul class="past-meeting-titles">${movies.map(movie => `<li>${escapeHtml(movieName(movie))}</li>`).join('')}</ul>` : ''}
-					<div class="button-row">
-						${movies.length ? '<button id="complete-meeting" class="button" type="button">Segna come vista</button>' : ''}
-						<button id="clear-meeting" class="button secondary" type="button">Non l’abbiamo fatta</button>
-					</div>
-				</div>
-			</section>
-		`;
-	}
-
-	// Senza serata in programma: ultimi titoli visti e il prossimo candidato dalla watchlist (il più hypato, a parità
-	// il più recente).
-	function renderHomeSummary(data) {
-		const recent = (data.viewings || []).slice(0, 3);
-		const next = [...data.movies].sort((first, second) => watchlistVotes(second).total - watchlistVotes(first).total
-			|| (second.added_at || '').localeCompare(first.added_at || ''))[0];
-		if (!recent.length && !next) return '';
-		return `
-			<div class="home-summary">
-				${next ? `
-					<section class="home-summary-block" aria-labelledby="home-next-title">
-						<h2 id="home-next-title" class="section-title">Da vedere</h2>
-						${summaryRow(next, next.hype !== null ? `<span class="vote-marker" title="${escapeHtml(formatHype(next.hype))}">${escapeHtml(hypeLevel(next.hype).emoji)}</span>` : '')}
-					</section>
-				` : ''}
-				${recent.length ? `
-					<section class="home-summary-block" aria-labelledby="home-recent-title">
-						<h2 id="home-recent-title" class="section-title">Visti di recente</h2>
-						${recent.map(viewing => summaryRow(viewing.movie, `${escapeHtml(formatDate(viewing.date))}${viewing.rating ? ` · ${escapeHtml(formatSpipe(viewing.rating))}` : ''}`)).join('')}
-					</section>
-				` : ''}
-			</div>
-		`;
-	}
-
-	function summaryRow(movie, meta) {
-		return `
-			<article class="archive-film-row home-summary-row">
-				${moviePosterButton(movie, 'archive-film-poster')}
-				<div class="archive-film-copy">
-					<h3 class="archive-film-title">${escapeHtml(movieName(movie))}</h3>
-					<p class="movie-year">${meta}</p>
-				</div>
-				<div class="archive-film-actions">${infoButton(movie)}</div>
-			</article>
-		`;
-	}
-
-	// Modulo della prossima serata, nella finestra che si apre dalla matita in Home: data, luogo e i titoli in programma.
-	// La croce toglie il titolo dal modulo (meeting.js); si salva tutto insieme con "Salva".
-	function renderMeetingForm() {
+	// Serata in modifica, nuova o già salvata: lo stesso palco scuro della Home in lettura (sfondo con la prima
+	// locandina), con data e luogo come campi, i titoli in programma con la croce per toglierli e in fondo le azioni con
+	// il loro nome: salva e, per una serata già salvata, segnala come vista o eliminala (con conferma, meeting.js).
+	// La croce in alto esce senza salvare. I titoli si aggiungono dalla Watchlist o dal Randomizer: la bozza di data e
+	// luogo resta finché non si salva o si esce (meeting.js), anche passando da quelle pagine.
+	function renderHomeEditor(draft) {
 		const data = getData();
-		const meeting = data.upcoming || {};
-		const scheduledMovies = meetingMovies(meeting);
-		const scheduledRows = scheduledMovies.map(movie => `
-			<article class="calendar-film-row" data-meeting-movie>
+		const movies = meetingMovies(data.upcoming);
+		const saved = Boolean(data.upcoming && (data.upcoming.date || data.upcoming.place || movies.length));
+		const movieRows = movies.map(movie => `
+			<article class="home-film-row editing">
 				<input type="hidden" name="movieIds" value="${escapeHtml(movie.id)}">
-				${poster(movie, 'calendar-film-poster')}
-				<div class="calendar-film-copy">
-					<h3>${escapeHtml(movie.title)}</h3>
-					<p>${escapeHtml(movie.year || 'Anno non indicato')}</p>
+				${moviePosterButton(movie, 'home-movie-poster')}
+				<div class="home-film-copy">
+					<h3 class="meeting-film-title">${escapeHtml(movieName(movie))}</h3>
+					${movieDetails(movie)}
 				</div>
-				<button class="icon-button small" type="button" data-meeting-remove aria-label="Togli ${escapeHtml(movie.title)} dalla serata" title="Togli dalla serata">
+				<button class="icon-button home-film-remove remove-scheduled-movie" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="Togli ${escapeHtml(movie.title)} dalla serata" title="Togli dalla serata">
 					${icon('close')}
 				</button>
 			</article>
 		`).join('');
-		return `
-			<form id="calendar-form" class="form-grid calendar-form">
-				<div class="field">
-					<label for="meeting-date">Data</label>
-					<input id="meeting-date" name="date" type="date" value="${escapeHtml(meeting.date || '')}">
+		const noMovies = `
+			<div class="meeting-films-empty">
+				<span class="meeting-films-empty-icon" aria-hidden="true">${icon('movie')}</span>
+				<p><strong>Ancora nessun titolo.</strong> Aggiungili dalla Watchlist o estraili col Randomizer: data e luogo scritti qui restano finché non salvi.</p>
+				<div class="meeting-films-links">
+					<a class="button secondary compact" href="#lista">${icon('playlist_add')}<span>Watchlist</span></a>
+					<a class="button secondary compact" href="#prossimi">${icon('casino')}<span>Randomizer</span></a>
 				</div>
-				<div class="field">
-					<label for="meeting-place">Luogo</label>
-					<input id="meeting-place" name="place" type="text" maxlength="120" value="${escapeHtml(meeting.place || '')}" placeholder="Dove si guarda?">
-				</div>
-				${scheduledMovies.length ? `
-					<section class="field full movie-picks" aria-labelledby="scheduled-films-title">
-						<p id="scheduled-films-title" class="field-label">Titoli in programma</p>
-						<div class="calendar-film-list">${scheduledRows}</div>
-					</section>
-				` : '<p class="field full help-text">Nessun titolo in programma: aggiungili dalla scheda di un titolo della watchlist.</p>'}
-				<div class="button-row field full review-form-actions">
-					<button class="button" type="submit">Salva</button>
-					<button class="button secondary" type="button" data-meeting-cancel>Annulla</button>
-					${data.upcoming ? '<button class="text-button" type="button" data-meeting-clear>Cancella la serata</button>' : ''}
-				</div>
-			</form>
+			</div>
 		`;
-	}
-
-	// Diario: le visioni dalla più recente, raggruppate per giorno, con ricerca per titolo (PIANO.md, §6).
-	function renderDiary() {
-		const header = pageHeader('Diario', 'Quello che hai visto.', (getData().viewings || []).length
-			? `<a class="icon-button" href="#statistiche" aria-label="Le tue statistiche" title="Statistiche">${icon('bar_chart')}</a>`
-			: '');
-		if (!(getData().viewings || []).length) {
-			return `${header}${emptyState('Il diario è vuoto. Segna come visto un titolo dalla watchlist o dalla sua scheda.', 'Vai alla Watchlist', '#lista')}`;
-		}
 		return `
-			${header}
-			<section class="archive-search-area">
-				<form id="diary-search-form" class="search-bar" role="search" autocomplete="off">
-					<div class="search-input-wrap">
-						<label class="visually-hidden" for="diary-query">Cerca un titolo nel diario</label>
-						<input id="diary-query" type="search" placeholder="Cerca un titolo nel diario" aria-label="Cerca un titolo nel diario" value="${escapeHtml(getDiaryQuery())}">
+			<section class="home-view home-editing" aria-labelledby="home-title">
+				${pageHeader('Home', 'La prossima serata.')}
+				<form id="meeting-form" class="home-hero meeting-form" autocomplete="off">
+					${backdrop(movies[0])}
+					<div class="home-eyebrow-row">
+						<h2 id="home-title" class="eyebrow">${saved ? 'Modifica la serata' : 'Nuova serata'}</h2>
+						<button id="cancel-meeting-edit" class="icon-button" type="button" aria-label="Esci dalla modifica senza salvare" title="Esci senza salvare">
+							${icon('close')}
+						</button>
+					</div>
+					<div class="meeting-fields">
+						<div class="meeting-field">
+							<label class="meeting-field-label" for="meeting-date-button">${icon('event', 'detail-icon')}<span>Quando</span></label>
+							${datePickerField({ id: 'meeting-date', name: 'date', value: draft.date || '', today: today(), placeholder: 'Scegli il giorno' })}
+						</div>
+						<div class="meeting-field">
+							<label class="meeting-field-label" for="meeting-place">${icon('place', 'detail-icon')}<span>Dove</span></label>
+							<input id="meeting-place" class="detail-input" name="place" type="text" maxlength="120" value="${escapeHtml(draft.place || '')}" placeholder="Dove si guarda?">
+						</div>
+						<p class="meeting-fields-note">Si possono lasciare vuoti: in Home restano «da definire».</p>
+					</div>
+					<div class="meeting-films">
+						<div class="meeting-films-head">
+							<h3 class="meeting-films-title">In programma</h3>
+							${movies.length ? `<span class="meeting-films-count">${movies.length} ${movies.length === 1 ? 'titolo' : 'titoli'}</span>` : ''}
+						</div>
+						<div class="home-film-list">${movieRows || noMovies}</div>
+					</div>
+					<div class="meeting-form-actions">
+						<button class="button meeting-save" type="submit">${icon('save')}<span>Salva serata</span></button>
+						${saved ? `
+							<div class="meeting-form-manage">
+								${movies.length ? `<button id="complete-meeting" class="button secondary compact" type="button">${icon('task_alt')}<span>Segna come vista</span></button>` : ''}
+								<button id="clear-meeting" class="button secondary compact meeting-delete" type="button">${icon('delete')}<span>Elimina</span></button>
+							</div>
+						` : ''}
 					</div>
 				</form>
 			</section>
-			<div id="diary-rows" class="list-stack">${renderDiaryRows()}</div>
-			${backToTopButton()}
-		`;
-	}
-
-	function renderDiaryRows() {
-		const query = getDiaryQuery().trim().toLocaleLowerCase('it');
-		// I voti a stagioni e serie stanno nella scheda della serie, non nel diario: qui solo quello che si è visto.
-		const viewings = (getData().viewings || []).filter(viewing => (!viewing.scope || viewing.scope === 'episodes') && (!query || String(viewing.movie.title || '').toLocaleLowerCase('it').includes(query)));
-		if (!viewings.length) return emptyState('Nessuna visione con questo titolo.');
-		const days = [];
-		viewings.forEach(viewing => {
-			const last = days[days.length - 1];
-			if (last && last.date === viewing.date) last.items.push(viewing);
-			else days.push({ date: viewing.date, items: [viewing] });
-		});
-		return days.map(day => `
-			<article class="archive-entry">
-				<h2 class="archive-date"><time datetime="${escapeHtml(day.date)}">${escapeHtml(formatDate(day.date))}</time></h2>
-				<div class="archive-films">${groupEpisodes(day.items).map(entry => (Array.isArray(entry) ? episodeDayRow(day.date, entry) : diaryRow(entry))).join('')}</div>
-			</article>
-		`).join('');
-	}
-
-	// Nello stesso giorno gli episodi di una serie stanno in una riga sola, al posto della prima visione. Il resto non
-	// cambia ordine.
-	function groupEpisodes(items) {
-		const groups = new Map();
-		const entries = [];
-		for (const viewing of items) {
-			if (viewing.scope !== 'episodes') {
-				entries.push(viewing);
-				continue;
-			}
-			if (!groups.has(viewing.movieId)) {
-				groups.set(viewing.movieId, []);
-				entries.push(groups.get(viewing.movieId));
-			}
-			groups.get(viewing.movieId).push(viewing);
-		}
-		return entries;
-	}
-
-	// Un giorno di episodi di una serie: quali, quanti, dove e con chi. La matita apre il giorno (diary.js): data, dove
-	// e con chi per tutti, o toglierli dal diario. Voti e note sono della stagione e della serie, nella scheda.
-	function episodeDayRow(date, viewings) {
-		const movie = viewings[0].movie;
-		const episodes = viewings.flatMap(viewing => viewing.episodes || []);
-		const metas = [...new Set(viewings.map(viewingMeta).filter(Boolean))];
-		const count = episodes.length === 1 ? '1 episodio' : `${episodes.length} episodi`;
-		return `
-			<article class="archive-film-row diary-row diary-episodes-row">
-				${moviePosterButton(movie, 'archive-film-poster')}
-				<div class="archive-film-copy">
-					<h3 class="archive-film-title">${escapeHtml(movieName(movie))}</h3>
-					<p class="diary-episodes-label" title="${escapeHtml(formatEpisodes(episodes, movie.seasons))}">${escapeHtml(episodesSummary(episodes))}</p>
-					<p class="diary-meta">${escapeHtml(count)}${metas.length === 1 ? ` · ${escapeHtml(metas[0])}` : ''}</p>
-				</div>
-				<div class="archive-film-actions">
-					${infoButton(movie)}
-					<button class="icon-button small diary-day-edit" data-movie-id="${escapeHtml(movie.id)}" data-date="${escapeHtml(date)}" type="button" aria-label="Modifica gli episodi di ${escapeHtml(movie.title)} del ${escapeHtml(formatDate(date))}" title="Modifica">${icon('edit')}</button>
-				</div>
-			</article>
-		`;
-	}
-
-	// Un giorno di episodi di una serie (dal diario o dal diario della serie, diary.js): data, dove e con chi valgono
-	// per tutti gli episodi di quel giorno.
-	function renderEpisodeDayForm({ movie, date, viewings }) {
-		const episodes = viewings.flatMap(viewing => viewing.episodes || []).sort((first, second) => first.s - second.s || first.e - second.e);
-		const place = viewings.find(viewing => viewing.place)?.place || '';
-		const withWhom = viewings.find(viewing => viewing.withWhom)?.withWhom || '';
-		const list = episodes.map(episode => {
-			const label = viewingLabel({ scope: 'episodes', episodes: [episode] }, movie.seasons);
-			return `<li>${escapeHtml(label)}</li>`;
-		}).join('');
-		const count = episodes.length === 1 ? 'questo episodio' : `questi ${episodes.length} episodi`;
-		return `
-			<form class="review-form viewing-form episode-day-form" data-episode-day-form data-movie-id="${escapeHtml(movie.id)}" data-date="${escapeHtml(date)}" novalidate>
-				<p class="viewing-form-title">${escapeHtml(movieName(movie))} <span class="diary-label">· ${escapeHtml(formatDate(date))}</span></p>
-				<ul class="episode-day-list">${list}</ul>
-				<div class="form-grid">
-					<div class="field">
-						<label for="episode-day-date">Data</label>
-						<input id="episode-day-date" name="date" type="date" required value="${escapeHtml(date)}" max="${escapeHtml(today())}">
-					</div>
-					<div class="field">
-						<label for="episode-day-place">Dove <span>(facoltativo)</span></label>
-						<input id="episode-day-place" name="place" type="text" maxlength="120" value="${escapeHtml(place)}" placeholder="Divano, cinema…">
-					</div>
-					<div class="field full">
-						<label for="episode-day-with">Con chi <span>(facoltativo)</span></label>
-						<input id="episode-day-with" name="withWhom" type="text" maxlength="120" value="${escapeHtml(withWhom)}">
-					</div>
-				</div>
-				<p class="help-text">Voti e note della serie stanno nella sua scheda: il voto alle stagioni, alla serie e la nota.</p>
-				<div class="button-row review-form-actions">
-					<button class="button icon-button-wide" type="submit" aria-label="Salva" title="Salva">${icon('save')}</button>
-					<button class="button secondary icon-button-wide viewing-cancel" type="button" aria-label="Annulla" title="Annulla">${icon('close')}</button>
-				</div>
-				<div class="viewing-delete-zone">
-					<button class="text-button episode-day-delete" type="button">${icon('delete')}<span>Togli dal diario ${escapeHtml(count)}</span></button>
-					<p class="help-text">Tornano da vedere.</p>
-				</div>
-			</form>
-		`;
-	}
-
-	// Apre la visione in sola lettura (diary.js): data, dove, voto e note per intero, con la matita per modificarla.
-	const readButton = (viewing, what) => `<button class="icon-button small viewing-read" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="Leggi ${escapeHtml(what)}" title="Leggi">${icon('visibility')}</button>`;
-
-	function renderViewingSummary(viewing) {
-		const movie = viewing.movie;
-		const meta = viewingMeta(viewing);
-		const notes = sanitizeNotes(viewing.notes).html;
-		return `
-			<article class="viewing-summary">
-				<button class="icon-button viewing-summary-edit" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="Modifica questa visione" title="Modifica">${icon('edit')}</button>
-				<div class="viewing-summary-head">
-					<div>
-						<p class="viewing-form-title">${escapeHtml(movieName(movie))}${viewing.label ? ` <span class="diary-label">· ${escapeHtml(viewing.label)}</span>` : ''}</p>
-						<p class="viewing-summary-date">${escapeHtml(formatDate(viewing.date))}${meta ? ` · ${escapeHtml(meta)}` : ''}</p>
-					</div>
-				</div>
-				<div class="review-summary">${ratingSummary(viewing.rating)}</div>
-				${notes ? `<div class="review-content viewing-summary-notes">${notes}</div>` : '<p class="help-text">Nessuna nota.</p>'}
-			</article>
-		`;
-	}
-
-	// "Con chi" si legge dopo "con" ("con gli amici"), tranne "da solo/sola", che resta così.
-	const withWhomText = withWhom => (/^da sol[oaie]$/i.test(String(withWhom).trim()) ? String(withWhom).trim().replace(/^d/, 'D') : `con ${withWhom}`);
-	const viewingMeta = viewing => [viewing.place, viewing.withWhom ? withWhomText(viewing.withWhom) : ''].filter(Boolean).join(' · ');
-
-	function diaryRow(viewing) {
-		const movie = viewing.movie;
-		const meta = viewingMeta(viewing);
-		// Della nota solo il testo, con gli a capo diventati spazi: nel diario se ne vede una riga.
-		const notes = sanitizeNotes(viewing.notes).text.replace(/\s+/g, ' ').trim();
-		return `
-			<article class="archive-film-row diary-row">
-				${moviePosterButton(movie, 'archive-film-poster')}
-				<div class="archive-film-copy">
-					<h3 class="archive-film-title">${escapeHtml(movieName(movie))}${viewing.label ? ` <span class="diary-label">· ${escapeHtml(viewing.label)}</span>` : ''}</h3>
-					${meta ? `<p class="diary-meta">${escapeHtml(meta)}</p>` : ''}
-					<div class="review-summary">${ratingSummary(viewing.rating)}</div>
-					${notes ? `<p class="review-content diary-notes">${escapeHtml(notes)}</p>` : ''}
-				</div>
-				<div class="archive-film-actions">
-					${infoButton(movie)}
-					${readButton(viewing, `la visione di ${movie.title} del ${formatDate(viewing.date)}`)}
-					<button class="icon-button small viewing-edit" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="Modifica la visione di ${escapeHtml(movie.title)} del ${escapeHtml(formatDate(viewing.date))}" title="Modifica">${icon('edit')}</button>
-				</div>
-			</article>
-		`;
-	}
-
-	// Dieci gatti (uno solo quando la card è stretta) e il voto in parole; senza voto, gatti vuoti.
-	function ratingSummary(rating) {
-		if (!rating) {
-			return `<span class="review-stars cat-rating" aria-hidden="true">${catCells(0)}</span><span class="review-stars-compact" aria-hidden="true">${catCell('empty')}</span><span class="review-rating-label">Senza voto</span>`;
-		}
-		return `<span class="review-stars cat-rating" role="img" aria-label="${escapeHtml(formatSpipe(rating))}">${catCells(rating)}</span><span class="review-stars-compact" aria-hidden="true">${catCell('full')}</span><span class="review-rating-label">${escapeHtml(formatSpipe(rating))}</span>`;
-	}
-
-	// "I miei voti" nella scheda del titolo: tutte le visioni, dalla più recente, con la media se sono più di una.
-	function renderMyViewings(movie) {
-		const { list, average, ratedCount } = viewingsOf(getData(), movie.id);
-		// "Segna come visto" sta sotto l'Hypometro, con "Aggiungi alla prossima serata" (movie-info.js).
-		if (!list.length) return '';
-		const rounded = average === null ? null : Math.round(average * 2) / 2;
-		// Le serie hanno tutto nella sezione Episodi (series-ui.js): voti, nota e diario della serie.
-		if (contentType(movie) === 'series') return '';
-		const summary = ratedCount > 1
-			? `<p class="my-viewings-average">Media ${escapeHtml(formatSpipe(rounded))} · ${list.length} visioni</p>`
-			: list.length > 1 ? `<p class="my-viewings-average">${list.length} visioni</p>` : '';
-		return `
-			<h3 id="movie-info-viewings-title" class="movie-vote-title">I miei voti</h3>
-			${summary}
-			<ul class="my-viewings">
-				${list.map(viewing => myViewingItem(viewing)).join('')}
-			</ul>
-		`;
-	}
-
-	// Una visione nella lista di "I miei voti".
-	function myViewingItem(viewing, prefix = '') {
-		const meta = viewingMeta(viewing);
-		const notes = sanitizeNotes(viewing.notes).text;
-		return `
-			<li class="my-viewing-item">
-				<button class="my-viewing" type="button" data-viewing-id="${escapeHtml(viewing.id)}" aria-label="Modifica la visione del ${escapeHtml(formatDate(viewing.date))}">
-					<span class="my-viewing-date">${escapeHtml(formatDate(viewing.date))}${prefix ? ` · ${escapeHtml(prefix)}` : ''}</span>
-					<span class="review-summary">${ratingSummary(viewing.rating)}</span>
-					${meta ? `<span class="diary-meta">${escapeHtml(meta)}</span>` : ''}
-					${notes ? `<span class="my-viewing-notes">${escapeHtml(notes.length > 140 ? `${notes.slice(0, 140).trim()}…` : notes)}</span>` : ''}
-				</button>
-				${readButton(viewing, `la visione del ${formatDate(viewing.date)}`)}
-			</li>
-		`;
-	}
-
-	// Modulo della visione (nuova o da modificare) nel dialog del diario. Lo slider dei gatti e l'editor delle note sono
-	// quelli delle recensioni del sito (review-editor.js), con il voto facoltativo. Una visione nuova propone "Dove" e
-	// "Con chi" dalle risposte dell'onboarding. Gli episodi delle serie hanno il loro modulo (renderEpisodeDayForm).
-	function renderViewingForm({ movie, viewing = null, inWatchlist = false }) {
-		const rating = viewing?.rating ? Number(viewing.rating) : 0;
-		const id = viewing ? escapeHtml(viewing.id) : 'new';
-		const defaults = viewing ? {} : diaryDefaults(getData().profile);
-		const date = viewing?.date || today();
-		const subtitle = viewing?.label || '';
-		return `
-			<form class="review-form viewing-form" data-review-form="${escapeHtml(movie.id)}" data-viewing-form${viewing ? ` data-viewing-id="${id}"` : ''} novalidate>
-				<p class="viewing-form-title">${escapeHtml(movieName(movie))}${subtitle ? ` <span class="diary-label">· ${escapeHtml(subtitle)}</span>` : ''}</p>
-				<div class="form-grid">
-					<div class="field">
-						<label for="viewing-date-${id}">Data</label>
-						<input id="viewing-date-${id}" name="date" type="date" required value="${escapeHtml(date)}" max="${escapeHtml(today())}">
-					</div>
-					<div class="field">
-						<label for="viewing-place-${id}">Dove <span>(facoltativo)</span></label>
-						<input id="viewing-place-${id}" name="place" type="text" maxlength="120" value="${escapeHtml(viewing?.place || defaults.place || '')}" placeholder="Divano, cinema…">
-					</div>
-					<div class="field full">
-						<label for="viewing-with-${id}">Con chi <span>(facoltativo)</span></label>
-						<input id="viewing-with-${id}" name="withWhom" type="text" maxlength="120" value="${escapeHtml(viewing?.withWhom || defaults.withWhom || '')}">
-					</div>
-				</div>
-				<fieldset class="review-rating">
-					<legend id="viewing-rating-label-${id}">Il tuo voto <span>(facoltativo)</span></legend>
-					<input type="hidden" name="rating" value="${rating || ''}">
-					<div class="rating-slider cat-rating" data-rating-slider role="slider" tabindex="0"
-						aria-labelledby="viewing-rating-label-${id}" aria-valuemin="0.5" aria-valuemax="10"
-						${rating ? `aria-valuenow="${rating}" aria-valuetext="${escapeHtml(formatSpipe(rating))}"` : 'aria-valuetext="Nessun voto"'}>${catCells(rating)}</div>
-					<div class="rating-row">
-						<output class="review-rating-output">${rating ? formatSpipe(rating) : 'Seleziona un punteggio da mezza spipa a dieci spipe'}</output>
-						<button class="text-button viewing-clear-rating" type="button"${rating ? '' : ' hidden'}>Togli il voto</button>
-					</div>
-				</fieldset>
-				${richEditor({ label: 'Note <span>(facoltative)</span>', toolbarLabel: 'Formattazione delle note', textLabel: 'Note sulla visione', content: viewing ? sanitizeNotes(viewing.notes).html : '' })}
-				${!viewing && inWatchlist ? `
-					<label class="viewing-remove-watchlist">
-						<input class="switch" name="removeFromWatchlist" type="checkbox" role="switch" checked>
-						<span>Togli dalla watchlist</span>
-					</label>
-				` : ''}
-				<div class="button-row review-form-actions">
-					<button class="button icon-button-wide" type="submit" aria-label="Salva" title="Salva">${icon('save')}</button>
-					<button class="button secondary icon-button-wide viewing-cancel" type="button" aria-label="Annulla" title="Annulla">${icon('close')}</button>
-				</div>
-				${viewing ? deleteZone(viewing) : ''}
-			</form>
-		`;
-	}
-
-	// "Elimina" cancella tutta la visione, non solo la nota: sta in fondo, separato da Salva e Annulla, e dice
-	// esattamente cosa toglie dal diario.
-	function deleteZone(viewing) {
-		const date = formatDate(viewing.date);
-		const [label, help, question] = viewing.scope === 'season' || viewing.scope === 'series'
-			? ['Elimina questo voto', 'Toglie dal diario il voto con la sua nota.', 'Eliminare questo voto dal diario, con la sua nota?']
-			: ['Elimina questa visione dal diario', `Toglie dal diario tutta la visione del ${date}, con voto e note.`, `Eliminare dal diario la visione del ${date}, con voto e note?`];
-		return `
-			<div class="viewing-delete-zone">
-				<button class="text-button viewing-delete" type="button" data-confirm="${escapeHtml(question)}">${icon('delete')}<span>${escapeHtml(label)}</span></button>
-				<p class="help-text">${escapeHtml(help)} Per cancellare solo la nota, svuotala e salva.</p>
-			</div>
-		`;
-	}
-
-	// Editor di testo formattato delle recensioni (dalla Fase 1 anche delle note del diario): barra degli strumenti, area di testo e
-	// contatore (20.000 caratteri). `label` è HTML già sicuro; i comandi sono gestiti in script.js.
-	function richEditor({ label, toolbarLabel, textLabel, content = '' }) {
-		return `
-			<div class="review-editor-wrap">
-				<span class="review-editor-label">${label}</span>
-				<div class="review-toolbar" role="toolbar" aria-label="${toolbarLabel}">
-					<button type="button" data-review-format="bold" aria-label="Grassetto" title="Grassetto">${icon('format_bold')}</button>
-					<button type="button" data-review-format="italic" aria-label="Corsivo" title="Corsivo">${icon('format_italic')}</button>
-					<button type="button" data-review-format="strikeThrough" aria-label="Barrato" title="Barrato">${icon('strikethrough_s')}</button>
-					<button type="button" data-review-format="formatBlock" data-review-value="blockquote" aria-label="Citazione" title="Citazione">${icon('format_quote')}</button>
-					<button type="button" data-review-format="insertUnorderedList" aria-label="Elenco puntato" title="Elenco puntato">${icon('format_list_bulleted')}</button>
-					<button type="button" data-review-format="insertOrderedList" aria-label="Elenco numerato" title="Elenco numerato">${icon('format_list_numbered')}</button>
-					<button type="button" data-review-format="createLink" aria-label="Inserisci link esterno" title="Inserisci link esterno">${icon('link')}</button>
-				</div>
-				<div class="review-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${textLabel}" data-review-editor>${content}</div>
-				<p class="review-character-count" aria-live="polite">0 / 20.000 caratteri</p>
-			</div>
-		`;
-	}
-
-	function backToTopButton() {
-		return `
-			<button id="back-to-top" class="icon-button back-to-top" type="button" aria-label="Torna su" title="Torna su" hidden>
-				${icon('arrow_upward')}
-			</button>
 		`;
 	}
 
 	// Randomizer: lo stato (film in gioco, opzioni, esclusi) arriva da randomizer.js; senza, si estrae fra tutti.
 	const randomizerState = () => getRandomizerState?.() || {
-		pool: selectableMovies(), weighted: false, filters: DEFAULT_DRAW_FILTERS, excludedCount: 0, oddsOpen: false
+		pool: selectableMovies(), weighted: false, filters: DEFAULT_DRAW_FILTERS, excludedCount: 0
 	};
-	const minVotesLabel = minVotes => (minVotes ? `Almeno ${HYPE_LEVELS[minVotes]?.emoji || minVotes}` : 'Tutti');
+	const minVotesLabel = minVotes => (minVotes ? `Almeno ${hypeLevel(minVotes).emoji}` : 'Tutti');
+	// Hypometro massimo: null = tutti; altrimenti solo i titoli votati fino a quel livello.
+	const maxVotesLabel = maxVotes => (maxVotes === null || maxVotes === undefined ? 'Tutti' : `Fino a ${hypeLevel(maxVotes).emoji}`);
+	// Un solo cursore per l'Hypometro, come minimo o come massimo (switch sotto il cursore). top: punteggio più alto.
+	const votesFilterLabel = filters => (filters.votesMode === 'max' ? maxVotesLabel(filters.maxVotes) : minVotesLabel(filters.minVotes));
+	// Lo stesso, a parole per gli screen reader: "Almeno «Volentieri»".
+	const votesFilterText = filters => {
+		const level = filters.votesMode === 'max' ? filters.maxVotes : filters.minVotes || null;
+		return level === null || level === undefined ? 'Tutti' : `${filters.votesMode === 'max' ? 'Fino a' : 'Almeno'} «${hypeLevel(level).label}»`;
+	};
+	// Modi del cursore: freccia in su = da quel livello in su (minimo), freccia in giù = fino a quel livello (massimo).
+	const VOTES_MODES = [
+		{ mode: 'min', iconName: 'arrow_upward', label: 'Minimo: da quel livello in su' },
+		{ mode: 'max', iconName: 'arrow_downward', label: 'Massimo: fino a quel livello' }
+	];
+	const votesFilterActive = filters => filters.minVotes > 0 || (filters.maxVotes !== null && filters.maxVotes !== undefined);
+	const votesSliderValue = (filters, top) => Math.min(filters.votesMode === 'max' ? (filters.maxVotes ?? top) : filters.minVotes, top);
 	// Il pulsante dei filtri (mobile) risulta premuto se qualche opzione è diversa da quella di partenza.
-	const randomizerFiltered = ({ weighted, filters }) => Boolean(filters.type || filters.minVotes > 0 || !weighted);
+	const randomizerFiltered = ({ weighted, filters }) => Boolean(filters.type || filters.minVotes > 0 || (filters.maxVotes !== null && filters.maxVotes !== undefined) || !weighted);
 
 	function randomizerChip(filter, value, content, active, label = '') {
 		return `<button class="user-filter-chip${active ? ' active' : ''}" type="button" data-randomizer-filter="${filter}" data-value="${escapeHtml(value)}" data-randomizer-control aria-pressed="${active}"${label ? ` aria-label="${escapeHtml(label)}"` : ''}>${content}</button>`;
 	}
 
-	// Opzioni prima di girare: tipo, Hypometro minimo e peso dei voti.
-	// Su desktop stanno sopra la slot; su mobile randomizer.js le sposta nel modale dei filtri quando si apre.
+	// Opzioni prima di girare: tipo, Hypometro minimo o massimo e peso dei voti.
+	// randomizer.js le sposta nel foglio "Opzioni" quando si apre.
 	function randomizerOptions(movies, { weighted, filters }) {
 		const maxVotes = Math.max(0, ...movies.map(movie => watchlistVotes(movie).total));
-		const minVotes = Math.min(filters.minVotes, maxVotes);
 		const types = [['', 'Tutti'], ['movie', 'Film'], ['series', 'Serie TV']];
 		return `
 			<section id="randomizer-options" class="randomizer-options" aria-label="Opzioni dell’estrazione">
@@ -620,12 +415,17 @@ export function createViews(context) {
 					</div>
 				</div>
 				${maxVotes ? `
-					<div class="randomizer-option vote-filter">
-						<label class="filter-label" for="randomizer-min-votes">${escapeHtml(HYPE_TITLE)} minimo</label>
+					<div class="randomizer-option vote-filter randomizer-votes">
+						<div class="vote-filter-head">
+							<label class="filter-label" for="randomizer-votes">${escapeHtml(HYPE_TITLE)}</label>
+							<div class="pill-switch" role="group" aria-label="Il cursore dell’${escapeHtml(HYPE_TITLE)} indica il livello">
+								${VOTES_MODES.map(({ mode, iconName, label }) => `<button class="pill-switch-option icon-only${(filters.votesMode || 'min') === mode ? ' active' : ''}" type="button" data-votes-mode="${mode}" data-randomizer-control aria-pressed="${(filters.votesMode || 'min') === mode}" aria-label="${label}" title="${label}">${icon(iconName)}</button>`).join('')}
+							</div>
+						</div>
 						<div class="vote-filter-control">
-							<input id="randomizer-min-votes" type="range" min="0" max="${maxVotes}" step="1" value="${minVotes}" data-randomizer-control
-								aria-valuetext="${escapeHtml(minVotesLabel(minVotes))}" aria-describedby="randomizer-min-votes-value">
-							<output id="randomizer-min-votes-value" for="randomizer-min-votes">${escapeHtml(minVotesLabel(minVotes))}</output>
+							<output id="randomizer-votes-value" for="randomizer-votes">${escapeHtml(votesFilterLabel(filters))}</output>
+							<input id="randomizer-votes" type="range" min="0" max="${maxVotes}" step="1" value="${votesSliderValue(filters, maxVotes)}" data-randomizer-control
+								aria-valuetext="${escapeHtml(votesFilterText(filters))}" aria-describedby="randomizer-votes-value">
 						</div>
 					</div>
 				` : ''}
@@ -651,10 +451,11 @@ export function createViews(context) {
 			: `Nessun titolo in gioco con queste opzioni${excludedText}`;
 	}
 
-	// Sotto la slot: probabilità di ciascun film (barra proporzionale al più probabile).
+	// Probabilità di ciascun film (barra proporzionale al più probabile), nel loro pannello: foglio dal
+	// basso. Sopra, come pesa l'estrazione.
 	function renderRandomizerOdds() {
-		const { pool, weighted, oddsOpen } = randomizerState();
-		if (!pool.length) return '';
+		const { pool, weighted } = randomizerState();
+		if (!pool.length) return '<p class="randomizer-odds-note">Nessun titolo in gioco con queste opzioni.</p>';
 		const chances = drawChances(pool, weighted);
 		const topChance = chances[0].chance || 1;
 		const rows = chances.map(({ movie, chance }) => {
@@ -667,11 +468,12 @@ export function createViews(context) {
 				</li>
 			`;
 		}).join('');
+		const note = weighted
+			? `Pesata con l’${escapeHtml(HYPE_TITLE)}: a ogni livello in più un titolo esce il doppio delle volte.`
+			: 'Senza peso: tutti i titoli hanno la stessa probabilità.';
 		return `
-			<details class="randomizer-odds"${oddsOpen ? ' open' : ''}>
-				<summary>Probabilità di uscita</summary>
-				<ol class="randomizer-odds-list">${rows}</ol>
-			</details>
+			<p class="randomizer-odds-note">${note}</p>
+			<ol class="randomizer-odds-list">${rows}</ol>
 		`;
 	}
 
@@ -729,9 +531,12 @@ export function createViews(context) {
 					${picked
 		? infoButton(picked).replace('class="icon-button small movie-info-trigger"', 'class="icon-button randomizer-bar-button movie-info-trigger" data-randomizer-control')
 		: `<button class="icon-button randomizer-bar-button" type="button" disabled aria-label="Informazioni sul film estratto" title="Informazioni">${icon('info')}</button>`}
-				<button id="randomizer-filter-open" class="icon-button watchlist-filter-open randomizer-filter-open" type="button" aria-label="Opzioni dell’estrazione" title="Opzioni" aria-haspopup="dialog" aria-controls="randomizer-filter-dialog" aria-pressed="${randomizerFiltered(state)}" data-randomizer-control>
-					${icon('filter_list')}
-				</button>
+					<button id="randomizer-odds-open" class="icon-button randomizer-odds-open" type="button" aria-label="Probabilità di uscita" title="Probabilità di uscita" aria-haspopup="dialog" aria-controls="randomizer-odds-dialog" aria-expanded="false">
+						${icon('percent')}
+					</button>
+					<button id="randomizer-filter-open" class="icon-button watchlist-filter-open randomizer-filter-open" type="button" aria-label="Opzioni dell’estrazione" title="Opzioni" aria-haspopup="dialog" aria-controls="randomizer-filter-dialog" aria-pressed="${randomizerFiltered(state)}" data-randomizer-control>
+						${icon('filter_list')}
+					</button>
 				</div>
 			</div>
 			<div id="roulette" class="roulette">
@@ -746,12 +551,20 @@ export function createViews(context) {
 					${actions}
 				</div>
 			</div>
-			<div id="randomizer-odds" class="randomizer-pool">${renderRandomizerOdds()}</div>
+			<dialog id="randomizer-odds-dialog" class="action-dialog movie-info-dialog watchlist-filter-dialog randomizer-odds-dialog" aria-labelledby="randomizer-odds-title">
+				<button id="randomizer-odds-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
+					${icon('close')}
+				</button>
+				<div class="watchlist-filter-content dialog-scroll">
+					<h2 id="randomizer-odds-title" class="section-title">Probabilità di uscita</h2>
+					<div id="randomizer-odds" class="randomizer-odds">${renderRandomizerOdds()}</div>
+				</div>
+			</dialog>
 			<dialog id="randomizer-filter-dialog" class="action-dialog movie-info-dialog watchlist-filter-dialog" aria-labelledby="randomizer-filter-title">
 				<button id="randomizer-filter-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
 					${icon('close')}
 				</button>
-				<div class="watchlist-filter-content">
+				<div class="watchlist-filter-content dialog-scroll">
 					<h2 id="randomizer-filter-title" class="section-title">Opzioni</h2>
 					<div id="randomizer-filter-body"></div>
 				</div>
@@ -790,38 +603,37 @@ export function createViews(context) {
 				<form id="movie-search-form" class="search-bar" role="search" autocomplete="off">
 					<div id="watchlist-search-input" class="search-input-wrap" ${adding ? 'hidden' : ''}>
 						<label class="visually-hidden" for="watchlist-query">Cerca nella watchlist</label>
-						<input id="watchlist-query" type="search" placeholder="Cerca nella watchlist" aria-label="Cerca nella watchlist" value="${escapeHtml(getWatchlistQuery())}">
+						<input id="watchlist-query" type="search" placeholder="Cerca un titolo" aria-label="Cerca nella watchlist" value="${escapeHtml(getWatchlistQuery())}">
 					</div>
-						<div id="omdb-search-input" class="search-input-wrap" ${adding ? '' : 'hidden'}>
-							<label class="visually-hidden" for="movie-query">Cerca un titolo da aggiungere</label>
-							<input id="movie-query" type="search" placeholder="Cerca un film o una serie" aria-label="Cerca un film o una serie da aggiungere" value="${escapeHtml(getOmdbQuery())}">
-						</div>
-						<button id="search-mode-toggle" class="icon-button search-mode-toggle" type="button" aria-label="${toggleLabel}" title="${toggleLabel}" aria-controls="watchlist-search-input omdb-search-input" aria-expanded="${adding}">
-							${icon(adding ? 'close' : 'add')}
-						</button>
+					<div id="omdb-search-input" class="search-input-wrap" ${adding ? '' : 'hidden'}>
+						<label class="visually-hidden" for="movie-query">Cerca un titolo da aggiungere</label>
+						<input id="movie-query" type="search" placeholder="Cerca un film o una serie" aria-label="Cerca un film o una serie da aggiungere" value="${escapeHtml(getOmdbQuery())}">
+					</div>
+					<button id="search-mode-toggle" class="icon-button search-mode-toggle" type="button" aria-label="${toggleLabel}" title="${toggleLabel}" aria-controls="watchlist-search-input omdb-search-input" aria-expanded="${adding}">
+						${icon(adding ? 'close' : 'add')}
+					</button>
 				</form>
-				<button id="watchlist-filter-open" class="icon-button watchlist-filter-open" type="button" aria-label="Filtri" title="Filtri" aria-haspopup="dialog" aria-controls="watchlist-filter-dialog" aria-pressed="${Boolean(getWatchlistType()) || getWatchlistMinVotes() > 0 || getWatchlistView() === 'cards'}">
+				<button id="watchlist-filter-open" class="icon-button watchlist-filter-open" type="button" aria-label="Filtri" title="Filtri" aria-haspopup="dialog" aria-controls="watchlist-filter-dialog" aria-pressed="${watchlistFiltered()}">
 					${icon('filter_list')}
 				</button>
 				<p id="search-status" class="visually-hidden" role="status" aria-live="polite"></p>
-					<div id="search-loader" class="search-loader" hidden aria-hidden="true">
-						<div class="loader"></div>
-						<p>Ricerca in corso…</p>
-					</div>
+				<div id="search-loader" class="search-loader" hidden aria-hidden="true">
+					<div class="loader"></div>
+					<p>Ricerca in corso…</p>
+				</div>
 				<div id="search-results" class="search-results" hidden></div>
 			</section>
-			<div id="pending-additions" hidden></div>
+			<div id="pending-additions" data-toast-avoid hidden></div>
 			${adding ? '' : renderWatching()}
 			<section id="watchlist-section" ${adding ? 'hidden' : ''}>
 				${sortToolbar()}
-				<div id="movie-list-rows" class="list-stack movie-list" data-view="${getWatchlistView()}" data-mobile-cards-per-row="${getWatchlistMobileCardsPerRow()}" style="--cards-per-row: ${getWatchlistCardsPerRow()}; --mobile-cards-per-row: ${getWatchlistMobileCardsPerRow()}">${renderMovieRows()}</div>
+				<div id="watchlist-filter-pills">${renderWatchlistFilterPills()}</div>
+				<div id="movie-list-rows" class="list-stack movie-list" data-view="${getWatchlistView()}" data-mobile-cards-per-row="${getWatchlistMobileCardsPerRow()}" style="--cards-per-row: ${getWatchlistMobileCardsPerRow()}; --mobile-cards-per-row: ${getWatchlistMobileCardsPerRow()}">${renderMovieRows()}</div>
 			</section>
-			${backToTopButton()}
 		`;
 	}
 
-	// Hypometro sulla riga della watchlist, solo nella vista a lista e se il titolo è votato: l'emoji del livello.
-	// Nella vista a card si vede solo nella scheda.
+	// Hypometro di un titolo votato: l'emoji del livello, sulla riga, sulla locandina delle card e in Home.
 	function voteMarker(movie) {
 		const { mine } = watchlistVotes(movie);
 		if (mine === null) return '';
@@ -829,14 +641,50 @@ export function createViews(context) {
 		return `<span class="vote-marker" title="${escapeHtml(label)}"><span aria-hidden="true">${escapeHtml(hypeLevel(mine).emoji)}</span><span class="visually-hidden">${escapeHtml(label)}</span></span>`;
 	}
 
+	// Filtri attivi della watchlist sopra l'elenco: una pillola per filtro con la X per toglierlo (watchlist.js,
+	// data-watchlist-clear), e quanti titoli restano. La vista a schede e l'ordine non sono filtri.
+	const WATCHLIST_TYPES = { movie: 'Film', series: 'Serie TV' };
+	const WATCHLIST_MY_VOTES = { todo: 'Da votare', done: 'Votati' };
+	const watchlistFiltered = () => Boolean(getWatchlistType()) || votesFilterActive(getWatchlistVotesFilter()) || Boolean(getWatchlistMyVote());
+	function renderWatchlistFilterPills() {
+		const type = getWatchlistType();
+		const votes = getWatchlistVotesFilter();
+		const myVote = getWatchlistMyVote();
+		const pill = (name, content, label) => `
+			<li><button class="archive-filter-pill" type="button" data-watchlist-clear="${name}" aria-label="Togli il filtro: ${escapeHtml(label)}" title="Togli il filtro">
+				<span class="archive-filter-pill-text">${content}</span>${icon('close', 'archive-filter-pill-close')}
+			</button></li>`;
+		const pills = [
+			WATCHLIST_TYPES[type] ? pill('type', escapeHtml(WATCHLIST_TYPES[type]), WATCHLIST_TYPES[type].toLocaleLowerCase('it')) : '',
+			votesFilterActive(votes) ? pill('votes', `${escapeHtml(HYPE_TITLE)}: ${escapeHtml(votesFilterLabel(votes).toLocaleLowerCase('it'))}`, `${HYPE_TITLE} ${votesFilterText(votes)}`) : '',
+			WATCHLIST_MY_VOTES[myVote] ? pill('myVote', escapeHtml(WATCHLIST_MY_VOTES[myVote]), WATCHLIST_MY_VOTES[myVote].toLocaleLowerCase('it')) : ''
+		].filter(Boolean);
+		if (!pills.length) return '';
+		const shown = watchlistMatches().length;
+		return `<ul class="archive-filter-pills" aria-label="Filtri attivi">${pills.join('')}</ul><p class="archive-result-count">${shown} ${shown === 1 ? 'titolo' : 'titoli'} su ${getData().movies.length}</p>`;
+	}
+
+	// Titoli della watchlist che passano ricerca e filtri (senza ordinamento). "Il mio voto": 'todo' quelli ancora senza
+	// Hypometro, 'done' quelli votati.
+	function watchlistMatches() {
+		const query = getWatchlistQuery().trim().toLocaleLowerCase('it');
+		const type = getWatchlistType();
+		const votesFilter = getWatchlistVotesFilter();
+		const myVote = getWatchlistMyVote();
+		return getData().movies.filter(movie => (!type || contentType(movie) === type)
+			&& matchesVotes(movie, votesFilter)
+			&& (!myVote || (watchlistVotes(movie).mine === null) === (myVote === 'todo'))
+			&& [movie.title, movie.director, movie.stars, movie.year].some(value => String(value || '').toLocaleLowerCase('it').includes(query)));
+	}
+
+	// Card: locandina con i bollini (in programma in alto, l'emoji dell'Hypometro in basso), sotto l'anno con il menu dei tre
+	// puntini (le azioni, come nelle righe) e il titolo. Toccando la riga o la card si apre la scheda.
 	function renderMovieRows() {
 		const data = getData();
 		const scheduled = new Set(meetingMovies(data.upcoming).map(movie => movie.id));
 		const [sortField, sortDirection] = getMovieSort().split('-');
-		const query = getWatchlistQuery().trim().toLocaleLowerCase('it');
-		const type = getWatchlistType();
-		const minVotes = getWatchlistMinVotes();
-		const movies = data.movies.filter(movie => (!type || contentType(movie) === type) && watchlistVotes(movie).total >= minVotes && [movie.title, movie.director, movie.year].some(value => String(value || '').toLocaleLowerCase('it').includes(query))).sort((first, second) => {
+		const cards = getWatchlistView() === 'cards';
+		const movies = watchlistMatches().sort((first, second) => {
 			let comparison;
 			if (sortField === 'year') {
 				const firstYear = Number(first.year);
@@ -858,11 +706,19 @@ export function createViews(context) {
 			if (sortDirection === 'desc') comparison *= -1;
 			return comparison || first.title.localeCompare(second.title, 'it', { sensitivity: 'base' });
 		}).map(movie => `
-			<article class="movie-row">
-				${getWatchlistView() === 'cards'
-					? moviePosterButton(movie, 'movie-poster', 'movie-card-poster')
-					: moviePosterButton(movie, 'movie-poster')}
-				${getWatchlistView() === 'cards' ? '' : `
+			<article class="movie-row${cards ? ' movie-card' : ''}" data-movie-id="${escapeHtml(movie.id)}">
+				${cards ? `
+					<div class="movie-card-poster-wrap">
+						${moviePosterButton(movie, 'movie-poster', 'movie-card-poster')}
+						${scheduled.has(movie.id) ? '<span class="movie-card-badge">In programma</span>' : ''}
+						${voteMarker(movie) ? `<span class="movie-card-hype">${voteMarker(movie)}</span>` : ''}
+					</div>
+					<div class="movie-card-copy">
+						<h2 class="movie-title">${escapeHtml(movie.title)}</h2>
+						<p class="movie-card-meta">${movie.year ? `<span>${escapeHtml(movie.year)}</span>` : ''}</p>
+					</div>
+				` : `
+					${moviePosterButton(movie, 'movie-poster')}
 					<div>
 						<h2 class="movie-title">${escapeHtml(movie.title)}</h2>
 						${movieDetails(movie)}
@@ -875,207 +731,35 @@ export function createViews(context) {
 				`}
 				<div class="movie-actions">
 					${infoButton(movie)}
-						<button class="button icon-only schedule-movie" data-movie-id="${escapeHtml(movie.id)}" type="button" ${scheduled.has(movie.id) ? 'disabled' : ''} aria-label="Aggiungi ${escapeHtml(movie.title)} alla prossima serata" title="Aggiungi alla prossima serata">
-							${icon('movie')}
-						</button>
-						<button class="button secondary icon-only remove-movie" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="Rimuovi ${escapeHtml(movie.title)} dalla watchlist" title="Rimuovi">
-							${icon('delete')}
-						</button>
+					<!-- Menu delle azioni (watchlist.js, openRowMenu): scheda, segna come visto, metti in programma, rimuovi. -->
+					<button class="icon-button small movie-row-menu" data-movie-menu="${escapeHtml(movie.id)}"${scheduled.has(movie.id) ? ' data-scheduled' : ''} type="button" aria-label="Altre azioni per ${escapeHtml(movie.title)}" title="Altre azioni" aria-haspopup="menu" aria-expanded="false">
+						${icon('more_vert')}
+					</button>
 				</div>
 			</article>
 		`).join('');
-		return movies || emptyState(data.movies.length && (query || type || minVotes)
+		return movies || emptyState(data.movies.length && (getWatchlistQuery().trim() || watchlistFiltered())
 			? 'Nessun titolo corrisponde alla ricerca o ai filtri.'
 			: 'La watchlist è vuota. Cerca un titolo per aggiungere il primo film.');
 	}
 
-	const selectField = (name, label, options, value) => `
-		<div class="field">
-			<label for="profile-${name}">${label}</label>
-			<select id="profile-${name}" name="${name}">
-				<option value="">—</option>
-				${options.map(option => `<option value="${escapeHtml(option.value)}"${option.value === value ? ' selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}
-			</select>
-		</div>
-	`;
-
-	const MODE_TEXT = {
-		light: ['Light', 'Schede con i dati di IMDb: locandina, anno, tipo e attori principali.'],
-		full: ['Completa', 'Trama, regista, cast, durata, genere, voto IMDb e premi da OMDb, con la tua chiave.'],
-		waiting: ['Completa, in attesa della chiave', 'Finché la chiave OMDb non funziona le schede restano light.']
+	return {
+		...diaryViews,
+		...settingsViews,
+		maxVotesLabel,
+		minVotesLabel,
+		votesFilterLabel,
+		votesFilterText,
+		votesSliderValue,
+		randomizerFiltered,
+		renderComingFilms,
+		renderHome,
+		renderMovieList,
+		renderMovieRows,
+		renderRandomizerCount,
+		renderRandomizerOdds,
+		renderWatching,
+		renderWatchlistFilterPills,
+		resetHomePicks
 	};
-
-	function renderSettings() {
-		const data = getData();
-		const isNight = getColorMode() === 'night';
-		const profile = data.profile || {};
-		const [modeTitle, modeText] = MODE_TEXT[data.mode] || MODE_TEXT.light;
-		const key = data.settings?.omdbKey || '';
-		// Della chiave si mostrano solo gli ultimi due caratteri, per riconoscerla senza svelarla.
-		const maskedKey = key ? `••••••${key.slice(-2)}` : '';
-		const flavour = flavourLine(profile);
-		const lastBackup = data.meta?.lastBackupAt || '';
-		const reminderOn = data.settings?.backupReminder !== false;
-		const hasBirthday = Boolean(birthdayMonthDay(profile.birthday));
-		const posterThemeOn = data.settings?.posterTheme !== false;
-		return `
-			${pageHeader('Impostazioni', profile.name ? `Ciao, ${profile.name}!` : 'Ciao!')}
-			${getRestoreNotice() ? `
-				<div class="restore-notice" role="status">
-					<div>
-						<p><strong>${getRestoreNotice().mode === 'replace' ? 'Backup ripristinato ✓' : 'Backup unito ai tuoi dati ✓'}</strong></p>
-						${getRestoreNotice().text ? `<p>${escapeHtml(getRestoreNotice().text)}</p>` : ''}
-					</div>
-					<button class="icon-button small" type="button" data-restore-notice-close aria-label="Chiudi l’avviso" title="Chiudi">${icon('close')}</button>
-				</div>
-			` : ''}
-			<section class="settings-panel">
-				<div class="settings-profile">
-					${data.favorite ? `<button class="movie-poster-trigger settings-favorite" data-movie-id="${escapeHtml(data.favorite.id)}" type="button" aria-label="Il tuo film del cuore: ${escapeHtml(data.favorite.title)}">${poster(data.favorite, 'archive-film-poster')}</button>` : ''}
-					<div>
-						${profile.name ? `<p class="settings-name">${escapeHtml(profile.name)}</p>` : ''}
-						${flavour ? `<p class="help-text">${escapeHtml(flavour)}</p>` : ''}
-						${data.favorite ? `<p class="help-text">Film del cuore: ${escapeHtml(movieName(data.favorite))}</p>` : ''}
-					</div>
-				</div>
-				<details class="settings-group">
-					<summary>Modifica il profilo</summary>
-					<form id="profile-form" class="form-grid profile-settings-form">
-						<div class="field"><label for="profile-name">Nome</label><input id="profile-name" name="name" type="text" maxlength="60" value="${escapeHtml(profile.name || '')}" autocomplete="given-name"></div>
-						<div class="field"><label for="profile-birthday-day">Compleanno</label>${birthdayFields('profile-birthday', profile.birthday)}</div>
-						<div class="field full">
-							<span class="field-label">Film del cuore</span>
-							${renderMoviePicker(data.favorite)}
-						</div>
-						${selectField('place', 'Dove guardi di solito', PLACES, profile.place)}
-						${selectField('company', 'Con chi', COMPANY, profile.company)}
-						${selectField('popcorn', 'Popcorn', POPCORN, profile.popcorn)}
-						${selectField('language', 'Doppiato o sottotitoli', LANGUAGES, profile.language)}
-						${selectField('spectator', 'Che spettatore sei', SPECTATORS, profile.spectator)}
-						<div class="field"><label for="profile-director">Il regista che non sbaglia mai</label><input id="profile-director" name="director" type="text" maxlength="80" value="${escapeHtml(profile.director || '')}"></div>
-						<div class="button-row field full"><button class="button" type="submit">Salva il profilo</button></div>
-					</form>
-				</details>
-				<div class="profile-setting-row settings-mode">
-					<div>
-						<p class="field-label">Schede</p>
-						<span>${escapeHtml(modeTitle)}</span>
-						<p class="help-text">${escapeHtml(modeText)}${maskedKey ? ` Chiave: ${escapeHtml(maskedKey)}.` : ''}</p>
-						<div class="button-row">
-							${data.mode === 'light' ? '<button class="button secondary" type="button" data-settings-mode="full">Passa alla versione completa</button>' : ''}
-							${data.mode !== 'light' ? `<button class="button secondary" type="button" data-open-key>${data.mode === 'full' ? 'Cambia la chiave' : 'Inserisci la chiave'}</button>` : ''}
-							${data.mode !== 'light' ? '<button class="text-button" type="button" data-settings-mode="light">Torna alla versione light</button>' : ''}
-						</div>
-					</div>
-				</div>
-				<div class="profile-setting-row">
-					<div><p class="field-label">Aspetto</p><span data-theme-label>Modalità ${isNight ? 'notte' : 'giorno'}</span></div>
-					<button class="theme-toggle" type="button" role="switch" aria-checked="${isNight}" aria-label="Modalità notte" title="Passa alla modalità ${isNight ? 'giorno' : 'notte'}" data-theme-toggle>
-						<span class="theme-toggle-track" aria-hidden="true">
-							${icon('light_mode')}${icon('dark_mode')}<span class="theme-toggle-thumb"></span>
-						</span>
-					</button>
-				</div>
-				<div class="profile-setting-row settings-poster-theme">
-					<div>
-						<div class="setting-switch-row">
-							<span id="poster-theme-label">Colori dal film del cuore</span>
-							<button class="setting-switch" type="button" role="switch" aria-checked="${posterThemeOn}" aria-labelledby="poster-theme-label" aria-describedby="poster-theme-help" data-poster-theme-switch><span class="setting-switch-thumb" aria-hidden="true"></span></button>
-						</div>
-						<p class="help-text" id="poster-theme-help">${data.favorite
-							? `L’accento e gli altri colori dell’app vengono dalla locandina di ${escapeHtml(movieName(data.favorite))}, di giorno e di notte. Spento, torna il rosso di myCimmena.`
-							: 'Scegli un film del cuore in «Modifica il profilo»: l’app prenderà i colori dalla sua locandina.'}</p>
-					</div>
-				</div>
-				<div class="profile-setting-row settings-backup">
-					<div>
-						<p class="field-label">Backup</p>
-						<span>${lastBackup ? `Ultimo backup: ${escapeHtml(formatDate(today(new Date(lastBackup))))}` : 'Non hai ancora fatto un backup'}</span>
-						<p class="help-text">I dati stanno solo su questo telefono: esporta un backup ogni tanto, e per cambiare telefono.</p>
-						<div class="button-row"><button class="button secondary" type="button" data-open-backup>Esporta o ripristina</button></div>
-						<div class="setting-switch-row">
-							<span id="backup-reminder-label">Ricordamelo dopo 30 giorni senza backup</span>
-							<button class="setting-switch" type="button" role="switch" aria-checked="${reminderOn}" aria-labelledby="backup-reminder-label" data-backup-reminder><span class="setting-switch-thumb" aria-hidden="true"></span></button>
-						</div>
-					</div>
-				</div>
-				<div class="profile-setting-row settings-import">
-					<div>
-						<p class="field-label">Importa da Letterboxd o IMDb</p>
-						<span>${data.importJob ? `Importazione ${data.importJob.kind === 'diary' ? 'del diario' : 'della watchlist'} da ${escapeHtml(IMPORT_SOURCES[data.importJob.source] || '')} lasciata a metà` : 'Watchlist, diario e voti da Letterboxd o IMDb'}</span>
-						<div class="button-row">
-							${data.importJob
-								? '<button class="button secondary" type="button" data-open-import>Riprendi l’importazione</button>'
-								: '<button class="button secondary" type="button" data-open-import="watchlist">Importa watchlist</button><button class="button secondary" type="button" data-open-import="diary">Importa diario e voti</button>'}
-						</div>
-					</div>
-				</div>
-				<div class="profile-setting-row settings-notifications">
-					<div>
-						<p class="field-label">Notifiche</p>
-						<div class="setting-switch-row">
-							<span id="notify-birthday-label">Auguri alle 9 del giorno del compleanno${hasBirthday ? '' : ' (aggiungi la data in «Modifica il profilo»)'}</span>
-							<button class="setting-switch" type="button" role="switch" aria-checked="${hasBirthday && data.settings?.notifyBirthday !== false}" aria-labelledby="notify-birthday-label" data-notify="notifyBirthday"${hasBirthday ? '' : ' disabled'}><span class="setting-switch-thumb" aria-hidden="true"></span></button>
-						</div>
-						<div class="setting-switch-row">
-							<span id="notify-evening-label">Promemoria alle 9 del giorno della serata in programma</span>
-							<button class="setting-switch" type="button" role="switch" aria-checked="${data.settings?.notifyEvening !== false}" aria-labelledby="notify-evening-label" data-notify="notifyEvening"><span class="setting-switch-thumb" aria-hidden="true"></span></button>
-						</div>
-						<p class="help-text" data-notify-status></p>
-					</div>
-				</div>
-				<div class="profile-setting-row settings-feedback">
-					<div>
-						<p class="field-label">Segnalazioni</p>
-						<span>Un problema, un’idea, un saluto: arriva a chi ha fatto l’app.</span>
-						<div class="button-row"><button class="button secondary" type="button" data-open-feedback>Segnala un problema o proponi un’idea</button></div>
-					</div>
-				</div>
-				<a class="profile-setting-row settings-link" href="#informazioni">
-					<div><p class="field-label">Informazioni</p><span>Fonti dei dati, privacy e licenze</span></div>
-					${icon('info')}
-				</a>
-				${renderVersionRow()}
-			</section>
-			<p class="app-credit">made with 🎬 by <a href="${escapeHtml(CREDIT_URL)}" target="_blank" rel="noopener noreferrer">${escapeHtml(CREDIT_HANDLE)}</a></p>
-		`;
-	}
-
-	// Pagina "Informazioni" (PIANO.md, §14): fonti dei dati, privacy e licenze.
-	function renderInfo() {
-		return `
-			${pageHeader('Informazioni', `myCimmena ${APP_VERSION}`)}
-			<article class="info-page">
-				<section>
-					<h2 class="section-title">Da dove vengono i dati</h2>
-					<ul>
-						<li><strong>Ricerca e locandine:</strong> IMDb, attraverso un indirizzo pubblico non ufficiale. myCimmena non è collegata a IMDb.</li>
-						<li><strong>Dettagli</strong> (trama, regista, cast, episodi…): <a href="https://www.omdbapi.com/" target="_blank" rel="noopener noreferrer">OMDb API</a>, con la tua chiave personale. I dati di OMDb sono sotto licenza <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>.</li>
-						<li><strong>Aggiornamenti dell'app:</strong> GitHub.</li>
-					</ul>
-				</section>
-				<section>
-					<h2 class="section-title">Privacy</h2>
-					<ul>
-						<li>Tutti i tuoi dati (watchlist, diario, profilo, chiave OMDb) restano su questo telefono. Non ci sono account né server con i tuoi dati.</li>
-							<li>L'app contatta solo IMDb, OMDb e GitHub, e il server delle segnalazioni quando ne invii una.</li>
-							<li>Una segnalazione contiene il testo, il tipo, la tua email se la scrivi, le immagini che alleghi e, se lasci la casella attiva, versione dell'app, di Android e della WebView, modello del telefono e tipo di schede. Mai la chiave OMDb né watchlist, diario o voti. Il server la inoltra per mail e non ne conserva copia; per il limite di 5 al giorno tiene solo un'impronta anonima dell'indirizzo IP, per un giorno.</li>
-							<li>Le notifiche (compleanno e serata) le programma il telefono: non passano da nessun server.</li>
-						<li>Nessuna pubblicità, nessuna statistica d'uso.</li>
-							<li>Disinstallando l'app o cancellandone i dati si perde tutto: per cambiare telefono o non rischiare, esporta un backup dalle Impostazioni. Il file del backup contiene anche la tua chiave OMDb.</li>
-					</ul>
-				</section>
-				<section>
-					<h2 class="section-title">Licenze</h2>
-					<ul>
-						<li><a href="https://capacitorjs.com/" target="_blank" rel="noopener noreferrer">Capacitor</a> (MIT), per far girare l'app su Android.</li>
-						<li>Caratteri Montserrat e Spectral (SIL Open Font License); icone Material (Apache 2.0).</li>
-						<li>Codice dell'app: <a href="${escapeHtml(REPO_URL)}" target="_blank" rel="noopener noreferrer">github.com/dariotronic/mycimmena</a>.</li>
-					</ul>
-				</section>
-			</article>
-		`;
-	}
-
-	return { richEditor, minVotesLabel, renderInfo, renderWatching, renderDiary, renderDiaryRows, renderMyViewings, renderViewingForm, renderEpisodeDayForm, renderViewingSummary, renderMeetingForm, renderComingFilms, renderHome, renderMovieList, renderMovieRows, renderRandomizerCount, renderRandomizerOdds, renderSettings, randomizerFiltered };
 }

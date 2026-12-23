@@ -114,7 +114,9 @@ export function createUpdates({ store, getData, refresh, canShowDialog = () => t
 		}
 	});
 
+	// Mentre l'aggiornamento si scarica la finestra resta aperta (tasto Indietro, foglio trascinato, "Più tardi").
 	async function later() {
+		if (busy) return;
 		dialog.close();
 		const latest = available();
 		if (latest) await store.updateKv('meta', { updateCheck: { ...check(), dismissedVersion: latest.version, dismissedUntil: Date.now() + DAY_MS } });
@@ -169,18 +171,15 @@ export function createUpdates({ store, getData, refresh, canShowDialog = () => t
 	function renderVersionRow() {
 		const latest = available();
 		return `
-			<div class="profile-setting-row settings-version">
-				<div>
-					<p class="field-label">Versione</p>
-					<span>myCimmena ${escapeHtml(APP_VERSION)}</span>
-					${latest ? `<p class="update-available">Aggiornamento disponibile: ${escapeHtml(latest.version)}</p>` : ''}
-					<p class="help-text" data-update-status aria-live="polite">${escapeHtml(lastMessage)}</p>
-					<div class="button-row">
-						${latest ? '<button class="button" type="button" data-update-open>Aggiorna</button>' : ''}
-						<button class="button secondary" type="button" data-update-check>Controlla aggiornamenti</button>
-					</div>
+			<section class="settings-block settings-version" aria-label="Versione">
+				<p class="settings-version-name"><strong>myCimmena</strong> <span>versione ${escapeHtml(APP_VERSION)}</span></p>
+				${latest ? `<p class="update-available">Aggiornamento disponibile: ${escapeHtml(latest.version)}</p>` : ''}
+				<p class="help-text" data-update-status aria-live="polite">${escapeHtml(lastMessage)}</p>
+				<div class="button-row">
+					${latest ? '<button class="button" type="button" data-update-open>Aggiorna</button>' : ''}
+					<button class="button secondary" type="button" data-update-check>Controlla aggiornamenti</button>
 				</div>
-			</div>
+			</section>
 		`;
 	}
 

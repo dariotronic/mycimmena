@@ -27,8 +27,9 @@ function syncButton(select) {
 function getSheet() {
 	if (sheet) return sheet;
 	sheet = document.createElement('dialog');
-	sheet.className = 'select-sheet';
-	sheet.innerHTML = '<div class="select-sheet-panel"><p class="select-sheet-title" id="select-sheet-title"></p><div class="select-sheet-list" role="listbox" aria-labelledby="select-sheet-title"></div></div>';
+	sheet.className = 'action-dialog select-sheet';
+	sheet.setAttribute('aria-labelledby', 'select-sheet-title');
+	sheet.innerHTML = '<div class="select-sheet-panel"><p class="select-sheet-title" id="select-sheet-title"></p><div class="select-sheet-list dialog-scroll" role="listbox" aria-labelledby="select-sheet-title"></div></div>';
 	document.body.append(sheet);
 	// Tocco fuori dal pannello: chiude senza cambiare.
 	sheet.addEventListener('click', event => {

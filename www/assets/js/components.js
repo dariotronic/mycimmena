@@ -1,14 +1,15 @@
 import { escapeHtml } from './domain.js';
 
-// `actions`: HTML già pronto (pulsanti a icona) da mettere di fianco al titolo.
+// Titolo della pagina. `actions`: HTML già pronto (pulsanti a icona) da allineare a destra del titolo.
 export function pageHeader(title, description = '', actions = '') {
 	return `
-		<header class="page-heading">
+		<header class="page-heading${actions ? ' with-actions' : ''}">
 			<div>
 				<p class="eyebrow">myCimmena</p>
-				${actions ? `<div class="page-title-row"><h1>${escapeHtml(title)}</h1><div class="page-heading-actions">${actions}</div></div>` : `<h1>${escapeHtml(title)}</h1>`}
+				<h1>${escapeHtml(title)}</h1>
 				${description ? `<p>${escapeHtml(description)}</p>` : ''}
 			</div>
+			${actions ? `<div class="page-heading-actions">${actions}</div>` : ''}
 		</header>
 	`;
 }

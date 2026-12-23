@@ -98,8 +98,11 @@ test('lists the diary by day, newest first, with ratings, notes and a title sear
 	assert.match(html, /9 spipe e ½ su 10/);
 	assert.match(html, /Senza voto/);
 	assert.match(html, /<p class="diary-meta">con Anna<\/p>/);
-	assert.match(html, /<p class="review-content diary-notes">Ancora meglio, ?stessa sala<\/p>/, 'nel diario solo una riga di testo della nota, con tutte le lettere');
-	assert.match(html, /class="icon-button small viewing-edit" data-viewing-id="b"/);
+	assert.match(html, /<p class="diary-notes viewing-read" data-viewing-id="b">Ancora meglio, ?stessa sala<\/p>/, 'nel diario solo una riga di testo della nota, con tutte le lettere');
+	// Il tocco sul voto o sulla nota apre la lettura; l'icona porta alla modifica (o al voto, se manca).
+	assert.match(html, /class="icon-button small review-toggle viewing-edit" data-viewing-id="b"[^>]*title="Modifica"><span class="material-icons-outlined" data-icon="edit"/);
+	assert.match(html, /class="icon-button small review-toggle viewing-edit" data-viewing-id="c"[^>]*title="Vota"><span class="material-icons-outlined" data-icon="add_comment"/);
+	assert.match(html, /<article class="archive-film-row diary-row" data-movie-row="tt2">/, 'il tocco sulla riga apre la scheda');
 	const empty = makeViews(buildAppData({ ...state, viewings: [] })).renderDiary();
 	assert.match(empty, /Il diario è vuoto/);
 });
@@ -111,9 +114,9 @@ test('shows "I miei voti" on the movie card with every viewing and the average',
 	const html = views.renderMyViewings(thing);
 	assert.match(html, /I miei voti/);
 	assert.match(html, /Media 9 spipe su 10 · 3 visioni/);
-	assert.deepEqual([...html.matchAll(/class="my-viewing" type="button" data-viewing-id="([^"]+)"/g)].map(match => match[1]), ['c', 'b', 'a']);
-	// Accanto a ogni visione l'occhio per leggerla.
-	assert.deepEqual([...html.matchAll(/viewing-read" data-viewing-id="([^"]+)"/g)].map(match => match[1]), ['c', 'b', 'a']);
+	// Tutta la riga apre la lettura della visione; accanto la matita.
+	assert.deepEqual([...html.matchAll(/class="my-viewing viewing-read" type="button" data-viewing-id="([^"]+)"/g)].map(match => match[1]), ['c', 'b', 'a']);
+	assert.deepEqual([...html.matchAll(/viewing-edit" data-viewing-id="([^"]+)"/g)].map(match => match[1]), ['c', 'b', 'a']);
 	// "Segna come visto" sta sotto l'Hypometro (movie-info.js), non qui: senza visioni la sezione è vuota.
 	assert.doesNotMatch(html, /mark-seen/);
 	assert.equal(views.renderMyViewings(data.movies[0]), '');
@@ -124,8 +127,11 @@ test('renders the viewing form with optional rating, notes and the watchlist swi
 	const data = buildAppData(state);
 	const views = makeViews(data);
 	const fresh = views.renderViewingForm({ movie: data.movies[0], inWatchlist: true });
-	assert.match(fresh, /data-review-form="tt1" data-viewing-form novalidate/);
-	assert.match(fresh, /name="date" type="date" required value="2026-11-22" max="2026-11-22"/);
+	assert.match(fresh, /data-review-form="tt1" data-viewing-form data-draft-key="new:tt1" novalidate/);
+	// Il calendario dell'app: da oggi all'indietro, senza "Nessuna data".
+	assert.match(fresh, /data-date-picker data-min="" data-max="2026-11-22" data-clearable="false" data-today="2026-11-22"/);
+	assert.match(fresh, /type="hidden" name="date" value="2026-11-22"/);
+	assert.match(fresh, /<span class="date-picker-value">Domenica 22 novembre 2026<\/span>/);
 	assert.match(fresh, /<input type="hidden" name="rating" value="">/);
 	assert.match(fresh, /class="text-button viewing-clear-rating" type="button" hidden/);
 	assert.match(fresh, /name="removeFromWatchlist" type="checkbox" role="switch" checked/);
@@ -133,7 +139,8 @@ test('renders the viewing form with optional rating, notes and the watchlist swi
 	const viewing = data.viewings.find(item => item.id === 'b');
 	const edit = views.renderViewingForm({ movie: viewing.movie, viewing });
 	assert.match(edit, /data-viewing-id="b"/);
-	assert.match(edit, /name="date" type="date" required value="2026-11-20"/);
+	assert.match(edit, /type="hidden" name="date" value="2026-11-20"/);
+	assert.match(edit, /data-draft-key="b"/);
 	assert.match(edit, /<input type="hidden" name="rating" value="9.5">/);
 	assert.match(edit, /value="Anna"/);
 	// "Elimina" è separato da Salva e Annulla e dice che toglie tutta la visione, non solo la nota.
@@ -147,23 +154,29 @@ test('asks how a past evening went and summarizes the home page otherwise', () =
 	const past = buildAppData({ ...state, planned: { date: '2026-11-01', place: null, movieIds: ['tt1', 'tt3'] } });
 	const html = makeViews(past).renderHome();
 	assert.match(html, /Com’è andata\?/);
+	assert.match(html, /<ul class="past-meeting-titles"><li>Alien \(1979\)<\/li><li>Dune \(2021\)<\/li><\/ul>/);
 	assert.match(html, /i 2 titoli vanno nel diario, dove puoi dare i voti/);
 	assert.match(html, /id="complete-meeting"/);
 	assert.match(html, /id="clear-meeting"/);
 	const free = makeViews(buildAppData({ ...state, planned: null })).renderHome();
-	assert.match(free, /Non c’è ancora una serata in programma/);
-	assert.match(free, /<h2 id="home-next-title" class="section-title">Da vedere<\/h2>[\s\S]*Alien \(1979\)/);
+	assert.match(free, /<h2 id="home-title" class="display-title">Nessuna serata in programma<\/h2>/);
+	assert.match(free, /data-edit-meeting>[\s\S]*?<span>Nuova serata<\/span>[\s\S]*?href="#prossimi"/);
+	// I più attesi: solo i titoli con un voto nell'Hypometro.
+	const awaited = free.slice(free.indexOf('>I più attesi<'), free.indexOf('>Visti di recente<'));
+	assert.match(awaited, /Alien \(1979\)/);
+	assert.doesNotMatch(awaited, /Dune/);
 	assert.match(free, /Visti di recente[\s\S]*The Thing \(1982\)/);
 });
 
-test('puts "add to the evening" on every watchlist row and "mark as seen" only in the title card', () => {
+test('keeps one ⋮ menu on every watchlist row: card, seen, evening and removal', () => {
 	const html = makeViews(buildAppData(state)).renderMovieRows();
-	assert.match(html, /class="button icon-only schedule-movie" data-movie-id="tt1"[^>]*aria-label="Aggiungi Alien alla prossima serata"/);
+	assert.deepEqual([...html.matchAll(/data-movie-menu="([^"]+)"( data-scheduled)?/g)].map(match => [match[1], Boolean(match[2])]), [['tt1', false], ['tt3', true]]);
 	assert.doesNotMatch(html, /mark-seen/);
+	const watchlist = readFileSync(new URL('../www/assets/js/watchlist.js', import.meta.url), 'utf8');
+	for (const label of ['Apri la scheda', 'Segna come visto', 'Metti in programma', 'Rimuovi dalla watchlist']) assert.ok(watchlist.includes(label), label);
 	const info = readFileSync(new URL('../www/assets/js/movie-info.js', import.meta.url), 'utf8');
-	assert.match(info, /<span>\$\{seen \? 'Segna come visto di nuovo' : 'Segna come visto'\}<\/span>/);
-	assert.match(info, /data-schedule-movie="\$\{escapeHtml\(movie\.id\)\}">\$\{icon\('movie'\)\}<span>Aggiungi alla prossima serata<\/span>/);
-	assert.match(info, /movieInfoVote\.after\(movieInfoActions\)/, 'le azioni seguono l’Hypometro');
+	assert.match(info, /Segna come visto di nuovo/);
+	assert.match(info, /Aggiungi alla prossima serata/);
 });
 
 test('wires the diary, search, posters and evening to the local store', () => {
@@ -202,7 +215,7 @@ test('shows the episodes of a series seen on the same day in one diary row, edit
 	};
 	const views = makeViews(data);
 	const html = views.renderDiaryRows();
-	const days = [...html.matchAll(/class="icon-button small diary-day-edit" data-movie-id="tt5753856" data-date="([^"]+)"/g)].map(match => match[1]);
+	const days = [...html.matchAll(/class="icon-button small[^"]*diary-day-edit" data-movie-id="tt5753856" data-date="([^"]+)"/g)].map(match => match[1]);
 	assert.deepEqual(days, ['2026-11-23', '2026-11-22']);
 	assert.match(html, /Dark \(2017\)<\/h3>\s*<p class="diary-episodes-label" title="S1·E1–E3">S1 · E1–E3<\/p>\s*<p class="diary-meta">3 episodi · Divano<\/p>/);
 	assert.match(html, /<p class="diary-episodes-label" title="S1·E4">S1 · E4<\/p>\s*<p class="diary-meta">1 episodio<\/p>/);
@@ -211,12 +224,12 @@ test('shows the episodes of a series seen on the same day in one diary row, edit
 	// Il giorno: gli episodi, poi data, dove e con chi per tutti; niente voto né note.
 	const form = views.renderEpisodeDayForm({ movie: dark, date: '2026-11-23', viewings: data.viewings.filter(viewing => viewing.scope === 'episodes' && viewing.date === '2026-11-23') });
 	assert.deepEqual([...form.matchAll(/<li>([^<]+)<\/li>/g)].map(match => match[1]), ['S1·E1 «Segreti»', 'S1·E2 «Bugie»', 'S1·E3 «Passato e presente»']);
-	assert.match(form, /data-episode-day-form data-movie-id="tt5753856" data-date="2026-11-23"/);
+	assert.match(form, /data-episode-day-form data-draft-key="day:tt5753856:2026-11-23" data-movie-id="tt5753856" data-date="2026-11-23"/);
 	assert.match(form, /name="place" type="text" maxlength="120" value="Divano"/);
 	assert.doesNotMatch(form, /name="rating"|data-review-editor/);
 	assert.match(form, /Togli dal diario questi 3 episodi/);
 	const summary = views.renderViewingSummary({ ...data.viewings[1], label: '', place: 'Cinema', notes: '<p>Che finale</p>' });
-	assert.match(summary, /il 2026-11-23 · Cinema/);
+	assert.match(summary, /<p class="viewing-summary-date">il 2026-11-23<br>Cinema<\/p>/);
 });
 
 test('writes "Da solo" without "con" in the diary', () => {
@@ -228,8 +241,7 @@ test('writes "Da solo" without "con" in the diary', () => {
 	const html = makeViews(data).renderDiaryRows();
 	assert.match(html, /<p class="diary-meta">Casa · Da solo<\/p>/);
 	assert.match(html, /<p class="diary-meta">con Anna<\/p>/);
-	// Il modulo della visione: Salva e Annulla sono pulsanti con l'icona.
+	// Il modulo della visione: Annulla a sinistra, Salva (con l'icona e il nome) a destra.
 	const form = makeViews(data).renderViewingForm({ movie, viewing: data.viewings[0] });
-	assert.match(form, /<button class="button icon-button-wide" type="submit" aria-label="Salva" title="Salva">/);
-	assert.match(form, /<button class="button secondary icon-button-wide viewing-cancel" type="button" aria-label="Annulla" title="Annulla">/);
+	assert.match(form, /<button class="button secondary viewing-cancel" type="button">Annulla<\/button>\s*<button class="button" type="submit">[\s\S]*?<span>Salva<\/span><\/button>/);
 });

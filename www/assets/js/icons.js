@@ -7,6 +7,7 @@ const iconMap = Object.freeze({
 	arrow_upward: 'arrow_upward',
 	casino: 'casino',
 	check: 'check',
+	chevron_left: 'chevron_left',
 	chevron_right: 'chevron_right',
 	close: 'close',
 	content_copy: 'content_copy',
@@ -26,14 +27,18 @@ const iconMap = Object.freeze({
 	format_list_numbered: 'format_list_numbered',
 	format_quote: 'format_quote',
 	forum: 'forum',
+	home: 'home',
 	info: 'info',
 	inventory_2: 'inventory_2',
 	light_mode: 'light_mode',
 	link: 'link',
+	more_vert: 'more_vert',
 	movie: 'movie',
 	notifications_active: 'notifications_active',
 	notifications_off: 'notifications_off',
+	percent: 'percent',
 	person: 'person',
+	photo_camera: 'photo_camera',
 	place: 'place',
 	playlist_add: 'playlist_add',
 	playlist_add_check: 'playlist_add_check',
@@ -54,7 +59,8 @@ const iconMap = Object.freeze({
 	visibility: 'visibility',
 	volume_off: 'volume_off',
 	volume_up: 'volume_up',
-	grid_view: 'grid_view'
+	grid_view: 'grid_view',
+	zoom_out_map: 'zoom_out_map'
 });
 
 // Le icone sono simboli dello sprite SVG inline in index.html (<symbol id="i-nome">), non più un font di Google.

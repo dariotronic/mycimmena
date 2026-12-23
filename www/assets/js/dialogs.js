@@ -1,7 +1,7 @@
 // Dialog condivisi: conferma delle operazioni e locandina ingrandita.
 import { createLightboxZoom } from './lightbox-zoom.js';
 
-export function createDialogs({ app }) {
+export function createDialogs() {
 	const actionDialog = document.getElementById('action-dialog');
 	const actionDialogForm = document.getElementById('action-dialog-form');
 	const actionDialogTitle = document.getElementById('action-dialog-title');
@@ -21,27 +21,28 @@ export function createDialogs({ app }) {
 		resolve?.(value);
 	}
 
-	function showActionDialog({ title, message, submitText }) {
+	// danger: il pulsante di conferma è del colore dell'errore (per azioni che tolgono qualcosa).
+	function showActionDialog({ title, message, submitText, cancelText = 'Annulla', danger = false }) {
 		return new Promise(resolve => {
 			actionDialogTitle.textContent = title;
 			actionDialogMessage.textContent = message;
 			actionDialogSubmit.textContent = submitText;
+			document.getElementById('action-dialog-cancel').textContent = cancelText;
+			actionDialogSubmit.classList.toggle('danger', danger);
 			actionDialogResolver = resolve;
 			actionDialog.showModal();
 			document.getElementById('action-dialog-cancel').focus();
 		});
 	}
 
-	function askConfirmation(message) {
-		return showActionDialog({ title: 'Conferma operazione', message, submitText: 'Conferma' });
+	// Senza opzioni il titolo e il pulsante sono generici; `title` e `submitText` dicono cosa succede ("Archivia").
+	function askConfirmation(message, { title = 'Conferma operazione', submitText = 'Conferma', danger = false } = {}) {
+		return showActionDialog({ title, message, submitText, danger });
 	}
 
-	// Domanda con titolo e pulsante propri, per esempio "Hai finito la stagione 2!" / "Dai un voto".
+	// Domanda con titolo e pulsanti propri, per esempio "Hai finito la stagione 2!" / "Dai un voto".
 	function ask({ title, message, submitText = 'Sì', cancelText = 'Annulla' }) {
-		document.getElementById('action-dialog-cancel').textContent = cancelText;
-		return showActionDialog({ title, message, submitText }).finally(() => {
-			document.getElementById('action-dialog-cancel').textContent = 'Annulla';
-		});
+		return showActionDialog({ title, message, submitText, cancelText });
 	}
 
 	actionDialogForm.addEventListener('submit', event => {
@@ -78,10 +79,14 @@ export function createDialogs({ app }) {
 		posterLightboxImage.removeAttribute('src');
 		posterLightboxImage.alt = img.alt;
 		posterLightboxLoader.hidden = true;
+		// Lo skeleton ha le proporzioni della miniatura e sta nello schermo.
+		const ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 2 / 3;
+		posterLightboxLoader.style.setProperty('--ratio', String(ratio));
+		posterLightboxLoader.style.width = `${Math.round(Math.min(window.innerWidth * 0.8, 460, window.innerHeight * 0.8 * ratio))}px`;
 		window.clearTimeout(lightboxLoaderTimer);
 		lightboxLoaderTimer = window.setTimeout(() => {
 			if (sequence === lightboxSequence && posterLightbox.open) posterLightboxLoader.hidden = false;
-		}, 150);
+		}, 120);
 		posterLightbox.showModal();
 		const loader = new Image();
 		loader.onload = () => {

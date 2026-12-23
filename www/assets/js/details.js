@@ -173,5 +173,5 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 		return true;
 	}
 
-	return { mode, ensure, complete, ensureSeasons, useKey, isRunning: () => running };
+	return { mode, ensure, complete, ensureSeasons, useKey, isLoading: movieId => inFlight.has(movieId), isRunning: () => running };
 }

@@ -98,7 +98,7 @@ export function createNotifications({ getData, plugin = () => globalThis.Capacit
 					// Non serve l'ora esatta al secondo: senza, Android non chiede il permesso delle sveglie esatte.
 					isExactNotification: false,
 					smallIcon: 'ic_stat_mycimmena',
-					iconColor: '#8a1f2d'
+					iconColor: '#2a4dff'
 				}))
 			});
 		}

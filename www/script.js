@@ -14,7 +14,9 @@ import { hydrateIcons } from './assets/js/icons.js';
 import { hideToast, showErrorToast, showToast } from './assets/js/toasts.js';
 import { addMeetingToCalendar } from './assets/js/calendar-file.js';
 import { initColorMode } from './assets/js/theme.js';
-import { createNavigation, route, updateBackToTopButton } from './assets/js/navigation.js';
+import { initNavigation, route, updateScrolled } from './assets/js/navigation.js';
+import { closeDialogNow, enableModals } from './assets/js/modals.js';
+import { enableSheetGestures } from './assets/js/sheet-gestures.js';
 import { createDialogs } from './assets/js/dialogs.js';
 import { createMovieInfo, movieDetails, poster } from './assets/js/movie-info.js';
 import { createUndo } from './assets/js/undo.js';
@@ -34,10 +36,13 @@ import { createUpdates } from './assets/js/update-ui.js';
 import { createFeedbackUi } from './assets/js/feedback-ui.js';
 import { createNotifications } from './assets/js/notifications.js';
 import { createPosterTheme } from './assets/js/poster-theme-ui.js';
-import { renderStats } from './assets/js/stats-ui.js';
-import { pageHeader } from './assets/js/components.js';
+import { createStatsPage } from './assets/js/stats-ui.js';
 import { initCustomSelects } from './assets/js/custom-select.js';
+import { hasDraft } from './assets/js/review-drafts.js';
 
+// Finestre animate e fogli trascinabili: prima di tutto, perché cambiano showModal() e close() per tutti i moduli.
+enableModals();
+enableSheetGestures();
 hydrateIcons(document);
 // Menù a tendina nello stile dell'app (custom-select.js), per tutti quelli che compaiono nella pagina.
 initCustomSelects();
@@ -49,9 +54,10 @@ let dataLoadError = '';
 const getData = () => data;
 
 initColorMode();
-const navigation = createNavigation({ app });
-initBackButton({ closeMenu: navigation.closeMenu, onBack: () => onboarding.handleBack() });
-const { askConfirmation, openImageLightbox } = createDialogs({ app });
+initNavigation();
+// Indietro, dopo le finestre: i passaggi dell'onboarding, poi in Home esce dalla modifica della serata.
+initBackButton({ onBack: () => onboarding.handleBack() || (route() === 'home' && meetingActions.stopEditing()) });
+const { askConfirmation, openImageLightbox } = createDialogs();
 // Colori dal film del cuore: si riallineano dopo ogni lettura dei dati e quando arriva la sua locandina.
 const posterTheme = createPosterTheme({ store, getData });
 // Le locandine scaricate in sottofondo compaiono al ridisegno successivo, senza interrompere chi sta scrivendo.
@@ -70,7 +76,7 @@ const details = createDetails({
 	notify: message => showToast('error', { message })
 });
 // Watchlist e diario si creano più sotto: le funzioni li usano solo dopo un'azione, quando esistono già.
-const { infoButton, titleWithInfo, refreshMovieInfo } = createMovieInfo({
+const { infoButton, titleWithInfo, refreshMovieInfo, openMovieInfo } = createMovieInfo({
 	app,
 	openImageLightbox,
 	getData,
@@ -81,13 +87,13 @@ const { infoButton, titleWithInfo, refreshMovieInfo } = createMovieInfo({
 	renderMyViewings: movie => viewRenderer.renderMyViewings(movie),
 	// Gli episodi solo per le serie salvate: un risultato della ricerca non ancora aggiunto ha la scheda semplice, come i film.
 	renderSeries: movie => (data.movieById(movie.id) ? renderSeriesSection(movie, data.seriesOf(movie.id), { mode: data.mode }) : ''),
-	// All'apertura della scheda: dettagli da OMDb se mancano, e per le serie la prima stagione e quella in corso.
+	// All'apertura della scheda: dettagli da OMDb se mancano (la promessa tiene lo skeleton), e per le serie la prima
+	// stagione e quella in corso.
 	onShow: movie => {
-		details.ensure(movie.id);
+		const request = details.ensure(movie.id);
 		if (movie.type === 'series' && data.movieById(movie.id)) details.ensureSeasons(movie.id, [1, data.seriesOf(movie.id).next?.s || 1]);
+		return details.isLoading(movie.id) ? request : null;
 	},
-	openViewing: target => diary.openViewingForm(target),
-	openViewingRead: viewingId => diary.openViewingRead(viewingId),
 	onVotesChanged: () => watchlist.updateWatchlistRows(),
 	scheduleMovie: movieId => meetingActions.scheduleMovie(movieId)
 });
@@ -95,7 +101,10 @@ const { infoButton, titleWithInfo, refreshMovieInfo } = createMovieInfo({
 // quando tutti i moduli qui sotto esistono già.
 const viewRenderer = createViews({
 	getColorMode: () => document.documentElement.dataset.theme,
+	getDiaryFilters: () => diary.getDiaryFilters(),
 	getDiaryQuery: () => diary.getDiaryQuery(),
+	hasViewingDraft: hasDraft,
+	getMeetingDraft: () => meetingActions.getDraft(),
 	getRestoreNotice: () => restoreNotice,
 	getData,
 	getMovieSearchMode: () => search.getMovieSearchMode(),
@@ -103,11 +112,11 @@ const viewRenderer = createViews({
 	getOmdbQuery: () => search.getOmdbQuery(),
 	getRandomizerState: () => randomizer.getState(),
 	getSelectedMovieId: () => randomizer.getSelectedMovieId(),
-	getWatchlistCardsPerRow: () => watchlist.getWatchlistCardsPerRow(),
 	getWatchlistMobileCardsPerRow: () => watchlist.getWatchlistMobileCardsPerRow(),
 	getWatchlistQuery: () => search.getWatchlistQuery(),
 	getWatchlistType: () => watchlist.getWatchlistType(),
-	getWatchlistMinVotes: () => watchlist.getWatchlistMinVotes(),
+	getWatchlistVotesFilter: () => watchlist.getWatchlistVotesFilter(),
+	getWatchlistMyVote: () => watchlist.getWatchlistMyVote(),
 	getWatchlistView: () => watchlist.getWatchlistView(),
 	contentType,
 	emptyState,
@@ -132,6 +141,7 @@ const diary = createDiary({
 	askConfirmation,
 	refresh
 });
+const statsPage = createStatsPage({ getData, getToday: today });
 const seriesUi = createSeriesUi({ app, store, details, getData, refresh, askConfirmation, refreshMovieInfo, renderEditor: options => viewRenderer.richEditor(options), openDay: target => diary.openEpisodeDay(target) });
 // Notifiche locali: si riallineano da sole dopo ogni lettura dei dati; il permesso si chiede solo dopo un'azione.
 const notifications = createNotifications({ getData });
@@ -186,7 +196,7 @@ const randomizer = createRandomizer({
 	selectableMovies: () => meetingActions.selectableMovies(),
 	scheduleMovie: movieId => meetingActions.scheduleMovie(movieId)
 });
-const meetingActions = createMeeting({ store, getData, render, loadData, askConfirmation, runUndoable, flushUndoable, clearSelectedMovie: randomizer.clearSelectedMovie, renderMeetingForm: () => viewRenderer.renderMeetingForm(), onPlannedSaved: () => getData().upcoming?.date && askNotifications() });
+const meetingActions = createMeeting({ store, getData, render, loadData, askConfirmation, runUndoable, flushUndoable, clearSelectedMovie: randomizer.clearSelectedMovie, onPlannedSaved: () => getData().upcoming?.date && askNotifications() });
 const watchlist = createWatchlist({
 	getData,
 	viewRenderer,
@@ -194,6 +204,8 @@ const watchlist = createWatchlist({
 	clearSelectedMovie: randomizer.clearSelectedMovie,
 	runUndoable,
 	refreshSearchResults: () => search.refreshResults(),
+	openViewing: target => diary.openViewingForm(target),
+	openInfo: openMovieInfo,
 	commitRemoval: async movieId => {
 		await store.removeFromWatchlist(movieId);
 		await loadData();
@@ -213,6 +225,7 @@ const search = createSearch({
 	getWatchlistType: watchlist.getWatchlistType,
 	matchesContentType: watchlist.matchesContentType,
 	updateWatchlistRows: watchlist.updateWatchlistRows,
+	revealMovie: watchlist.revealMovie,
 	infoButton,
 	titleWithInfo
 });
@@ -251,9 +264,8 @@ async function updateNotifyStatus() {
 }
 
 const ROUTE_TITLES = { home: 'Home', diario: 'Diario', statistiche: 'Statistiche', prossimi: 'Randomizer', lista: 'Watchlist', impostazioni: 'Impostazioni', informazioni: 'Informazioni' };
-// Anno scelto nelle statistiche ('' = tutto il diario) e cosa si conta: film o serie (interruttore in alto).
-let statsYear = '';
-let statsKind = 'movies';
+// Pagine senza una voce loro nella barra in basso: resta accesa quella da cui ci si arriva.
+const PARENT_ROUTES = { statistiche: 'diario', informazioni: 'impostazioni' };
 // Nomi delle pagine sul sito (e la vecchia pagina Serata, ora in Home): un link salvato porta comunque alla pagina giusta.
 const OLD_ROUTES = { profilo: 'impostazioni', archivio: 'diario', calendario: 'home' };
 
@@ -266,7 +278,7 @@ function render() {
 	const views = {
 		home: viewRenderer.renderHome,
 		diario: viewRenderer.renderDiary,
-		statistiche: () => `${pageHeader('Statistiche', 'Il tuo diario in numeri.')}<div class="stats-page">${renderStats(data, { year: statsYear, today: today(), formatDate, kind: statsKind })}</div>`,
+		statistiche: statsPage.renderView,
 		prossimi: viewRenderer.renderComingFilms,
 		lista: viewRenderer.renderMovieList,
 		impostazioni: viewRenderer.renderSettings,
@@ -274,10 +286,14 @@ function render() {
 	};
 	onboarding.render();
 	settings.updateBanner();
+	// I fogli della pagina (filtri, probabilità, elenchi delle statistiche) spariscono con lei: si chiudono prima.
+	app.querySelectorAll('dialog[open]').forEach(dialog => closeDialogNow(dialog));
+	// La pagina corrente, per gli stili di una vista sola (il Randomizer a tutto schermo).
+	app.dataset.page = views[route()] ? route() : 'home';
 	app.innerHTML = (views[route()] || viewRenderer.renderHome)();
 	hydrateIcons(app);
 	document.querySelectorAll('.touch-nav a').forEach(link => {
-		if (link.getAttribute('href') === `#${route()}`) link.setAttribute('aria-current', 'page');
+		if (link.getAttribute('href') === `#${PARENT_ROUTES[route()] || route()}`) link.setAttribute('aria-current', 'page');
 		else link.removeAttribute('aria-current');
 	});
 	if (route() === 'lista') search.renderPendingAdditions();
@@ -288,7 +304,7 @@ function render() {
 		app.prepend(warning);
 	}
 	bindViewEvents();
-	updateBackToTopButton();
+	updateScrolled();
 }
 
 // Ridisegno in sottofondo (locandine appena salvate, schede da OMDb): non mentre si scrive, con una finestra aperta o
@@ -355,17 +371,7 @@ function bindViewEvents() {
 		if (on) askNotifications();
 	}));
 	updateNotifyStatus();
-	document.querySelectorAll('[data-stats-kind]').forEach(button => button.addEventListener('click', () => {
-		if (statsKind === button.dataset.statsKind) return;
-		statsKind = button.dataset.statsKind;
-		// L'anno scelto può non avere visioni dell'altro tipo: si riparte da tutto il diario.
-		statsYear = '';
-		render();
-	}));
-	document.querySelector('[data-stats-year]')?.addEventListener('change', event => {
-		statsYear = event.target.value;
-		render();
-	});
+	statsPage.bind();
 	document.querySelector('button[data-poster-theme-switch]')?.addEventListener('click', async event => {
 		const on = event.currentTarget.getAttribute('aria-checked') !== 'true';
 		await store.updateKv('settings', { posterTheme: on });
@@ -389,8 +395,11 @@ function updateDocumentTitle() {
 }
 
 window.addEventListener('hashchange', () => {
-	navigation.closeMenu();
+	// Un foglio o il menu ⋮ ancora aperti restavano sopra la pagina nuova.
+	document.querySelectorAll('dialog[open]').forEach(dialog => closeDialogNow(dialog));
+	document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 	if (route() !== 'impostazioni') restoreNotice = null;
+	viewRenderer.resetHomePicks();
 	randomizer.clearSelectedMovie();
 	render();
 	// Le viste sono simulate nella stessa pagina: senza questo, la nuova vista si apre all'altezza di quella precedente.

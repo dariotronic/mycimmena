@@ -39,8 +39,9 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 	let weighted = readWeighted();
 	let filters = { ...DEFAULT_DRAW_FILTERS };
 	let excluded = new Set();
-	let oddsOpen = false;
 	let rouletteTimer = null;
+	// Animazione della riga del titolo che si allunga col vincitore (growTitleRow): il giro dopo la interrompe.
+	let titleGrowth = null;
 
 	const pool = () => drawPool(selectableMovies(), { filters, excluded });
 
@@ -56,7 +57,6 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 			weighted,
 			filters: { ...filters },
 			excludedCount: [...excluded].filter(id => selectable.has(id)).length,
-			oddsOpen,
 			spinning: Boolean(rouletteTimer)
 		};
 	}
@@ -95,7 +95,7 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 		const randomChoice = () => choices[Math.floor(Math.random() * choices.length)];
 		const sequence = Array.from({ length: SPIN_STEPS }, (_, index) => (index === SPIN_STEPS - 1 ? winner : randomChoice()));
 		const upcoming = randomChoice();
-		const nodes = reel ? sequence.map(posterNode) : [];
+		const nodes = reel ? sequence.map(movie => posterNode(movie)) : [];
 		const upcomingNode = reel ? posterNode(upcoming) : null;
 		let step = 0;
 
@@ -116,6 +116,8 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 
 		function finish() {
 			const heightBefore = roulette.offsetHeight;
+			// Altezza della riga del titolo durante il giro (una riga): il titolo del vincitore cresce da qui.
+			const titleBefore = roulette.querySelector?.('.roulette-title')?.offsetHeight;
 			// Posizione dei pulsanti prima del render, per animare la riga quando compaiono escludi e aggiungi.
 			const hadActions = Boolean(document.getElementById('exclude-picked'));
 			const soundLeft = document.getElementById('roulette-sound')?.getBoundingClientRect().left;
@@ -129,7 +131,10 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 			// Finite le animazioni di comparsa si toglie la classe: con le animazioni ancora attaccate Chrome non fa
 			// partire le dissolvenze in uscita del giro successivo.
 			if (revealed) window.setTimeout(() => revealed.classList.remove('reveal'), REVEAL_MS);
+			// Prima il riquadro (misura la sua altezza finale col titolo intero), poi la riga del titolo: stessa durata,
+			// così crescono insieme.
 			if (revealed) growFrom(revealed, heightBefore);
+			if (revealed) growTitleRow(revealed, titleBefore);
 			if (!hadActions) revealActions(soundLeft);
 			announce(`Estratto: ${movieName(winner)}`);
 		}
@@ -176,7 +181,10 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 	function shrinkTitleRow(roulette) {
 		const row = roulette.querySelector?.('.roulette-title');
 		if (!row) return false;
+		// Se il titolo sta ancora crescendo si riparte dall'altezza a cui è arrivato.
 		const from = row.offsetHeight;
+		titleGrowth?.cancel();
+		titleGrowth = null;
 		const to = Math.round(parseFloat(getComputedStyle(row).lineHeight)) || from;
 		row.style.overflow = 'hidden';
 		row.style.height = `${from}px`;
@@ -210,6 +218,25 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 			const shift = spinCenter - center(button.getBoundingClientRect());
 			button.animate([{ transform: `translateX(${shift}px) scale(.4)`, opacity: 0 }, { transform: 'none', opacity: 1 }], timing);
 		});
+	}
+
+	// Il titolo del vincitore può stare su più righe: la sua riga si allunga dalla misura che aveva durante il giro,
+	// invece di comparire già alta. Su telefono il riquadro ha un'altezza fissa e il rullo prende lo spazio che resta,
+	// quindi rullo e locandina (che ne segue l'altezza, style.css) si restringono insieme al titolo e non di scatto.
+	// È il contrario di shrinkTitleRow, che la richiude al giro dopo.
+	function growTitleRow(roulette, from) {
+		const row = roulette.querySelector?.('.roulette-title');
+		if (!row?.animate || !from || reducedMotion()) return;
+		const to = row.offsetHeight;
+		if (Math.abs(to - from) < 2) return;
+		// Mentre cresce il testo non deve uscire sopra i pulsanti.
+		row.style.overflow = 'hidden';
+		const growth = row.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: GROW_MS, easing: 'ease' });
+		growth.onfinish = () => {
+			row.style.overflow = '';
+			if (titleGrowth === growth) titleGrowth = null;
+		};
+		titleGrowth = growth;
 	}
 
 	// Dopo il render il riquadro ha la sua altezza naturale: la si raggiunge con una transizione da quella di prima.
@@ -277,8 +304,8 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 		if (spin && !rouletteTimer) spin.disabled = !pool().length;
 	}
 
-	// Mobile: le opzioni si aprono in un modale, come i filtri della watchlist. Il riquadro delle opzioni
-	// si sposta nel modale all'apertura e torna al suo posto alla chiusura (su desktop è sempre visibile).
+	// Le opzioni si aprono in un foglio, come i filtri della watchlist: il riquadro ci si sposta all'apertura e torna al
+	// suo posto alla chiusura.
 	function bindFilterDialog() {
 		const dialog = document.getElementById('randomizer-filter-dialog');
 		const options = document.getElementById('randomizer-options');
@@ -289,7 +316,6 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 		document.getElementById('randomizer-filter-open')?.addEventListener('click', () => {
 			scrollPosition = { left: window.scrollX, top: window.scrollY };
 			body.append(options);
-			document.body.classList.add('modal-open');
 			dialog.showModal();
 		});
 		document.getElementById('randomizer-filter-close')?.addEventListener('click', () => dialog.close());
@@ -298,9 +324,19 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 		});
 		dialog.addEventListener('close', () => {
 			slot.append(options);
-			document.body.classList.remove('modal-open');
 			if (scrollPosition) window.scrollTo({ ...scrollPosition, behavior: 'instant' });
 			scrollPosition = null;
+		});
+	}
+
+	// Probabilità di uscita: un foglio dal basso.
+	function bindOddsDialog() {
+		const dialog = document.getElementById('randomizer-odds-dialog');
+		if (!dialog) return;
+		document.getElementById('randomizer-odds-open')?.addEventListener('click', () => dialog.showModal());
+		document.getElementById('randomizer-odds-close')?.addEventListener('click', () => dialog.close());
+		dialog.addEventListener('click', event => {
+			if (event.target === dialog) dialog.close();
 		});
 	}
 
@@ -316,6 +352,7 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 			soundButtons.forEach(item => updateSoundButton(item, enabled));
 		}));
 		bindFilterDialog();
+		bindOddsDialog();
 		const options = document.getElementById('randomizer-options');
 		if (!options) return;
 		options.addEventListener('click', event => {
@@ -330,21 +367,49 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 			});
 			updatePool();
 		});
-		document.getElementById('randomizer-min-votes')?.addEventListener('input', event => {
-			filters.minVotes = Number(event.currentTarget.value);
-			const output = document.getElementById('randomizer-min-votes-value');
-			if (output) output.value = viewRenderer.minVotesLabel(filters.minVotes);
-			event.currentTarget.setAttribute('aria-valuetext', viewRenderer.minVotesLabel(filters.minVotes));
+		// Hypometro: un solo cursore, come minimo ("almeno") o come massimo ("fino a", per i film meno attesi).
+		// Il massimo in fondo vuol dire "tutti" (null), così anche i titoli senza voto restano in gioco.
+		const votesSlider = document.getElementById('randomizer-votes');
+		const showVotes = () => {
+			if (!votesSlider) return;
+			const label = viewRenderer.votesFilterLabel(filters);
+			votesSlider.value = String(viewRenderer.votesSliderValue(filters, Number(votesSlider.max)));
+			votesSlider.setAttribute('aria-valuetext', viewRenderer.votesFilterText(filters));
+			const output = document.getElementById('randomizer-votes-value');
+			if (output) output.value = label;
+			document.querySelectorAll('[data-votes-mode]').forEach(button => {
+				const active = button.dataset.votesMode === filters.votesMode;
+				button.classList.toggle('active', active);
+				button.setAttribute('aria-pressed', String(active));
+			});
+		};
+		votesSlider?.addEventListener('input', event => {
+			const value = Number(event.currentTarget.value);
+			if (filters.votesMode === 'max') filters.maxVotes = value >= Number(event.currentTarget.max) ? null : value;
+			else filters.minVotes = value;
+			showVotes();
 			updatePool();
 		});
+		// Cambiando modo il numero resta: "Almeno 3" diventa "Fino a 3" e viceversa; "Tutti" resta "Tutti".
+		document.querySelectorAll('[data-votes-mode]').forEach(button => button.addEventListener('click', () => {
+			const mode = button.dataset.votesMode;
+			if (mode === filters.votesMode) return;
+			if (mode === 'max') {
+				filters.maxVotes = filters.minVotes > 0 ? filters.minVotes : null;
+				filters.minVotes = 0;
+			} else {
+				filters.minVotes = filters.maxVotes ?? 0;
+				filters.maxVotes = null;
+			}
+			filters.votesMode = mode;
+			showVotes();
+			updatePool();
+		}));
 		document.getElementById('randomizer-weighted')?.addEventListener('change', event => {
 			weighted = event.currentTarget.checked;
 			saveWeighted(weighted);
 			updatePool();
 		});
-		document.getElementById('randomizer-odds')?.addEventListener('toggle', event => {
-			if (event.target.matches('.randomizer-odds')) oddsOpen = event.target.open;
-		}, true);
 		document.getElementById('randomizer-count')?.addEventListener('click', event => {
 			if (event.target.closest('#restore-excluded')) restoreExcluded();
 		});

@@ -27,7 +27,7 @@ function setColorMode(mode, persist = false) {
 	document.querySelectorAll('[data-theme-label]').forEach(label => {
 		label.textContent = `Modalità ${isNight ? 'notte' : 'giorno'}`;
 	});
-	if (themeColorMeta) themeColorMeta.content = isNight ? '#141114' : '#f8f2ef';
+	if (themeColorMeta) themeColorMeta.content = isNight ? '#0e0d0c' : '#f4f2ee';
 	syncSystemBars(isNight);
 	// Per i colori dal film del cuore (poster-theme-ui.js), che hanno una palette per modalità.
 	document.dispatchEvent(new CustomEvent('colormodechange', { detail: { mode: isNight ? 'night' : 'day' } }));

@@ -1,7 +1,9 @@
 // Locandine, pulsante (i) e scheda del titolo: dati di IMDb (dalla Fase 2 anche OMDb), Hypometro e "I miei voti".
 import { contentType, escapeHtml, movieName } from './domain.js';
 import { HYPE_LEVELS, HYPE_MAX, HYPE_TITLE, hypeLevel, watchlistVotes } from './hype.js';
+import { bindDatePickers } from './date-picker.js';
 import { hydrateIcons, icon } from './icons.js';
+import { morphDialog } from './modals.js';
 import { showErrorToast } from './toasts.js';
 
 export const movieDetails = movie => {
@@ -53,12 +55,14 @@ export function posterButton(movie, className, extraClass = '') {
 }
 
 // `saveHype` salva il voto dell'Hypometro e ricarica i dati; `onVotesChanged` (facoltativo) gira dopo ogni voto salvato:
-// la watchlist si riordina e rifiltra. `renderMyViewings` disegna "I miei voti" e `openViewing` apre il diario.
-// `renderSeries` disegna la sezione Episodi delle serie (series-ui.js); `onShow` gira a ogni apertura (dettagli OMDb, stagioni).
+// la watchlist si riordina e rifiltra. `renderMyViewings` disegna "I miei voti" (i suoi pulsanti li ascolta diary.js).
+// `renderSeries` disegna la sezione Episodi delle serie (series-ui.js); `onShow` gira a ogni apertura (dettagli OMDb, stagioni) e,
+// se i dettagli stanno arrivando, restituisce la promessa: intanto al loro posto c'è uno skeleton.
 // `scheduleMovie` aggiunge il titolo alla prossima serata (il pulsante sta sotto l'Hypometro).
-export function createMovieInfo({ app, openImageLightbox, getData = () => ({ movies: [] }), saveHype, renderMyViewings = () => '', renderSeries = () => '', onShow = () => {}, openViewing = () => {}, onVotesChanged = () => {}, scheduleMovie = async () => {}, openViewingRead = () => {} }) {
+export function createMovieInfo({ app, openImageLightbox, getData = () => ({ movies: [] }), saveHype, renderMyViewings = () => '', renderSeries = () => '', onShow = () => null, onVotesChanged = () => {}, scheduleMovie = async () => {} }) {
 	const movieInfoDialog = document.getElementById('movie-info-dialog');
 	const movieInfoClose = document.getElementById('movie-info-close');
+	const movieInfoContent = movieInfoDialog.querySelector('.dialog-scroll');
 	const movieInfoPoster = document.getElementById('movie-info-poster');
 	const movieInfoTitle = document.getElementById('movie-info-title');
 	const movieInfoVote = document.getElementById('movie-info-vote');
@@ -67,6 +71,18 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 	const movieInfoSeries = document.getElementById('movie-info-series');
 	const movieInfoRegistry = new Map();
 	let movieInfoScrollPosition = null;
+	// Titoli con i dettagli in arrivo da OMDb.
+	const loadingDetails = new Set();
+	// Le sezioni sotto i dettagli si riscrivono solo se cambiano: all'arrivo di quelli da OMDb gli episodi restano dove sono.
+	const drawn = new WeakMap();
+	function setSection(section, html) {
+		section.hidden = !html.trim();
+		if (drawn.get(section) === html) return;
+		drawn.set(section, html);
+		section.innerHTML = html;
+		hydrateIcons(section);
+		bindDatePickers(section);
+	}
 
 	function infoButton(movie) {
 		movieInfoRegistry.set(movie.id, movie);
@@ -97,52 +113,57 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 		movieInfoTitle.textContent = movieName(movie);
 		renderVote(movieId);
 		renderActions(movie);
-		renderMovieInfoDetails(movie);
-		renderSeriesSection(movie);
-		renderViewings(movie);
 		const wasOpen = movieInfoDialog.open && movieInfoDialog.dataset.movieId === movieId;
 		movieInfoDialog.dataset.movieId = movieId;
-		if (!wasOpen) onShow(movie);
+		if (!wasOpen) requestDetails(movie);
+		const loading = loadingDetails.has(movieId) && !movie.has_details;
+		movieInfoDialog.classList.toggle('is-loading', loading);
+		renderMovieInfoDetails(movie, loading);
+		setSection(movieInfoSeries, contentType(movie) === 'series' ? renderSeries(movie) : '');
+		movieInfoSeries.dataset.movieId = movie.id;
+		setSection(movieInfoViewings, renderMyViewings(movie));
 		if (!movieInfoDialog.open) {
 			movieInfoScrollPosition = { left: window.scrollX, top: window.scrollY };
-			document.body.classList.add('modal-open');
 			movieInfoDialog.showModal();
+			movieInfoContent.scrollTop = 0;
 		}
 	}
 
-	function renderSeriesSection(movie) {
-		const html = contentType(movie) === 'series' ? renderSeries(movie) : '';
-		movieInfoSeries.innerHTML = html;
-		movieInfoSeries.hidden = !html;
-		movieInfoSeries.dataset.movieId = movie.id;
-		hydrateIcons(movieInfoSeries);
+	// Dettagli da OMDb: la scheda si apre subito con quello che c'è e si allunga quando arrivano (o quando si sa che non
+	// arrivano: rete assente, titolo sconosciuto).
+	function requestDetails(movie) {
+		const request = onShow(movie);
+		if (!request || movie.has_details || loadingDetails.has(movie.id)) return;
+		loadingDetails.add(movie.id);
+		Promise.resolve(request).catch(() => {}).then(() => {
+			loadingDetails.delete(movie.id);
+			if (movieInfoDialog.classList.contains('is-loading') && movieInfoDialog.dataset.movieId === movie.id) refreshMovieInfo();
+		});
 	}
 
 	// Ridisegna la scheda aperta con i dati freschi (dopo un salvataggio o l'arrivo dei dettagli di OMDb).
 	function refreshMovieInfo() {
-		if (movieInfoDialog.open && movieInfoDialog.dataset.movieId) showMovieInfo(movieInfoDialog.dataset.movieId);
+		const { movieId } = movieInfoDialog.dataset;
+		if (!movieInfoDialog.open || !movieId) return;
+		if (movieInfoDialog.classList.contains('is-loading')) morphDialog(movieInfoDialog, () => showMovieInfo(movieId));
+		else showMovieInfo(movieId);
 	}
 
-	function renderViewings(movie) {
-		movieInfoViewings.innerHTML = renderMyViewings(movie);
-		movieInfoViewings.hidden = !movieInfoViewings.innerHTML.trim();
-		hydrateIcons(movieInfoViewings);
-	}
+	// Righe finte mentre arrivano i dettagli: etichetta corta a sinistra, una o due righe di testo a destra.
+	const DETAIL_SKELETON = [[58, [88]], [44, [96, 62]], [50, [92, 100, 70]], [40, [36]]];
+	const detailSkeleton = () => DETAIL_SKELETON.map(([label, lines]) => `
+		<div class="movie-info-row movie-info-row-skeleton" aria-hidden="true">
+			<dt><span class="skeleton skeleton-text" style="width: ${label}%"></span></dt>
+			<dd>${lines.map(width => `<span class="skeleton skeleton-text" style="width: ${width}%"></span>`).join('')}</dd>
+		</div>
+	`).join('');
 
-	// "Segna come visto" e le visioni di "I miei voti" aprono il diario: la scheda si chiude prima, per non avere
-	// due finestre una sopra l'altra.
-	movieInfoViewings.addEventListener('click', event => {
-		// L'occhio apre la visione in sola lettura sopra la scheda, che resta aperta sotto.
-		const read = event.target.closest('.viewing-read');
-		if (read) return void openViewingRead(read.dataset.viewingId);
-		const mark = event.target.closest('.mark-seen');
-		const viewing = event.target.closest('.my-viewing');
-		if (!mark && !viewing) return;
-		movieInfoDialog.close();
-		openViewing(mark ? { movieId: mark.dataset.movieId } : { viewingId: viewing.dataset.viewingId });
-	});
-
-	function renderMovieInfoDetails(movie) {
+	function renderMovieInfoDetails(movie, loading = false) {
+		movieInfoDetails.setAttribute('aria-busy', String(loading));
+		if (loading) {
+			movieInfoDetails.innerHTML = `${detailSkeleton()}<p class="visually-hidden" role="status">Caricamento dei dettagli…</p>`;
+			return;
+		}
 		const rows = [
 			['Regista', movie.director],
 			['Attori', movie.actors_full],
@@ -347,15 +368,9 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 			schedule.disabled = true;
 			await scheduleMovie(schedule.dataset.scheduleMovie);
 			refreshMovieInfo();
-			return;
-		}
-		const mark = event.target.closest('.mark-seen');
-		if (mark) {
-			movieInfoDialog.close();
-			openViewing({ movieId: mark.dataset.movieId });
 		}
 	});
-	movieInfoVote.addEventListener('click', async event => {
+	movieInfoVote.addEventListener('click', event => {
 		const step = event.target.closest('[data-hype-score]');
 		const range = document.getElementById('movie-vote-range');
 		if (!step || !range) return;
@@ -374,7 +389,6 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 		if (event.target === movieInfoDialog) movieInfoDialog.close();
 	});
 	movieInfoDialog.addEventListener('close', () => {
-		document.body.classList.remove('modal-open');
 		if (movieInfoScrollPosition) {
 			window.scrollTo({ ...movieInfoScrollPosition, behavior: 'instant' });
 			movieInfoScrollPosition = null;
@@ -389,6 +403,12 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 		if (trigger) showMovieInfo(trigger.dataset.movieId);
 		const posterTrigger = event.target.closest('.movie-poster-trigger');
 		if (posterTrigger && !posterTrigger.disabled) showMovieInfo(posterTrigger.dataset.movieId);
+		// Tocco sul resto della riga di un titolo (nome, attori, anno): apre la scheda come la locandina, che resta il
+		// pulsante per tastiera e lettori di schermo. Pulsanti, link e la nota della visione fanno altro.
+		const row = event.target.closest('[data-movie-row], .movie-row[data-movie-id]');
+		if (row && !trigger && !posterTrigger && !event.target.closest('button, a, input, select, textarea, label, summary, [contenteditable="true"], .viewing-read')) {
+			showMovieInfo(row.dataset.movieRow || row.dataset.movieId);
+		}
 	});
 
 	// Locandina che non si carica: prima l'URL originale (data-fallback), poi il segnaposto.
@@ -409,5 +429,5 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 		image.replaceWith(placeholder);
 	}, true);
 
-	return { infoButton, titleWithInfo, refreshMovieInfo };
+	return { infoButton, titleWithInfo, refreshMovieInfo, openMovieInfo: showMovieInfo };
 }

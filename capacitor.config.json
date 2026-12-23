@@ -13,7 +13,7 @@
     },
     "LocalNotifications": {
       "smallIcon": "ic_stat_mycimmena",
-      "iconColor": "#8a1f2d"
+      "iconColor": "#2a4dff"
     }
   }
 }

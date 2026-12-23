@@ -1,10 +1,14 @@
 // Statistiche personali (PIANO.md, §6 e Fase 5): visioni per mese e per anno, voti, ore passate davanti allo
-// schermo, generi e registi più visti. Solo calcoli sui dati del diario (app-data.js); la vista è in stats-ui.js.
+// schermo, generi, registi e decenni, più e meno amati, l'attesa nell'Hypometro e i voti di IMDb. Solo calcoli sui dati
+// del diario e della watchlist (app-data.js); la vista è in stats-ui.js.
 //
 // Cosa conta come "visione": una serata con un film o una sessione di episodi. I voti dati a una stagione o a
 // una serie intera (scope 'season' | 'series') sono voti, non visioni: entrano solo nella media dei voti.
 export const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 const TOP = 8;
+const BEST = 5;
+// Grafici a locandine (Hype e realtà, Io e IMDb): servono almeno tanti titoli.
+export const SCATTER_MINIMUM = 3;
 
 const isWatch = viewing => !viewing.scope || viewing.scope === 'episodes';
 // "117 min" → 117; per le serie OMDb dà la durata di un episodio.
@@ -28,23 +32,79 @@ export function statsYears(viewings) {
 	return [...new Set((viewings || []).map(viewing => String(viewing.date || '').slice(0, 4)).filter(year => /^\d{4}$/.test(year)))].sort().reverse();
 }
 
-const average = values => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null);
-// Media arrotondata a mezza spipa, come i voti.
-export const roundHalf = value => (value === null ? null : Math.round(value * 2) / 2);
+// Voto in parole, come nel diario: 6.5 → "6 spipe e ½", 1 → "1 spipa", 0.5 → "½ spipa".
+export const spipeLabel = value => {
+	const whole = Math.floor(value);
+	const half = value % 1 ? ' e ½' : '';
+	return whole ? `${whole} ${whole === 1 ? 'spipa' : 'spipe'}${half}` : '½ spipa';
+};
 
-// Classifica di nomi (generi o registi) per numero di visioni, con il voto medio di quelle votate.
-function ranking(entries, limit = TOP) {
+const average = values => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null);
+// Media con un decimale: 6.75 → "6,8".
+export const formatAverage = value => (value === null || value === undefined
+	? '—'
+	: Number(value).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+
+const hasRating = viewing => viewing.rating !== null && viewing.rating !== undefined && viewing.rating !== '';
+const byDate = (first, second) => second.date.localeCompare(first.date);
+
+// Classifica di nomi (generi o registi) per numero di titoli visti, con la media dei voti dati. Le voci con
+// `seen: false` (titoli in watchlist) contano solo in `total`: serve almeno un titolo visto, e `minimum` vale sul totale.
+// `seen` e `pending` sono i titoli di ogni voce, per l'elenco che si apre dalla barra.
+function ranking(entries, { minimum = 1 } = {}) {
 	const map = new Map();
-	for (const { name, rating } of entries) {
-		const item = map.get(name) || { name, count: 0, ratings: [] };
-		item.count += 1;
-		if (rating !== null && rating !== undefined) item.ratings.push(Number(rating));
-		map.set(name, item);
+	for (const { name, item, seen } of entries) {
+		const entry = map.get(name) || { name, seen: [], pending: [] };
+		entry[seen ? 'seen' : 'pending'].push(item);
+		map.set(name, entry);
 	}
 	return [...map.values()]
-		.map(item => ({ name: item.name, count: item.count, average: roundHalf(average(item.ratings)) }))
-		.sort((first, second) => second.count - first.count || (second.average ?? 0) - (first.average ?? 0) || first.name.localeCompare(second.name, 'it'))
-		.slice(0, limit);
+		.map(entry => ({ name: entry.name, count: entry.seen.length, total: entry.seen.length + entry.pending.length, average: average(entry.seen.filter(item => item.count).map(item => item.average)), seen: entry.seen, pending: entry.pending }))
+		.filter(entry => entry.count && entry.total >= minimum)
+		.sort((first, second) => second.count - first.count || second.total - first.total || (second.average ?? 0) - (first.average ?? 0) || first.name.localeCompare(second.name, 'it'));
+}
+
+// Voto IMDb valido (da 0 a 10, zero escluso).
+const imdbScore = movie => {
+	const score = Number(String(movie.imdb_rating ?? '').replace(',', '.'));
+	return score > 0 && score <= 10 ? score : null;
+};
+// Il primo e l'ultimo per `key` (dal più alto): il primo solo se è sopra zero, l'ultimo solo se è sotto.
+function extremes(list, key) {
+	const sorted = [...list].sort((first, second) => second[key] - first[key]);
+	return [sorted[0]?.[key] > 0 ? sorted[0] : null, sorted.at(-1)?.[key] < 0 ? sorted.at(-1) : null];
+}
+
+// Mesi del grafico: dell'anno scelto, oppure dal primo mese con una visione a oggi (al massimo gli ultimi 12).
+function monthKeys(year, today, firstDate) {
+	if (year) return Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`);
+	const [y, m] = String(today).split('-').map(Number);
+	const keys = [];
+	for (let back = 11; back >= 0; back -= 1) {
+		const date = new Date(y, m - 1 - back, 1);
+		keys.push(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`);
+	}
+	const start = keys.findIndex(key => key >= String(firstDate || '').slice(0, 7));
+	return start > 0 ? keys.slice(start) : keys;
+}
+
+// Un titolo una volta sola, con tutte le sue visioni del periodo: l'ultima data, quante volte, i voti e la loro media.
+// Per una serie conta il voto alla serie; se non c'è, quelli alle stagioni.
+function titleItems(viewings) {
+	const map = new Map();
+	for (const viewing of viewings) {
+		const item = map.get(viewing.movieId) || { movie: viewing.movie, date: '', times: 0, viewings: [] };
+		item.viewings.push(viewing);
+		if (viewing.date > item.date) item.date = viewing.date;
+		if (isWatch(viewing)) item.times += 1;
+		map.set(viewing.movieId, item);
+	}
+	return [...map.values()].map(({ viewings: list, ...item }) => {
+		const rated = list.filter(hasRating);
+		const whole = rated.filter(viewing => viewing.scope === 'series');
+		const ratings = (whole.length ? whole : rated).map(viewing => Number(viewing.rating));
+		return { ...item, count: ratings.length, average: average(ratings) };
+	}).sort(byDate);
 }
 
 // Film e serie si contano a parte (l'interruttore in cima alla pagina): 'movies' o 'series'.
@@ -61,7 +121,7 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 	const watches = inPeriod.filter(isWatch);
 	const films = watches.filter(viewing => viewing.movie.type !== 'series');
 	const sessions = watches.filter(viewing => viewing.movie.type === 'series');
-	const rated = inPeriod.filter(viewing => viewing.rating !== null && viewing.rating !== undefined);
+	const rated = inPeriod.filter(hasRating);
 
 	// Ore: i film con la durata nota (schede complete), più gli episodi per la durata di un episodio della serie.
 	let minutes = 0;
@@ -74,42 +134,75 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 		timedWatches += 1;
 	}
 
-	// Mesi: dell'anno scelto, oppure gli ultimi 12 fino a oggi.
-	const months = [];
-	if (year) {
-		for (let month = 1; month <= 12; month += 1) months.push(`${year}-${String(month).padStart(2, '0')}`);
-	} else {
-		const [y, m] = String(today).split('-').map(Number);
-		for (let back = 11; back >= 0; back -= 1) {
-			const date = new Date(y, m - 1 - back, 1);
-			months.push(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`);
-		}
-	}
-	const perMonth = months.map(key => ({
-		key,
-		label: MONTHS[Number(key.slice(5)) - 1],
-		year: key.slice(0, 4),
-		count: sumUnits((year ? watches : all.filter(isWatch)).filter(viewing => viewing.date.startsWith(key)))
-	}));
-	const perYear = statsYears(all).reverse().map(key => ({ key, label: key, count: sumUnits(all.filter(isWatch).filter(viewing => viewing.date.startsWith(key))) }));
+	const watchedAll = all.filter(isWatch);
+	const firstDate = watchedAll.reduce((first, viewing) => (!first || viewing.date < first ? viewing.date : first), '');
+	const perMonth = monthKeys(year, today, firstDate).map(key => {
+		const inMonth = watchedAll.filter(viewing => viewing.date.startsWith(key));
+		return { key, label: MONTHS[Number(key.slice(5)) - 1], year: key.slice(0, 4), count: sumUnits(inMonth), viewings: [...inMonth].sort((first, second) => first.date.localeCompare(second.date)) };
+	});
+	const perYear = statsYears(all).reverse().map(key => ({ key, label: key, count: sumUnits(watchedAll.filter(viewing => viewing.date.startsWith(key))) }));
 
-	// Voti: dieci colonne, da 1 a 10 spipe (le mezze vanno con l'intero sopra: 6½ conta come 7).
-	const ratingBuckets = Array.from({ length: 10 }, (_, index) => ({ key: String(index + 1), label: String(index + 1), count: 0 }));
-	for (const viewing of rated) ratingBuckets[Math.min(9, Math.max(0, Math.ceil(Number(viewing.rating)) - 1))].count += 1;
+	// Voti: una colonna per ogni voto possibile, da ½ a 10 spipe (venti colonne). Le etichette sotto l'asse sono solo
+	// sugli interi; le mezze hanno `half` per distinguerle.
+	const ratingBuckets = Array.from({ length: 20 }, (_, index) => {
+		const value = (index + 1) / 2;
+		const half = value % 1 !== 0;
+		const viewings = rated.filter(viewing => Math.round(Number(viewing.rating) * 2) - 1 === index).sort(byDate);
+		return { key: String(value), value, half, label: half ? '' : String(value), tableLabel: spipeLabel(value), count: viewings.length, viewings };
+	});
 
-	const withDetails = watches.filter(viewing => viewing.movie.has_details);
-	const genres = ranking(withDetails.flatMap(viewing => splitList(viewing.movie.genre).map(name => ({ name: GENRES_IT[name] || name, rating: viewing.rating }))));
-	const directors = ranking(films.filter(viewing => viewing.movie.has_details).flatMap(viewing => splitList(viewing.movie.director).map(name => ({ name, rating: viewing.rating }))));
-	const best = [...rated]
-		.filter(viewing => isWatch(viewing) || viewing.scope === 'series')
-		.sort((first, second) => second.rating - first.rating || second.date.localeCompare(first.date))
-		.slice(0, 5);
+	// I titoli visti nel periodo, uno per uno, e quelli ancora in watchlist: questi solo per tutto il diario, perché sono
+	// quelli di oggi e non hanno un anno. Servono alle barre sbiadite (visti + da vedere).
+	const titles = titleItems(inPeriod);
+	const seenIds = new Set(all.map(viewing => viewing.movieId));
+	const watchlist = year ? [] : (data?.movies || []).filter(movie => (movie.type === 'series') === (kind === 'series') && !seenIds.has(movie.id));
+	const pendingItems = watchlist.map(movie => ({ movie }));
+	const pendingMinutes = kind === 'series' ? 0 : watchlist.reduce((sum, movie) => sum + (minutesOf(movie.runtime) || 0), 0);
+	const named = (field, translate = name => name) => [...titles.map(item => ({ item, seen: true })), ...pendingItems.map(item => ({ item, seen: false }))]
+		.flatMap(({ item, seen }) => splitList(item.movie[field]).map(name => ({ name: translate(name), item, seen })));
+
+	const genres = ranking(named('genre', name => GENRES_IT[name] || name)).slice(0, TOP);
+	// Registi: solo chi ha almeno due film, tra visti e watchlist (con uno a testa la classifica non dice niente).
+	const allDirectors = kind === 'series' ? [] : ranking(named('director'));
+	const directors = allDirectors.filter(item => item.total >= 2).slice(0, TOP);
+
+	// Decenni di uscita, dal più vecchio, compresi quelli vuoti in mezzo.
+	const decadeOf = movie => {
+		const released = Number.parseInt(movie.year, 10);
+		return released >= 1880 ? Math.floor(released / 10) * 10 : null;
+	};
+	const known = [...titles, ...pendingItems].map(item => decadeOf(item.movie)).filter(decade => decade !== null);
+	const decades = known.length
+		? Array.from({ length: (Math.max(...known) - Math.min(...known)) / 10 + 1 }, (_, index) => {
+			const decade = Math.min(...known) + index * 10;
+			const seen = titles.filter(item => decadeOf(item.movie) === decade);
+			const pending = pendingItems.filter(item => decadeOf(item.movie) === decade);
+			return { key: String(decade), label: `’${String(decade).slice(2)}`, tableLabel: `Anni ${decade}`, count: seen.length, total: seen.length + pending.length, seen, pending };
+		})
+		: [];
+
+	// Più e meno amati: per media dei propri voti. I meno amati solo quando ce ne sono abbastanza da non ripetere i primi.
+	const byAverage = titles.filter(item => item.count).sort((first, second) => second.average - first.average || byDate(first, second));
+	const best = byAverage.slice(0, BEST);
+	const worst = byAverage.length > BEST * 2 ? byAverage.slice(-BEST).reverse() : [];
+
+	// Hype e realtà: il voto nell'Hypometro prima di vedere il titolo (0-5, `seen_hype`) contro il voto dopo. L'attesa
+	// portata su 10 è il voto "previsto"; `surprise` è quanto il voto la supera (negativo: delusione).
+	const hype = titles
+		.filter(item => item.count && item.movie.seen_hype !== null && item.movie.seen_hype !== undefined)
+		.map(item => ({ ...item, hype: Number(item.movie.seen_hype), surprise: item.average - Number(item.movie.seen_hype) * 2 }));
+	const [surprise, letdown] = extremes(hype, 'surprise');
+	// Io e IMDb: `gap` è quanto il proprio voto supera quello di IMDb.
+	const imdb = titles
+		.filter(item => item.count && imdbScore(item.movie) !== null)
+		.map(item => ({ ...item, imdb: imdbScore(item.movie), gap: item.average - imdbScore(item.movie) }));
+	const [imdbLoved, imdbPanned] = extremes(imdb, 'gap');
 
 	// "Il regista che non sbaglia mai" dell'onboarding contro i registi visti davvero.
 	const favouriteName = String(data?.profile?.director || '').trim();
 	const favouriteKey = favouriteName.toLocaleLowerCase('it');
 	const favouriteViewings = favouriteKey ? films.filter(viewing => splitList(viewing.movie.director).some(name => name.toLocaleLowerCase('it') === favouriteKey)) : [];
-	const favouriteRatings = favouriteViewings.map(viewing => viewing.rating).filter(value => value !== null && value !== undefined).map(Number);
+	const favouriteRatings = favouriteViewings.filter(hasRating).map(viewing => Number(viewing.rating));
 
 	// Serie completate fra quelle viste nel periodo (stato "Completata" nella scheda).
 	const seriesIds = [...new Set(sessions.map(viewing => viewing.movieId))];
@@ -127,14 +220,25 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 		hours: Math.round(minutes / 60),
 		timedWatches,
 		rated: rated.length,
-		average: roundHalf(average(rated.map(viewing => Number(viewing.rating)))),
+		average: average(rated.map(viewing => Number(viewing.rating))),
 		perMonth,
 		perYear,
 		ratingBuckets,
 		genres,
 		directors,
-		detailsShare: watches.length ? withDetails.length / watches.length : 0,
+		decades,
+		detailsShare: titles.length ? titles.filter(item => item.movie.has_details).length / titles.length : 0,
+		pending: watchlist.length,
+		pendingHours: Math.round(pendingMinutes / 60),
 		best,
-		favourite: favouriteName ? { name: favouriteName, count: favouriteViewings.length, films: new Set(favouriteViewings.map(viewing => viewing.movieId)).size, average: roundHalf(average(favouriteRatings)), rank: directors.findIndex(item => item.name.toLocaleLowerCase('it') === favouriteKey) + 1 } : null
+		worst,
+		hype,
+		surprise,
+		letdown,
+		imdb,
+		imdbLoved,
+		imdbPanned,
+		imdbGap: average(imdb.map(item => item.gap)),
+		favourite: favouriteName ? { name: favouriteName, count: favouriteViewings.length, films: new Set(favouriteViewings.map(viewing => viewing.movieId)).size, average: average(favouriteRatings), rank: allDirectors.findIndex(item => item.name.toLocaleLowerCase('it') === favouriteKey) + 1 } : null
 	};
 }
