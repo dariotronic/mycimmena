@@ -1,0 +1,112 @@
+# Resoconto dei lavori
+
+Stato al 24 dicembre 2026. Serve a riprendere il lavoro da un altro computer senza la conversazione precedente.
+
+## A che punto siamo
+
+- `main` è alla **1.1.0**, l'ultima versione pubblicata.
+- La **2.0** è pronta sulla branch `allinea-sito` e non è ancora unita. L'ultimo commit di codice è `abb50cc`; quelli dopo toccano solo documenti.
+- I 170 test automatici passano.
+- Il collaudo sul telefono è finito e i difetti trovati sono corretti.
+- **Si aspetta l'utente:** sta provando di persona l'app di prova, ripartita da zero (senza dati, dal benvenuto). Dopo le sue impressioni deciderà se unire e pubblicare. Finché prova, non cambiare i dati dell'app sul telefono.
+
+## Cosa cambia nella 2.0
+
+L'app è stata allineata alla versione mobile del sito (commit `d987c70` del sito), nella grafica e nella logica, togliendo quello che serve solo a un gruppo.
+
+Decisioni dell'utente:
+- L'accento è **blu** (la tonalità, `#2a4dff`, l'ha lasciata scegliere a Claude), il logo è lo stesso rapace a colori del sito: è il colore di accento a distinguere app e sito.
+- L'Hypometro di un titolo si conserva anche dopo averlo visto.
+- Niente segnalazione degli spoiler nelle note.
+
+Novità rispetto alla 1.1.0, utili anche per le note di release:
+- Grafica nuova, fogli dal basso che si chiudono col dito, icona e schermata di avvio nuove.
+- Home con la serata da modificare sul posto, i più attesi e i titoli da votare.
+- Watchlist a tutta larghezza con menu ⋮ e filtri a pillole; Randomizer a tutto schermo.
+- Diario con ordini, filtri e bozze automatiche; statistiche più ricche; Impostazioni in gruppi.
+- Serie: si scaricano tutte le stagioni, "Completata" arriva solo quando lo è davvero, le stagioni solo annunciate sono "In arrivo", gli episodi nuovi si cercano ogni settimana.
+
+Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
+
+## Cosa resta da fare
+
+1. Raccogliere le impressioni dell'utente e correggere quello che trova.
+2. Solo con il suo ok, pubblicare la 2.0.0:
+   - `npm run set-version -- 2.0.0`, perché ora la versione nei file è ancora 1.1.0;
+   - scrivere `release-notes/2.0.0.md`, che non esiste ancora;
+   - `npm test`, unire `allinea-sito` a `main`, push, controllare che `test.yml` sia verde;
+   - tag `v2.0.0`: `release.yml` compila, firma e pubblica. La chiave di firma è nei Secrets di GitHub, quindi si può fare da qualsiasi computer.
+3. Proposta fatta all'utente, senza risposta: nel menu ⋮ della Watchlist, toccare il ⋮ di un altro titolo oggi chiude il menu e basta. Sul sito passa direttamente all'altro menu. Per allinearla, in `www/assets/js/watchlist.js` il listener del tocco fuori deve lasciar passare `.movie-row-menu`, come nel commit `994601c` del sito.
+
+## Cosa è stato provato
+
+Sul telefono, con la build di prova: benvenuto completo, ricerca e aggiunta, watchlist, Hypometro, serata, promemoria, Randomizer, visioni e diario, serie, statistiche, tema giorno e notte, impostazioni, backup e ripristino, importazione da Letterboxd, uso senza rete, chiusura forzata, tasto Indietro.
+
+**Non provato dal vero:**
+- l'invio di una segnalazione (compilata ma non spedita);
+- l'installazione di un aggiornamento dall'app (provata solo la ricerca);
+- l'aggiornamento della 1.1.0 pubblicata alla 2.0 con i suoi dati. Lo schema del database è lo stesso (versione 2), ma conviene provarlo prima della release;
+- l'orizzontale sul telefono (visto solo nel browser, a 781×361);
+- altri modelli di telefono.
+
+## Difetti istruttivi
+
+- **`canvas.toBlob`** in una WebView appena aperta può aspettare più di dieci secondi. Si usa `canvas-blob.js`.
+- **OMDb conta episodi che non esistono:** in coda a una stagione può mettere "Episode #1.10", senza data né voto. Li scarta `fetchOmdbSeason` in `omdb.js`. Una stagione fatta solo di quelli è annunciata, non uscita. Per serie poco note, di cui OMDb sa solo i numeri, si tengono.
+- **Serie "Completata" troppo presto:** fino alla 1.1.0 bastava finire le stagioni già scaricate. Ora `completedBy` in `series.js` aspetta di conoscerle tutte, e `details.js` riporta "In corso" quelle segnate per errore.
+- **Barra di stato:** l'app disegna sotto l'orologio, il browser no. Il CSS preso dal sito va controllato con i margini di sicurezza. In Playwright: `Emulation.setSafeAreaInsetsOverride`, 40 sopra e 24 sotto.
+- **Tastiera:** in Android rimpicciolisce la pagina, e la barra in basso ci saliva sopra. Se ne occupa `keyboard.js`.
+
+## Provare sul telefono
+
+Servono `gh` (con `gh auth login`), le platform-tools di Android per `adb` e il debug USB attivo, da autorizzare di nuovo per ogni computer. JDK e Android SDK non servono: l'APK lo compila Actions.
+
+```sh
+gh run list --branch allinea-sito --workflow debug-apk.yml --limit 3
+gh run download <id> --name mycimmena-dev --dir dist/dev
+adb install -r dist/dev/app-debug.apk
+```
+
+- La cartella `dist/dev` deve essere vuota prima di scaricare. L'APK resta su Actions 14 giorni; poi si rifà a mano con `gh workflow run debug-apk.yml --ref allinea-sito`.
+- L'app di prova si chiama "myCimmena dev" (`it.mycimmena.app.debug`) ed è separata da quella pubblicata (`it.mycimmena.app`), che non va toccata.
+- `adb shell pm clear it.mycimmena.app.debug` la riporta alla prima installazione e **cancella tutti i suoi dati**: solo se l'utente lo chiede.
+
+Per comandare la pagina dal computer si usa il protocollo di Chrome:
+
+```sh
+adb forward tcp:9333 localabstract:webview_devtools_remote_$(adb shell pidof it.mycimmena.app.debug)
+```
+
+```js
+// Node 22 o più recente. Esegue una funzione dentro l'app e ne restituisce il risultato.
+const pages = await (await fetch('http://127.0.0.1:9333/json')).json();
+const ws = new WebSocket(pages.find(page => page.url.startsWith('https://localhost')).webSocketDebuggerUrl);
+await new Promise(resolve => ws.addEventListener('open', resolve));
+let id = 0;
+const send = (method, params = {}) => new Promise(resolve => {
+	const call = ++id;
+	const listen = event => {
+		const message = JSON.parse(event.data);
+		if (message.id !== call) return;
+		ws.removeEventListener('message', listen);
+		resolve(message.result);
+	};
+	ws.addEventListener('message', listen);
+	ws.send(JSON.stringify({ id: call, method, params }));
+});
+const run = async fn => (await send('Runtime.evaluate', { expression: `(${fn})()`, awaitPromise: true, returnByValue: true })).result.value;
+
+console.log(await run(async () => {
+	const { store } = await import('/assets/js/store.js');
+	return (await store.loadAll()).watchlist.length;
+}));
+ws.close();
+```
+
+- I tocchi si mandano con `Input.dispatchTouchEvent`, il testo con `Input.insertText`; le schermate si prendono con `adb exec-out screencap -p`.
+- Prima di toccare lo schermo controlla che davanti ci sia l'app di prova (`adb shell dumpsys window | grep mCurrentFocus`): l'utente potrebbe usare il telefono.
+- Le modifiche ai dati fatte da `store` si vedono dopo un ricaricamento (`Page.reload`).
+- Per rivedere il benvenuto senza cancellare i dati: `store.updateKv('onboarding', { done: false, step: 'welcome' })`, ricarica, poi rimetti `done: true`.
+- Per forzare il ricontrollo settimanale di una serie: `store.saveSeasons` con un `checkedAt` vecchio.
+- Le rimozioni diventano definitive allo scadere di "Annulla", dopo 5 secondi.
+- Alla fine: `adb forward --remove tcp:9333`.

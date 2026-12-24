@@ -43,6 +43,7 @@ Da allora le due repo vanno ognuna per conto suo. Quando si corregge qualcosa in
 | Data | Da → a | Commit di origine | Cosa |
 |---|---|---|---|
 | 23 dicembre 2026 | sito → app | `d987c70` | Allineamento alla versione mobile del sito (sotto) |
+| 24 dicembre 2026 | app → sito | `0e33fa1` | Watchlist: il tocco fuori dal menu ⋮ lo chiude e basta (sul sito `994601c`, dove da un ⋮ si passa ancora direttamente a un altro) |
 
 ## Allineamento del 23 dicembre 2026 (2.0)
 
