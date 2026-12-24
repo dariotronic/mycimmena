@@ -1,4 +1,5 @@
-// Onboarding del primo avvio (PIANO.md, §4): benvenuto, chi sei, due chiacchiere, schede light o complete, chiave OMDb,
+// Onboarding del primo avvio (PIANO.md, §4): benvenuto, chi sei (nome, compleanno e film del cuore), schede light o
+// complete, chiave OMDb,
 // backup, importazione e saluto. Ogni passaggio ha "Indietro"; il punto raggiunto e le risposte si salvano subito,
 // così se l'app si chiude a metà si riparte da lì. Alla fine niente è definitivo: tutto si cambia dalle Impostazioni.
 import { escapeHtml } from './domain.js';
@@ -6,10 +7,10 @@ import { hydrateIcons, icon } from './icons.js';
 import { showErrorToast } from './toasts.js';
 import { bindKeySetup, renderKeySetup } from './key-setup.js';
 import { bindMoviePicker, renderMoviePicker } from './movie-picker.js';
-import { birthdayFields, LANGUAGES, POPCORN, profileValues, SPECTATORS } from './profile.js';
+import { birthdayFields, profileValues } from './profile.js';
 import { FILE_ACCEPT, importHowTo } from './import-ui.js';
 
-export const STEPS = ['welcome', 'who', 'chat', 'cards', 'confirm', 'key', 'backup', 'import', 'end'];
+export const STEPS = ['welcome', 'who', 'cards', 'confirm', 'key', 'backup', 'import', 'end'];
 
 // Scheda di esempio, uguale per le due versioni: Alien (1979). La trama è un riassunto nostro.
 const SAMPLE = {
@@ -49,7 +50,9 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 
 	const state = () => getData().onboarding || {};
 	const profile = () => getData().profile || {};
-	const step = () => (STEPS.includes(state().step) ? state().step : 'welcome');
+	// "Due chiacchiere" (fino alla 1.1) non c'è più: chi si era fermato lì riparte da "Chi sei?", dove ora sta il film del cuore.
+	const savedStep = () => (state().step === 'chat' ? 'who' : state().step);
+	const step = () => (STEPS.includes(savedStep()) ? savedStep() : 'welcome');
 	const isActive = () => !state().done;
 	const choice = () => state().choice || (getData().settings?.detailMode === 'full' ? 'full' : null);
 
@@ -74,17 +77,6 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 	};
 	const next = patch => goTo(neighbour(1), patch);
 	const back = () => goTo(neighbour(-1));
-
-	const chips = (name, options, value) => `
-		<div class="onboarding-chips" role="radiogroup" aria-label="${escapeHtml(name)}">
-			${options.map(option => `
-				<label class="onboarding-chip">
-					<input type="radio" name="${escapeHtml(name)}" value="${escapeHtml(option.value)}"${option.value === value ? ' checked' : ''}>
-					<span>${escapeHtml(option.label)}</span>
-				</label>
-			`).join('')}
-		</div>
-	`;
 
 	// Pulsanti in fondo allo schermo, a tutta larghezza e uno sotto l'altro: prima l'azione principale (`main`, HTML
 	// già pronto, oppure il pulsante `nextLabel`), poi le altre (`extra`), per ultimo "Indietro".
@@ -163,22 +155,12 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 			<form class="form-grid onboarding-form" data-ob-form>
 				<div class="field full"><label for="ob-name">Come ti chiami?</label><input id="ob-name" name="name" type="text" maxlength="60" autocomplete="given-name" value="${escapeHtml(profile().name || '')}" placeholder="Il nome con cui ti saluto"></div>
 				<div class="field full"><label for="ob-birthday-day">Quando compi gli anni? <span>(facoltativo, per farti gli auguri)</span></label>${birthdayFields('ob-birthday', profile().birthday)}</div>
-			</form>
-		`),
-		chat: () => frame(`
-			<h1 tabindex="-1">Due chiacchiere</h1>
-			<p class="onboarding-lead">Tutto facoltativo, per conoscerci un po'.</p>
-			<form class="onboarding-form onboarding-chat" data-ob-form>
 				<div class="field full">
-					<span class="field-label">Il tuo film del cuore</span>
+					<span class="field-label">Il tuo film del cuore <span>(facoltativo)</span></span>
 					${renderMoviePicker(getData().favorite)}
 				</div>
-				<fieldset><legend>Popcorn: dolci o salati?</legend>${chips('popcorn', POPCORN, profile().popcorn)}</fieldset>
-				<fieldset><legend>Doppiato o sottotitoli?</legend>${chips('language', LANGUAGES, profile().language)}</fieldset>
-				<fieldset><legend>Che spettatore sei?</legend>${chips('spectator', SPECTATORS, profile().spectator)}</fieldset>
-				<div class="field full"><label for="ob-director">Il regista che non sbaglia mai</label><input id="ob-director" name="director" type="text" maxlength="80" value="${escapeHtml(profile().director || '')}"></div>
 			</form>
-		`, { extra: '<button class="button secondary" type="button" data-ob-skip>Salta</button>' }),
+		`),
 		cards: () => frame(`
 			<h1 tabindex="-1">Quanto dettagliate vuoi le schede?</h1>
 			<p class="onboarding-lead">Lo stesso film nelle due versioni: scegli quella che preferisci. Si cambia quando vuoi dalle Impostazioni.</p>
@@ -234,7 +216,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		`, { nextLabel: 'Entra', nextAttrs: 'data-ob-finish' })
 	};
 
-	// Risposte del modulo del passaggio corrente (nome e compleanno, o due chiacchiere).
+	// Risposte del modulo del passaggio corrente (nome, compleanno e film del cuore).
 	function formValues() {
 		const form = root.querySelector('[data-ob-form]');
 		if (!form) return null;
@@ -257,8 +239,8 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		}
 		root.innerHTML = VIEWS[step()]();
 		hydrateIcons(root);
-		if (step() === 'chat') {
-			// Il film scelto entra nel catalogo; nel profilo va con "Avanti", insieme alle altre risposte.
+		if (step() === 'who') {
+			// Il film scelto entra nel catalogo; nel profilo va con "Avanti", insieme a nome e compleanno.
 			bindMoviePicker(root, { onPick: movie => store.saveMovie(movie) });
 		}
 		if (step() === 'key') {

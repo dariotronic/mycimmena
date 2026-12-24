@@ -38,7 +38,8 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
    - tag `v2.0.0`: `release.yml` compila, firma e pubblica. La chiave di firma è nei Secrets di GitHub, quindi si può fare da qualsiasi computer.
 3. **Serie e serate** (24 dicembre, da provare sul telefono): a fine serata l'app chiede quanti episodi di ogni serie avete visto; le serie in corso possono andare in una serata dalla loro scheda; le vecchie visioni "da film" di una serie si sistemano all'avvio o col pulsante "Quali episodi?" del diario. Le regole sono in PIANO.md, §7 "Serie e serate". Nelle note della 2.0 va detto.
 4. **Via "dove" e "con chi"** (24 dicembre, da provare sul telefono): tolti da diario, serata (luogo, anche nell'immagine da condividere, nel calendario e nella notifica), benvenuto e profilo. I valori vecchi restano nei dati, nascosti. Le stagioni nella scheda di una serie si aprono una alla volta.
-5. ~~Menu ⋮ della Watchlist~~: fatto il 24 dicembre (`www/assets/js/watchlist.js`, come il commit `994601c` del sito): dal menu aperto, il ⋮ di un altro titolo passa direttamente al suo menu. Da provare sul telefono.
+5. **Profilo essenziale** (24 dicembre, da provare sul telefono): benvenuto e profilo chiedono solo nome, compleanno e film del cuore. "Due chiacchiere" non c'è più (il film del cuore è in "Chi sei?"), e nelle statistiche non c'è più la carta del regista. Le risposte vecchie restano nel profilo, nascoste.
+6. ~~Menu ⋮ della Watchlist~~: fatto il 24 dicembre (`www/assets/js/watchlist.js`, come il commit `994601c` del sito): dal menu aperto, il ⋮ di un altro titolo passa direttamente al suo menu. Da provare sul telefono.
 
 ## Cosa è stato provato
 

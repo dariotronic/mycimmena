@@ -200,12 +200,6 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 		.map(item => ({ ...item, imdb: imdbScore(item.movie), gap: item.average - imdbScore(item.movie) }));
 	const [imdbLoved, imdbPanned] = extremes(imdb, 'gap');
 
-	// "Il regista che non sbaglia mai" dell'onboarding contro i registi visti davvero.
-	const favouriteName = String(data?.profile?.director || '').trim();
-	const favouriteKey = favouriteName.toLocaleLowerCase('it');
-	const favouriteViewings = favouriteKey ? films.filter(viewing => splitList(viewing.movie.director).some(name => name.toLocaleLowerCase('it') === favouriteKey)) : [];
-	const favouriteRatings = favouriteViewings.filter(hasRating).map(viewing => Number(viewing.rating));
-
 	// Serie completate fra quelle viste nel periodo (stato "Completata" nella scheda).
 	const seriesIds = [...new Set(sessions.map(viewing => viewing.movieId))];
 	const completed = seriesIds.filter(id => data?.seriesOf?.(id)?.status === 'finished').length;
@@ -243,6 +237,5 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 		imdbLoved,
 		imdbPanned,
 		imdbGap: average(imdb.map(item => item.gap)),
-		favourite: favouriteName ? { name: favouriteName, count: favouriteViewings.length, films: new Set(favouriteViewings.map(viewing => viewing.movieId)).size, average: average(favouriteRatings), rank: allDirectors.findIndex(item => item.name.toLocaleLowerCase('it') === favouriteKey) + 1 } : null
 	};
 }

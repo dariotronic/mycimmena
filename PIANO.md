@@ -111,8 +111,8 @@ Store IndexedDB (schema versione 2, in `www/assets/js/store.js`). `profile`, `se
 Ogni passaggio ha "Indietro". Alla fine niente è definitivo: tutto si cambia dalle Impostazioni.
 
 1. **Benvenuto:** logo, una riga su cos'è myCimmena, pulsante "Iniziamo".
-2. **Chi sei:** nome (con cui l'app ti saluta), data di nascita facoltativa ("per farti gli auguri").
-3. **Due chiacchiere** (facoltativo, "Salta" sempre visibile): le domande di flavour scelte da §18.
+2. **Chi sei:** nome (con cui l'app ti saluta), compleanno facoltativo ("per farti gli auguri") e film del cuore facoltativo.
+3. ~~Due chiacchiere~~: tolto nella 2.0 (vedi §18). Il film del cuore è passato in "Chi sei"; chi si era fermato qui riparte da lì.
 4. **Quanto dettagliate vuoi le schede?** Due schede di esempio dello **stesso film vero**, una accanto all'altra:
    - **Light:** locandina, titolo, anno, tipo, attori principali. "Funziona subito, non serve nient'altro."
    - **Completa:** in più trama, regista, cast, durata, genere, voto IMDb, premi, episodi delle serie. "Serve una chiave gratuita di OMDb: ti registri solo con la mail, senza altri dati personali, e ci vogliono 2–3 minuti."
@@ -525,7 +525,7 @@ Proposte; ne sceglierei 3 o 4, tutte saltabili, sulla stessa schermata. Le prime
 | **Che spettatore sei?** | "Arrivo ai titoli di coda" · "Mi addormento al secondo tempo" · "Commento tutto" · "Guai a chi parla" | Solo flavour: compare sotto il nome in Impostazioni |
 | **Il regista che non sbaglia mai?** | Testo libero | Solo flavour; in Fase 5 le statistiche lo confrontano con i registi più visti davvero |
 
-**Decise: tutte.** Stanno in una sola schermata, "Due chiacchiere", tutte saltabili (www/assets/js/profile.js).
+**Decise: tutte**, in una schermata "Due chiacchiere". **Nella 2.0 tolte tutte tranne il film del cuore** (che sta in "Chi sei"), insieme a "Dove guardi" e "Con chi": complicavano il benvenuto e il profilo senza servire. Sparisce anche la carta "Il regista che non sbaglia mai" delle statistiche. Le risposte salvate prima restano nel profilo, ma non si mostrano.
 
 ### Altro
 - **Icona:** dalla 2.0 è il rapace a colori del sito sul blu di myCimmena (§13). Fino alla 1.1 era la proposta A "Velluto".

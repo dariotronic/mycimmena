@@ -17,6 +17,7 @@ const thing = movie('tt0084787', 'The Thing', { director: 'John Carpenter', genr
 const alien = movie('tt0078748', 'Alien', { year: '1979', director: 'Ridley Scott', genre: 'Horror, Sci-Fi', runtime: '117 min' });
 const dark = movie('tt5753856', 'Dark', { type: 'series', director: null, genre: 'Drama, Mystery', runtime: '60 min' });
 const data = {
+	// Il regista del profilo (fino alla 1.1) non conta più: la sua carta non c'è.
 	profile: { director: 'John Carpenter' },
 	viewings: [
 		{ movieId: thing.id, movie: thing, date: '2026-11-02', rating: 9 },
@@ -53,7 +54,7 @@ test('counts films and series apart: viewings, episodes, hours and ratings', () 
 	assert.deepEqual(withList.directors.map(item => [item.name, item.count, item.total]), [['John Carpenter', 1, 2]]);
 	assert.deepEqual([withList.pending, withList.pendingHours], [1, 1]);
 	assert.equal(computeStats({ ...data, movies: [waiting] }, { year: '2025', today: '2026-11-23' }).directors.length, 0, 'la watchlist conta solo su tutto il diario');
-	assert.deepEqual(all.favourite, { name: 'John Carpenter', count: 2, films: 1, average: 8.5, rank: 1 });
+	assert.ok(!('favourite' in all));
 	assert.deepEqual(all.best.map(item => [item.movie.title, item.average, item.times]), [['The Thing', 8.5, 2], ['Alien', 7.5, 1]], 'i più amati per media dei propri voti');
 	const year = computeStats(data, { year: '2025', today: '2026-11-23' });
 	assert.equal(year.watches, 1);
@@ -80,7 +81,7 @@ test('draws the statistics with one accent colour, tooltips and a table for ever
 	// Ogni barra con qualcosa dietro apre l'elenco dei suoi film.
 	const month = html.match(/data-stats-detail="(months:\d+)"/)[1];
 	assert.match(JSON.stringify(detailContent(computeStats(data, { today: '2026-11-23' }), month)), /Alien/);
-	assert.match(html, /Di <strong>John Carpenter<\/strong> hai visto 1 film \(2 visioni\) in tutto/);
+	assert.doesNotMatch(html, /non sbaglia mai|stats-favourite/);
 	const charts = (html.match(/class="column-chart"|class="bar-chart"/g) || []).length;
 	assert.ok(charts >= 4, String(charts));
 	assert.equal((html.match(/Vedi come tabella/g) || []).length, charts, 'una tabella per ogni grafico');

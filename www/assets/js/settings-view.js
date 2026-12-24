@@ -3,7 +3,7 @@
 import { pageHeader } from './components.js';
 import { icon } from './icons.js';
 import { APP_VERSION, CREDIT_HANDLE, CREDIT_URL, REPO_URL } from './app-info.js';
-import { birthdayFields, birthdayMonthDay, flavourLine, LANGUAGES, POPCORN, SPECTATORS } from './profile.js';
+import { birthdayFields, birthdayMonthDay } from './profile.js';
 import { renderMoviePicker } from './movie-picker.js';
 import { IMPORT_SOURCES } from './watchlist-import.js';
 
@@ -45,15 +45,6 @@ export function createSettingsViews(context) {
 			<button class="setting-switch" type="button" role="switch" aria-checked="${on}" aria-labelledby="${id}-label"${help ? ` aria-describedby="${id}-help"` : ''} ${attributes}${disabled ? ' disabled' : ''}><span class="setting-switch-thumb" aria-hidden="true"></span></button>
 		</div>
 	`;
-	const selectField = (name, label, options, value) => `
-		<div class="field">
-			<label for="profile-${name}">${label}</label>
-			<select id="profile-${name}" name="${name}">
-				<option value="">—</option>
-				${options.map(option => `<option value="${escapeHtml(option.value)}"${option.value === value ? ' selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}
-			</select>
-		</div>
-	`;
 
 	function renderSettings() {
 		const data = getData();
@@ -63,7 +54,6 @@ export function createSettingsViews(context) {
 		const key = data.settings?.omdbKey || '';
 		// Della chiave si mostrano solo gli ultimi due caratteri, per riconoscerla senza svelarla.
 		const maskedKey = key ? `••••••${key.slice(-2)}` : '';
-		const flavour = flavourLine(profile);
 		const lastBackup = data.meta?.lastBackupAt ? formatDate(today(new Date(data.meta.lastBackupAt))) : '';
 		const reminderOn = data.settings?.backupReminder !== false;
 		const hasBirthday = Boolean(birthdayMonthDay(profile.birthday));
@@ -88,7 +78,7 @@ export function createSettingsViews(context) {
 					<div>
 						<p class="field-label">Film del cuore</p>
 						<p class="settings-name">${escapeHtml(data.favorite ? movieName(data.favorite) : 'Ancora da scegliere')}</p>
-						${flavour ? `<p class="help-text">${escapeHtml(flavour)}</p>` : data.favorite ? '' : '<p class="help-text">Si sceglie qui sotto, in «Il tuo profilo».</p>'}
+						${data.favorite ? '' : '<p class="help-text">Si sceglie qui sotto, in «Il tuo profilo».</p>'}
 					</div>
 				</div>
 				<div class="profile-setting-row">
@@ -107,10 +97,6 @@ export function createSettingsViews(context) {
 							<span class="field-label">Film del cuore</span>
 							${renderMoviePicker(data.favorite)}
 						</div>
-						${selectField('popcorn', 'Popcorn', POPCORN, profile.popcorn)}
-						${selectField('language', 'Doppiato o sottotitoli', LANGUAGES, profile.language)}
-						${selectField('spectator', 'Che spettatore sei', SPECTATORS, profile.spectator)}
-						<div class="field"><label for="profile-director">Il regista che non sbaglia mai</label><input id="profile-director" name="director" type="text" maxlength="80" value="${escapeHtml(profile.director || '')}"></div>
 						<div class="button-row field full"><button class="button" type="submit">Salva il profilo</button></div>
 					</form>
 				`)}

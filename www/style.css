@@ -287,6 +287,9 @@ h1, h2, h3, h4 { text-wrap: balance; }
 .field { display: grid; gap: 8px; }
 .field.full { grid-column: 1 / -1; }
 .field label { color: var(--muted); font-size: .78rem; font-weight: 600; }
+/* Etichette che non sono <label> (il film del cuore, una ricerca): uguali alle altre. */
+.field > .field-label { margin: 0; color: var(--muted); font-size: .78rem; font-weight: 600; }
+.field > .field-label span { font-weight: 500; }
 .field input, .field select { width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); transition: border-color .15s ease, box-shadow .15s ease; }
 .field input::placeholder, .search-bar input::placeholder { color: var(--muted-soft); }
 .field input:focus, .field select:focus, .search-bar input:focus, .detail-input:focus, .stats-filter select:focus { outline: none; border-color: var(--apricot); box-shadow: 0 0 0 4px var(--accent-focus); }
@@ -1823,9 +1826,7 @@ html[data-onboarding="true"] .site-shell { flex: none; min-height: 0; margin: 0;
 .key-verified { margin: 0; padding: 14px 16px; }
 .key-verified strong { color: var(--rust); }
 .onboarding-form .field label span { font-weight: 500; }
-.onboarding-chat { display: grid; gap: 20px; }
-.onboarding-chat fieldset { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
-.onboarding-chat .field-label, .onboarding-chat legend { margin-bottom: 8px; color: var(--ink); font-size: .85rem; font-weight: 700; }
+/* Scelte a pillole (anche nella segnalazione, feedback-ui.js). */
 .onboarding-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .onboarding-chip { position: relative; cursor: pointer; }
 .onboarding-chip input { position: absolute; opacity: 0; pointer-events: none; }

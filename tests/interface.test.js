@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildAppData } from '../www/assets/js/app-data.js';
 import { contentType, escapeHtml, meetingMovies, movieName } from '../www/assets/js/domain.js';
-import { birthdayFromParts, birthdayMonthDay, flavourLine, isBirthday, profileValues } from '../www/assets/js/profile.js';
+import { birthdayFromParts, birthdayMonthDay, isBirthday, profileValues } from '../www/assets/js/profile.js';
 import { renderSeriesSection, renderWatchingRow } from '../www/assets/js/series-ui.js';
 import { customStructure } from '../www/assets/js/series.js';
 import { STEPS } from '../www/assets/js/onboarding.js';
@@ -44,9 +44,7 @@ function makeViews(data) {
 	});
 }
 
-test('turns onboarding answers into a flavour line and birthday wishes', () => {
-	assert.equal(flavourLine(state.profile), 'Purista della lingua originale · Commento tutto · 🍿');
-	assert.equal(flavourLine({}), '');
+test('turns the birthday into wishes, and the onboarding asks only name, birthday and favourite film', () => {
 	assert.equal(isBirthday('1990-11-22', '2026-11-22'), true);
 	assert.equal(isBirthday('1990-11-21', '2026-11-22'), false);
 	assert.equal(isBirthday('', '2026-11-22'), false);
@@ -58,7 +56,12 @@ test('turns onboarding answers into a flavour line and birthday wishes', () => {
 	assert.equal(birthdayMonthDay('1990-02-29'), '02-29');
 	assert.deepEqual(profileValues({ name: 'Dario', birthdayDay: '4', birthdayMonth: '5' }), { name: 'Dario', birthday: '05-04' });
 	assert.deepEqual(profileValues({ name: 'Dario', birthdayDay: '', birthdayMonth: '' }), { name: 'Dario', birthday: '' });
-	assert.deepEqual(STEPS, ['welcome', 'who', 'chat', 'cards', 'confirm', 'key', 'backup', 'import', 'end']);
+	// "Due chiacchiere" non c'è più: il film del cuore è in "Chi sei?", con nome e compleanno.
+	assert.deepEqual(STEPS, ['welcome', 'who', 'cards', 'confirm', 'key', 'backup', 'import', 'end']);
+	const onboarding = readFileSync(new URL('../www/assets/js/onboarding.js', import.meta.url), 'utf8');
+	assert.doesNotMatch(onboarding, /name="(popcorn|spectator|language|director)"|chips\(|Popcorn|Che spettatore|non sbaglia mai/);
+	assert.match(onboarding, /who: \(\) => frame\([\s\S]*?name="name"[\s\S]*?birthdayFields\('ob-birthday'[\s\S]*?renderMoviePicker\(getData\(\)\.favorite\)[\s\S]*?<\/form>/);
+	assert.match(onboarding, /state\(\)\.step === 'chat' \? 'who'/, 'chi si era fermato su "Due chiacchiere" riparte da "Chi sei?"');
 });
 
 test('shows the series card in four blocks: progress, seasons, verdict and the diary of the series', () => {
@@ -145,13 +148,13 @@ test('shows profile, detail mode, key actions, info page and credit in Settings'
 	assert.match(readFileSync(new URL('../www/assets/js/settings.js', import.meta.url), 'utf8'), /bindMoviePicker\(form, \{ onPick: movie => store\.saveMovie\(movie\) \}\)/, 'scegliere il film non salva il profilo');
 	assert.doesNotMatch(anonymous, /Senza nome/);
 	assert.match(anonymous, /aria-checked="false" aria-labelledby="notify-birthday-label" aria-describedby="notify-birthday-help" data-notify="notifyBirthday" disabled>/);
-	assert.match(waiting, /Purista della lingua originale · Commento tutto · 🍿/);
+	// Nel profilo solo nome, compleanno e film del cuore, anche con le risposte vecchie salvate.
+	assert.doesNotMatch(waiting, /Purista|Commento tutto|name="popcorn"|name="language"|name="spectator"|name="director"/);
 	assert.match(waiting, /<p class="field-label">Film del cuore<\/p>\s*<p class="settings-name">The Thing \(1982\)<\/p>/);
 	assert.match(waiting, /Completa, in attesa della chiave/);
 	assert.match(waiting, /data-open-key>Inserisci la chiave/);
 	assert.match(waiting, /data-settings-mode="light">Torna alla versione light/);
 	assert.match(waiting, /href="#informazioni"/);
-	assert.match(waiting, /<option value="originale" selected>Lingua originale pura<\/option>/);
 	const full = makeViews(buildAppData({ ...state, settings: { detailMode: 'full', omdbKey: 'a1b2c3d4', omdbKeyStatus: 'valid' } })).renderSettings();
 	assert.match(full, /Chiave: ••••••d4\./);
 	assert.doesNotMatch(full, /a1b2c3d4/, 'la chiave intera non si mostra');

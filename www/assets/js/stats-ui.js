@@ -461,14 +461,6 @@ const kindSwitch = kind => `
 	</div>
 `;
 
-// "Il regista che non sbaglia mai" del profilo contro i film visti davvero.
-function favouriteCard({ favourite }, period, needsDetails) {
-	const facts = favourite.count
-		? `Di <strong>${escapeHtml(favourite.name)}</strong> hai visto ${filmCount(favourite.films)}${favourite.count > favourite.films ? ` (${visioni(favourite.count)})` : ''} ${escapeHtml(period)}${favourite.average !== null ? `, con una media di ${escapeHtml(spipe(favourite.average))}` : ''}.${favourite.rank === 1 ? ' È anche il regista che hai visto di più.' : favourite.rank > 1 ? ` Tra i registi che hai visto di più è al ${favourite.rank}° posto.` : ''}`
-		: `Hai detto che <strong>${escapeHtml(favourite.name)}</strong> non sbaglia mai, ma nel diario ${escapeHtml(period === 'in tutto' ? 'non c’è ancora' : `${period} non c’è`)} un suo film${needsDetails ? ' (o la scheda completa che lo dice)' : ''}.`;
-	return card('stats-favourite', 'Il regista che non sbaglia mai', '', `<p class="stats-note">${facts}</p>`);
-}
-
 // Il contenuto della pagina. year: '' per tutto il diario, oppure '2026'; kind: 'movies' | 'series'.
 export function renderStats(data, { year = '', today, kind = 'movies' }) {
 	const stats = computeStats(data, { year, today, kind });
@@ -534,7 +526,6 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 			{ wide: true, html: stats.imdb.length >= SCATTER_MINIMUM ? imdbCard(stats) : '' },
 			{ group: 'films', html: rankingBars('stats-genres', 'Generi più visti', stats.genres, 'Servono le schede complete (con la chiave OMDb) per sapere i generi.', stats.genres.length ? `Un titolo può avere più generi.${stats.pending ? ' Sbiaditi quelli ancora in watchlist.' : ''}${detailsNote}` : '', 'genres', titleCount) },
 			{ group: 'films', html: series ? '' : rankingBars('stats-directors', 'Registi più visti', stats.directors, stats.detailsShare ? 'Ancora nessun regista con almeno due film.' : 'Servono le schede complete (con la chiave OMDb) per sapere i registi.', stats.directors.length ? `${stats.pending ? 'Chi hai visto almeno una volta e ha almeno due film tra visti e watchlist.' : 'Solo chi hai visto almeno due volte.'}${detailsNote}` : '', 'directors') },
-			{ group: 'films', html: stats.favourite && !series ? favouriteCard(stats, period, needsDetails) : '' },
 			{ group: 'films', html: !year && stats.perYear.length > 1 ? columns({
 				id: 'stats-years',
 				title: `${units} per anno`,
