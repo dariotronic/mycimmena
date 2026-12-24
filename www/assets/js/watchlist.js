@@ -220,9 +220,10 @@ export function createWatchlist({ getData, viewRenderer, scheduleMovie, clearSel
 		});
 		rowMenu.querySelector('.row-menu-item:not(:disabled)')?.focus({ preventScroll: true });
 	}
-	// Toccando fuori il menu si chiude e basta: quel tocco non deve anche aprire la scheda che c'è sotto.
+	// Toccando fuori il menu si chiude e basta: quel tocco non deve anche aprire la scheda che c'è sotto. Fanno eccezione i
+	// tre puntini, che chiudono il loro menu o passano a quello di un altro titolo.
 	document.addEventListener('click', event => {
-		if (!rowMenu || rowMenu.contains(event.target) || rowMenuToggle?.contains(event.target)) return;
+		if (!rowMenu || rowMenu.contains(event.target) || event.target.closest?.('.movie-row-menu')) return;
 		event.preventDefault();
 		event.stopPropagation();
 		closeRowMenu();

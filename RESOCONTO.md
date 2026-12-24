@@ -5,8 +5,8 @@ Stato al 24 dicembre 2026. Serve a riprendere il lavoro da un altro computer sen
 ## A che punto siamo
 
 - `main` è alla **1.1.0**, l'ultima versione pubblicata.
-- La **2.0** è pronta sulla branch `allinea-sito` e non è ancora unita. L'ultimo commit di codice è `abb50cc`; quelli dopo toccano solo documenti.
-- I 170 test automatici passano.
+- La **2.0** è pronta sulla branch `allinea-sito` e non è ancora unita.
+- I 171 test automatici passano.
 - Il collaudo sul telefono è finito e i difetti trovati sono corretti.
 - **Si aspetta l'utente:** sta provando di persona l'app di prova, ripartita da zero (senza dati, dal benvenuto). Dopo le sue impressioni deciderà se unire e pubblicare. Finché prova, non cambiare i dati dell'app sul telefono.
 
@@ -36,7 +36,7 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
    - scrivere `release-notes/2.0.0.md`, che non esiste ancora;
    - `npm test`, unire `allinea-sito` a `main`, push, controllare che `test.yml` sia verde;
    - tag `v2.0.0`: `release.yml` compila, firma e pubblica. La chiave di firma è nei Secrets di GitHub, quindi si può fare da qualsiasi computer.
-3. Proposta fatta all'utente, senza risposta: nel menu ⋮ della Watchlist, toccare il ⋮ di un altro titolo oggi chiude il menu e basta. Sul sito passa direttamente all'altro menu. Per allinearla, in `www/assets/js/watchlist.js` il listener del tocco fuori deve lasciar passare `.movie-row-menu`, come nel commit `994601c` del sito.
+3. ~~Menu ⋮ della Watchlist~~: fatto il 24 dicembre (`www/assets/js/watchlist.js`, come il commit `994601c` del sito): dal menu aperto, il ⋮ di un altro titolo passa direttamente al suo menu. Da provare sul telefono.
 
 ## Cosa è stato provato
 

@@ -44,6 +44,7 @@ Da allora le due repo vanno ognuna per conto suo. Quando si corregge qualcosa in
 |---|---|---|---|
 | 23 dicembre 2026 | sito → app | `d987c70` | Allineamento alla versione mobile del sito (sotto) |
 | 24 dicembre 2026 | app → sito | `0e33fa1` | Watchlist: il tocco fuori dal menu ⋮ lo chiude e basta (sul sito `994601c`, dove da un ⋮ si passa ancora direttamente a un altro) |
+| 24 dicembre 2026 | sito → app | `994601c` | Watchlist: dal menu ⋮ aperto, il ⋮ di un altro titolo passa direttamente al suo menu |
 
 ## Allineamento del 23 dicembre 2026 (2.0)
 
@@ -52,5 +53,5 @@ Il punto di partenza per i confronti futuri è il commit `d987c70` del sito.
 - **Uguali o quasi al sito:** `style.css` (tolte le parti di gruppo e da computer, accento blu), `modals.js`, `sheet-gestures.js`, `kept-heights.js`, `date-picker.js`, `hype-zoom.js`, `draw.js`, `watchlist.js`, `search.js`, `randomizer.js`, `movie-info.js`, `share.js`.
 - **Riscritti sul modello del sito per una persona sola:** `views.js` (Home con la serata da modificare sul posto), `diary-view.js` (il Diario come l'Archivio), `settings-view.js` (le Impostazioni come il Profilo), `stats.js` e `stats-ui.js`, `review-drafts.js`.
 - **Non portati:** membri, avatar, inviti, admin, proponente, reazioni, risposte, spoiler, recensioni degli altri, push web, service worker, dati compatti, build del deploy, pannelli fissi e layout da computer.
-- **Solo nell'app:** `keyboard.js` (la barra in basso sparisce mentre è aperta la tastiera), `canvas-blob.js` (immagini senza `canvas.toBlob`, che in una WebView appena aperta può aspettare anche dieci secondi), il tocco fuori dal menu ⋮ che lo chiude e basta, "Stai guardando" che segue la ricerca della Watchlist.
+- **Solo nell'app:** `keyboard.js` (la barra in basso sparisce mentre è aperta la tastiera), `canvas-blob.js` (immagini senza `canvas.toBlob`, che in una WebView appena aperta può aspettare anche dieci secondi), "Stai guardando" che segue la ricerca della Watchlist.
 - **Differenze volute:** ogni livello dell'Hypometro raddoppia la probabilità nel Randomizer (sul sito ogni 3 punti, perché lì i voti si sommano); con un minimo o un massimo nell'Hypometro restano solo i titoli votati; l'immagine da condividere non ha cerchi e onde.

@@ -245,3 +245,9 @@ test('writes "Da solo" without "con" in the diary', () => {
 	const form = makeViews(data).renderViewingForm({ movie, viewing: data.viewings[0] });
 	assert.match(form, /<button class="button secondary viewing-cancel" type="button">Annulla<\/button>\s*<button class="button" type="submit">[\s\S]*?<span>Salva<\/span><\/button>/);
 });
+
+test('closes the watchlist row menu on an outside tap without opening what is below, but lets another ⋮ switch menu', () => {
+	const source = readFileSync(new URL('../www/assets/js/watchlist.js', import.meta.url), 'utf8');
+	// In cattura, prima dei listener della pagina: il tocco si ferma lì. I tre puntini invece passano.
+	assert.match(source, /if \(!rowMenu \|\| rowMenu\.contains\(event\.target\) \|\| event\.target\.closest\?\.\('\.movie-row-menu'\)\) return;\s+event\.preventDefault\(\);\s+event\.stopPropagation\(\);\s+closeRowMenu\(\);\s+\}, true\);/);
+});
