@@ -1774,6 +1774,22 @@ html[data-webview-too-old="true"] .site-shell { display: none; }
 .structure-add-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .structure-reset { justify-self: center; }
 
+/* "Quanti episodi avete visto?" (episode-picker.js): una riga a contatore per ogni serie, come le stagioni. */
+.episode-picker-form { display: grid; gap: 14px; }
+.episode-picker-intro { display: grid; gap: 6px; }
+.episode-picker-intro .help-text { margin: 0; }
+.episode-picker-when { margin: 0; font-weight: 600; }
+.episode-picker-form > .field-label { margin: 0; }
+.episode-picks { display: grid; gap: 10px; }
+.episode-pick { display: grid; gap: 6px; }
+.episode-pick-summary { color: var(--muted); font-size: .85rem; line-height: 1.35; }
+.episode-pick-already { margin: 0 4px; font-size: .82rem; }
+.episode-picker-form > .help-text { margin: 0; }
+/* Serie vista "come un film": il pulsante che chiede quali episodi, nel colore d'accento. */
+.resolve-episodes { color: var(--accent); }
+/* Serie nella serata (Home): da quale episodio si riprende. */
+.meeting-series-next { margin: 3px 0 0; color: var(--muted); font-size: .85rem; font-weight: 600; }
+
 /* Benvenuto al primo avvio (onboarding.js): occupa tutto lo schermo, i pulsanti sempre in fondo. Il resto dell'app si
    nasconde finché non è finito, ma non le finestre: backup e importazione si aprono anche da lì. */
 html[data-onboarding="true"] .site-shell > :not(dialog) { display: none; }

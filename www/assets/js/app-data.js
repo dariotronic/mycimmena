@@ -96,7 +96,10 @@ export function buildAppData(state, { posterUrlFor = () => '' } = {}) {
 	const viewings = (state?.viewings || [])
 		.map(viewing => {
 			const movie = movieFor(viewing.movieId);
-			return movie ? { ...viewing, movie, label: viewingLabel(viewing, movie.seasons) } : null;
+			if (!movie) return null;
+			// Una serie vista "come un film" (le serate fino alla 1.1): il diario chiede quali episodi erano.
+			if (!viewing.scope && movie.type === 'series') return { ...viewing, movie, label: 'Episodi da indicare', needsEpisodes: true };
+			return { ...viewing, movie, label: viewingLabel(viewing, movie.seasons) };
 		})
 		.filter(Boolean)
 		.sort(byDateDesc);

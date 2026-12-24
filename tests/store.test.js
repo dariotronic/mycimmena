@@ -62,8 +62,9 @@ test('turns a finished evening into diary entries and empties it, all or nothing
 	const store = freshStore();
 	await store.addToWatchlist([alien, thing]);
 	await store.savePlanned({ date: null, place: 'Cinema', movieIds: ['tt0078748', 'tt0084787'] });
-	const created = await store.completePlanned('2026-11-22');
+	const { viewings: created, date } = await store.completePlanned('2026-11-22');
 	assert.equal(created.length, 2);
+	assert.equal(date, '2026-11-22');
 	const state = await store.loadAll();
 	assert.equal(state.planned, null);
 	assert.deepEqual(state.watchlist, []);

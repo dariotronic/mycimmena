@@ -234,14 +234,16 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 	const isScheduled = movieId => (getData().upcoming?.movies || []).some(movie => movie.id === movieId);
 
 	// Sotto l'Hypometro, fuori dal suo riquadro: "Segna come visto" (anche "di nuovo" per i titoli già nel diario) e,
-	// per i titoli in watchlist, "Aggiungi alla prossima serata".
+	// per i titoli in watchlist e le serie in corso o in pausa, "Aggiungi alla prossima serata".
 	function renderActions(movie) {
 		const inWatchlist = Boolean(watchlistMovie(movie.id));
 		const seen = (getData().viewings || []).some(viewing => viewing.movieId === movie.id);
+		const isSeries = contentType(movie) === 'series';
+		const ongoing = isSeries && ['watching', 'paused'].includes(getData().seriesOf?.(movie.id)?.status);
 		const buttons = [];
 		// Le serie si segnano episodio per episodio, nella sezione Episodi (series-ui.js).
-		if ((inWatchlist || seen) && contentType(movie) !== 'series') buttons.push(`<button class="button secondary mark-seen" data-movie-id="${escapeHtml(movie.id)}" type="button">${icon('task_alt')}<span>${seen ? 'Segna come visto di nuovo' : 'Segna come visto'}</span></button>`);
-		if (inWatchlist) {
+		if ((inWatchlist || seen) && !isSeries) buttons.push(`<button class="button secondary mark-seen" data-movie-id="${escapeHtml(movie.id)}" type="button">${icon('task_alt')}<span>${seen ? 'Segna come visto di nuovo' : 'Segna come visto'}</span></button>`);
+		if (inWatchlist || ongoing) {
 			buttons.push(isScheduled(movie.id)
 				? `<p class="movie-info-scheduled">${icon('movie')}<span>Nella prossima serata</span></p>`
 				: `<button class="button secondary movie-info-schedule" type="button" data-schedule-movie="${escapeHtml(movie.id)}">${icon('movie')}<span>Aggiungi alla prossima serata</span></button>`);

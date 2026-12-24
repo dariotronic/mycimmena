@@ -83,6 +83,8 @@ const cleanText = (value, max) => String(value ?? '').trim().slice(0, max) || nu
 const SCOPES = ['episodes', 'season', 'series'];
 // Etichetta di una nota spostata nella nota della serie (simplifySeries).
 const noteLabel = (viewing, seasons) => (viewing.scope === 'episodes' ? formatEpisodes(viewing.episodes, seasons) || 'Episodi' : viewing.scope === 'season' ? `Stagione ${viewing.season}` : 'La serie');
+// Un titolo del catalogo è una serie: dal tipo della ricerca o da quello di OMDb (come viewMovie in app-data.js).
+const isSeriesMovie = movie => (movie?.type || movie?.details?.type) === 'series';
 const positiveInt = value => (Number.isInteger(Number(value)) && Number(value) >= 1 ? Number(value) : null);
 
 // Visione pronta da salvare, con i controlli che il server del sito faceva sulle recensioni.
@@ -254,23 +256,66 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	}
 
 	// Dopo un episodio segnato la serie passa "in corso" (anche se era finita e sono arrivate stagioni nuove: se con
-	// questo è finita davvero, la scheda la segna "Finita" subito dopo, series-ui.js) ed esce dalla watchlist e dalla
-	// serata in programma.
-	async function startWatching({ movies, series, watchlist, kv }, movieId) {
+	// questo è finita davvero, la scheda la segna "Finita" subito dopo, series-ui.js) ed esce dalla watchlist. Dalla
+	// serata in programma no: una serie in corso può stare in una serata (la prossima puntata), e a fine serata si dice
+	// quali episodi si sono visti (completePlanned).
+	async function startWatching({ movies, series, watchlist }, movieId) {
 		const stamp = new Date().toISOString();
 		const record = await currentSeries(series, movieId) || { movieId, round: 1, startedAt: stamp };
 		const nextRecord = { ...record, status: 'watching', round: record.round || 1, updatedAt: stamp };
 		await request(series.put(nextRecord));
 		await keepHype({ movies, watchlist }, movieId);
 		await request(watchlist.delete(movieId));
-		const planned = await getKv(kv, 'planned');
-		if (planned?.movieIds?.includes(movieId)) await putKv(kv, 'planned', { ...planned, movieIds: planned.movieIds.filter(id => id !== movieId) });
 		return nextRecord;
 	}
+
+	// Una serie in corso o in pausa: fuori dalla watchlist, ma la si può mettere in una serata.
+	const isOngoing = record => ['watching', 'paused'].includes(record?.status);
 
 	// Visioni degli episodi di una serie (di tutte le volte che la si è vista).
 	async function episodeSessions(viewings, movieId) {
 		return (await request(viewings.index('movieId').getAll(movieId))).filter(viewing => viewing.scope === 'episodes');
+	}
+
+	// Le visioni degli episodi, una per episodio, in una transazione già aperta. Gli episodi già segnati si saltano.
+	// Dove e con chi: quelli dati (la serata), altrimenti quelli dell'ultimo episodio della serie che li ha (si
+	// cambiano dal giorno, nel diario).
+	async function addEpisodeViewings({ viewings }, movieId, list, { date, place, withWhom }) {
+		const sessions = await episodeSessions(viewings, movieId);
+		const watched = new Set(sessions.flatMap(viewing => (viewing.episodes || []).map(({ s, e }) => `${s}-${e}`)));
+		const last = place === undefined && withWhom === undefined
+			? sessions.filter(viewing => viewing.place || viewing.withWhom)
+				.sort((first, second) => String(second.date).localeCompare(String(first.date)) || String(second.updatedAt || '').localeCompare(String(first.updatedAt || '')))[0]
+			: null;
+		const created = [];
+		for (const episode of list) {
+			if (watched.has(`${episode.s}-${episode.e}`)) continue;
+			const viewing = normalizeViewing({ movieId, date, place: last ? last.place : place, withWhom: last ? last.withWhom : withWhom, scope: 'episodes', episodes: [episode] });
+			await request(viewings.put(viewing));
+			created.push(viewing);
+		}
+		return created;
+	}
+
+	// Una visione "da film" di una serie (le serate fino alla 1.1 le salvavano così, senza dire quali episodi) lascia
+	// il posto agli episodi: il voto diventa il voto alla serie, se non ne ha già uno, e la nota finisce in fondo alla
+	// nota della serie. Poi la visione si cancella.
+	async function absorbSeriesViewing({ viewings, series }, viewing, seasons) {
+		const own = await request(viewings.index('movieId').getAll(viewing.movieId));
+		const hasRating = viewing.rating !== null && viewing.rating !== undefined;
+		if (hasRating && !own.some(item => item.scope === 'series' && item.rating !== null && item.rating !== undefined)) {
+			await request(viewings.put(normalizeViewing({ movieId: viewing.movieId, date: viewing.date, scope: 'series', rating: viewing.rating })));
+		}
+		const note = sanitizeNotes(String(viewing.notes || ''));
+		if (note.text.trim()) {
+			const record = await currentSeries(series, viewing.movieId) || { movieId: viewing.movieId, status: null, startedAt: null, notes: '' };
+			const current = String(record.notes || '');
+			if (!current.includes(note.html)) {
+				const added = `<p><strong>${escapeText(noteLabel(viewing, seasons) || 'La serie')}</strong> · ${escapeText(italianDate(viewing.date))}</p>${note.html}`;
+				await request(series.put({ ...record, notes: sanitizeNotes(current + added).html, updatedAt: nowIso() }));
+			}
+		}
+		await request(viewings.delete(viewing.id));
 	}
 
 	// Segna episodi visti in una data: ognuno diventa una visione a sé nel diario (data, dove, con chi; voto e note
@@ -279,22 +324,29 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 		if (!DATE.test(String(date || ''))) throw new Error('Data non valida.');
 		const list = normalizeEpisodes(episodes);
 		if (!list.length) throw new Error('Nessun episodio da segnare.');
-		return transaction(['movies', 'viewings', 'series', 'watchlist', 'kv'], 'readwrite', async ({ movies, viewings, series, watchlist, kv }) => {
+		return transaction(['movies', 'viewings', 'series', 'watchlist'], 'readwrite', async ({ movies, viewings, series, watchlist }) => {
 			if (!(await request(movies.get(movieId)))) throw new Error('Titolo sconosciuto.');
-			const sessions = await episodeSessions(viewings, movieId);
-			const watched = new Set(sessions.flatMap(viewing => (viewing.episodes || []).map(({ s, e }) => `${s}-${e}`)));
-			// Dove e con chi: quelli dell'ultimo episodio della serie che li ha (si cambiano dal giorno, nel diario).
-			const last = sessions.filter(viewing => viewing.place || viewing.withWhom)
-				.sort((first, second) => String(second.date).localeCompare(String(first.date)) || String(second.updatedAt || '').localeCompare(String(first.updatedAt || '')))[0];
-			const created = [];
-			for (const episode of list) {
-				if (watched.has(`${episode.s}-${episode.e}`)) continue;
-				const viewing = normalizeViewing({ movieId, date, place: last?.place, withWhom: last?.withWhom, scope: 'episodes', episodes: [episode] });
-				await request(viewings.put(viewing));
-				created.push(viewing);
-			}
-			const record = await startWatching({ movies, series, watchlist, kv }, movieId);
+			const created = await addEpisodeViewings({ viewings }, movieId, list, { date });
+			const record = await startWatching({ movies, series, watchlist }, movieId);
 			return { viewings: created, series: record };
+		});
+	}
+
+	// "Quali episodi?" su una visione "da film" di una serie (nel diario): gli episodi scelti entrano con la sua data,
+	// dove e con chi; la visione lascia il posto a loro (absorbSeriesViewing). Senza episodi resta solo il voto o la nota.
+	async function resolveSeriesViewing(viewingId, episodes) {
+		const list = normalizeEpisodes(episodes);
+		return transaction(['movies', 'viewings', 'series', 'watchlist'], 'readwrite', async ({ movies, viewings, series, watchlist }) => {
+			const viewing = await request(viewings.get(viewingId));
+			if (!viewing) throw new Error('Questa visione non esiste più.');
+			const movie = await request(movies.get(viewing.movieId));
+			if (!movie) throw new Error('Titolo sconosciuto.');
+			const created = list.length
+				? await addEpisodeViewings({ viewings }, viewing.movieId, list, { date: viewing.date, place: viewing.place, withWhom: viewing.withWhom })
+				: [];
+			await absorbSeriesViewing({ viewings, series }, viewing, movie.seasons);
+			if (list.length) await startWatching({ movies, series, watchlist }, viewing.movieId);
+			return created;
 		});
 	}
 
@@ -395,6 +447,15 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 				byMovie.get(viewing.movieId).push(viewing);
 			}
 			let changed = 0;
+			// Visioni "da film" di una serie (serate fino alla 1.1) in un giorno in cui ci sono anche i suoi episodi: sono
+			// un doppione, e lasciano il posto agli episodi. Quelle da sole restano, e il diario chiede quali episodi erano.
+			for (const viewing of await request(viewings.getAll())) {
+				if (viewing.scope) continue;
+				const movie = await request(movies.get(viewing.movieId));
+				if (!isSeriesMovie(movie) || !(byMovie.get(viewing.movieId) || []).some(item => item.scope === 'episodes' && item.date === viewing.date)) continue;
+				await absorbSeriesViewing({ viewings, series }, viewing, movie.seasons);
+				changed += 1;
+			}
 			for (const [movieId, list] of byMovie) {
 				const movie = await request(movies.get(movieId));
 				const notes = [];
@@ -484,12 +545,14 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 		});
 	}
 
-	// Serata in programma: data e luogo facoltativi, titoli presi dalla watchlist in ordine.
+	// Serata in programma: data e luogo facoltativi, titoli in ordine presi dalla watchlist o tra le serie in corso.
 	async function savePlanned({ date = null, place = null, movieIds = [] }) {
 		if (date !== null && !DATE.test(String(date))) throw new Error('Data della serata non valida.');
 		const ids = [...new Set(movieIds)].filter(id => IMDB_ID.test(id));
-		return transaction(['watchlist', 'kv'], 'readwrite', async ({ watchlist, kv }) => {
-			for (const id of ids) if (!(await request(watchlist.get(id)))) throw new Error('Un titolo della serata non è più nella watchlist.');
+		return transaction(['watchlist', 'series', 'kv'], 'readwrite', async ({ watchlist, series, kv }) => {
+			for (const id of ids) {
+				if (!(await request(watchlist.get(id))) && !isOngoing(await currentSeries(series, id))) throw new Error('Un titolo della serata non è più nella watchlist.');
+			}
 			const planned = { date: date || null, place: cleanText(place, 120), movieIds: ids, updatedAt: nowIso() };
 			await putKv(kv, 'planned', planned);
 			return planned;
@@ -500,16 +563,31 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 		await transaction('kv', 'readwrite', ({ kv }) => request(kv.delete('planned')));
 	}
 
-	// Fine della serata: ogni titolo diventa una visione nel diario (senza voto, si aggiunge dopo) ed esce dalla
-	// watchlist; la serata si cancella. Tutto in una transazione: o va tutto, o niente.
-	async function completePlanned(fallbackDate) {
-		return transaction(['movies', 'watchlist', 'viewings', 'kv'], 'readwrite', async ({ movies, watchlist, viewings, kv }) => {
+	// Data con cui una serata va nel diario: la sua, o oggi se è segnata come vista in anticipo (non si è visto niente
+	// nel futuro) o non ne ha una.
+	const plannedDate = (planned, fallbackDate) => (planned?.date && planned.date < fallbackDate ? planned.date : fallbackDate);
+
+	// Fine della serata. Ogni film diventa una visione nel diario (senza voto, si aggiunge dopo) ed esce dalla
+	// watchlist. Le serie no: `episodes` dice, per ognuna, quali episodi si sono visti (movieId → [{ s, e }]); quelli
+	// entrano nel diario con la data e il luogo della serata, e una serie senza episodi resta dov'era (watchlist o
+	// "Stai guardando"). La serata si cancella. Tutto in una transazione: o va tutto, o niente.
+	async function completePlanned(fallbackDate, { episodes = {} } = {}) {
+		return transaction(['movies', 'watchlist', 'viewings', 'series', 'kv'], 'readwrite', async ({ movies, watchlist, viewings, series, kv }) => {
 			const planned = await getKv(kv, 'planned');
 			if (!planned) throw new Error('Non c’è una serata in programma.');
-			// Una serata segnata come vista in anticipo va nel diario con la data di oggi: non si è visto niente nel futuro.
-			const date = planned.date && planned.date < fallbackDate ? planned.date : fallbackDate;
+			const date = plannedDate(planned, fallbackDate);
 			const created = [];
+			const seriesDone = [];
 			for (const movieId of planned.movieIds) {
+				const movie = await request(movies.get(movieId));
+				if (isSeriesMovie(movie)) {
+					const list = normalizeEpisodes(episodes[movieId]);
+					if (!list.length) continue;
+					created.push(...await addEpisodeViewings({ viewings }, movieId, list, { date, place: planned.place, withWhom: null }));
+					await startWatching({ movies, series, watchlist }, movieId);
+					seriesDone.push({ movieId, episodes: list });
+					continue;
+				}
 				const viewing = normalizeViewing({ movieId, date, place: planned.place });
 				await request(viewings.put(viewing));
 				await keepHype({ movies, watchlist }, movieId);
@@ -517,7 +595,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 				created.push(viewing);
 			}
 			await request(kv.delete('planned'));
-			return created;
+			return { viewings: created, series: seriesDone, date };
 		});
 	}
 
@@ -529,7 +607,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 		await transaction(['movies', 'viewings', 'watchlist', 'kv', 'series'], 'readwrite', async ({ movies, viewings, watchlist, kv, series }) => {
 			if (!(await request(movies.get(viewing.movieId)))) throw new Error('Titolo sconosciuto: aggiungilo prima dalla ricerca.');
 			await request(viewings.put(viewing));
-			if (viewing.scope === 'episodes') return void await startWatching({ movies, series, watchlist, kv }, viewing.movieId);
+			if (viewing.scope === 'episodes') return void await startWatching({ movies, series, watchlist }, viewing.movieId);
 			await keepHype({ movies, watchlist }, viewing.movieId);
 			if (!remove) return;
 			await request(watchlist.delete(viewing.movieId));
@@ -712,7 +790,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	}
 
 	return {
-		open, close, loadAll, updateKv, saveMovie, saveDetails, saveSeasons, markEpisodes, unmarkEpisodes, updateEpisodeDay, setSeriesVote, setSeriesNote, setSeriesStatus, simplifySeries, addToWatchlist, removeFromWatchlist, setHype, savePlanned, clearPlanned, completePlanned,
+		open, close, loadAll, updateKv, saveMovie, saveDetails, saveSeasons, markEpisodes, resolveSeriesViewing, unmarkEpisodes, updateEpisodeDay, setSeriesVote, setSeriesNote, setSeriesStatus, simplifySeries, addToWatchlist, removeFromWatchlist, setHype, savePlanned, clearPlanned, completePlanned,
 		addViewing, updateViewing, deleteViewing, getPoster, savePoster, posterIds, requestPersistence, importViewings, getImportJob, saveImportJob, clearImportJob, exportData, restoreData, STORES
 	};
 }

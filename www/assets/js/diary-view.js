@@ -59,7 +59,7 @@ export const imdbRating = movie => {
 export function unratedViewings(viewings) {
 	const rated = new Set((viewings || []).filter(hasRating).map(viewing => viewing.movieId));
 	const seen = new Set();
-	return (viewings || []).filter(viewing => !viewing.scope && !rated.has(viewing.movieId) && !seen.has(viewing.movieId) && seen.add(viewing.movieId));
+	return (viewings || []).filter(viewing => !viewing.scope && !viewing.needsEpisodes && !rated.has(viewing.movieId) && !seen.has(viewing.movieId) && seen.add(viewing.movieId));
 }
 
 // In cima a un modulo riaperto con la sua bozza, e i pulsanti in fondo (visione, giorno di episodi, nota della serie).
@@ -368,6 +368,10 @@ export function createDiaryViews(context) {
 	// La penna di una visione: "+" del voto se non ne ha, matita se ne ha uno; un pallino se c'è una bozza non salvata.
 	function editButton(viewing) {
 		const { movie } = viewing;
+		// Una serie vista "come un film": prima di tutto, quali episodi (episode-picker.js).
+		if (viewing.needsEpisodes) {
+			return `<button class="icon-button small resolve-episodes" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${escapeHtml(`Quali episodi di ${movie.title} hai visto il ${formatDate(viewing.date)}?`)}" title="Quali episodi?">${icon('playlist_add_check')}</button>`;
+		}
 		const draft = hasViewingDraft(viewing.id);
 		const rated = hasRating(viewing);
 		const label = `${rated ? 'Modifica la visione' : 'Vota la visione'} di ${movie.title} del ${formatDate(viewing.date)}${draft ? ' (bozza non salvata)' : ''}`;

@@ -10,7 +10,7 @@ import { createDiaryViews, unratedViewings } from './diary-view.js';
 import { createSettingsViews } from './settings-view.js';
 import { isBirthday } from './profile.js';
 import { renderWatchingRow } from './series-ui.js';
-import { episodesSummary } from './series.js';
+import { episodesSummary, formatEpisode } from './series.js';
 import { soundEnabled } from './slot-sounds.js';
 
 export { catCell, catCells };
@@ -59,6 +59,14 @@ export function createViews(context) {
 	}
 	const diaryViews = createDiaryViews({ ...context, moviePosterButton });
 	const settingsViews = createSettingsViews(context);
+
+	// Una serie nella serata: da quale episodio si riprende (o che si comincia).
+	function seriesNextLine(movie) {
+		if (movie.type !== 'series') return '';
+		const { next, seen } = getData().seriesOf?.(movie.id) || {};
+		if (!next) return '';
+		return `<p class="meeting-series-next">${escapeHtml(seen ? `Si riprende da ${formatEpisode(next)}` : `Si comincia da ${formatEpisode(next)}`)}</p>`;
+	}
 
 	// Home: la prossima serata sul palco scuro, e sotto cosa c'è da vedere e da votare. La serata si modifica qui (matita):
 	// data e luogo diventano campi, ogni titolo ha la croce per toglierlo. La bozza sta in meeting.js (getMeetingDraft),
@@ -119,6 +127,7 @@ export function createViews(context) {
 							</h2>
 						`)}
 						${movieDetails(movie)}
+						${seriesNextLine(movie)}
 					</div>
 				</article>
 			`).join('')
@@ -313,6 +322,7 @@ export function createViews(context) {
 				<div class="home-film-copy">
 					<h3 class="meeting-film-title">${escapeHtml(movieName(movie))}</h3>
 					${movieDetails(movie)}
+					${seriesNextLine(movie)}
 				</div>
 				<button class="icon-button home-film-remove remove-scheduled-movie" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="Togli ${escapeHtml(movie.title)} dalla serata" title="Togli dalla serata">
 					${icon('close')}

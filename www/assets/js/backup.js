@@ -106,7 +106,8 @@ export function parseBackup(raw) {
 		startedAt: stamp(record.startedAt),
 		updatedAt: stamp(record.updatedAt)
 	});
-	const watchlistIds = new Set(watchlist.map(entry => entry.movieId));
+	// Nella serata: titoli della watchlist e serie in corso o in pausa (store.js, savePlanned).
+	const watchlistIds = new Set([...watchlist.map(entry => entry.movieId), ...series.filter(record => ['watching', 'paused'].includes(record.status)).map(record => record.movieId)]);
 	const planned = source.planned && typeof source.planned === 'object' ? {
 		date: DATE.test(String(source.planned.date || '')) ? source.planned.date : null,
 		place: text(source.planned.place, 120),

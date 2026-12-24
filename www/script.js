@@ -24,6 +24,8 @@ import { createUndo } from './assets/js/undo.js';
 import { createDiary } from './assets/js/diary.js';
 import { createRandomizer } from './assets/js/randomizer.js';
 import { createMeeting } from './assets/js/meeting.js';
+import { createEpisodePicker, eveningIntro } from './assets/js/episode-picker.js';
+import { completedBy, formatEpisodes } from './assets/js/series.js';
 import { createWatchlist } from './assets/js/watchlist.js';
 import { createSearch } from './assets/js/search.js';
 import { initBackButton } from './assets/js/back-button.js';
@@ -138,13 +140,45 @@ const viewRenderer = createViews({
 	today
 });
 const { runUndoable, flushUndoable } = createUndo({ render });
+// "Quanti episodi avete visto?" (fine serata e diario): le stagioni che mancano si scaricano e si rileggono i dati.
+const episodePicker = createEpisodePicker({
+	getData,
+	loadSeasons: movieId => details.ensureSeasons(movieId, 'all').catch(() => {}).then(() => loadData())
+});
+// Una serie vista "come un film" (serate fino alla 1.1): quali episodi erano. Con zero resta solo voto o nota.
+async function resolveSeriesViewing(viewingId) {
+	const viewing = getData().viewings.find(item => item.id === viewingId);
+	if (!viewing) return;
+	const { movie } = viewing;
+	const info = getData().seriesOf(movie.id);
+	const picked = await episodePicker.open({
+		heading: 'Quali episodi?',
+		intro: eveningIntro({ date: viewing.date, place: viewing.place, films: [] }),
+		series: [{ movie, ongoing: ['watching', 'paused'].includes(info.status) }],
+		date: viewing.date,
+		submitText: 'Salva',
+		zeroText: 'Nessuno: la visione esce dal diario (voto e nota passano alla serie).'
+	});
+	if (!picked) return;
+	const episodes = picked[movie.id] || [];
+	try {
+		await store.resolveSeriesViewing(viewingId, episodes);
+		const before = info;
+		if (episodes.length && before.seasons && completedBy(before.seasons, before.watched, episodes).series) await store.setSeriesStatus(movie.id, 'finished');
+		await refresh();
+		showToast(episodes.length ? 'episodesMarked' : 'viewingDeleted', { label: formatEpisodes(episodes, info.seasons) });
+	} catch (error) {
+		showErrorToast(error);
+	}
+}
 const diary = createDiary({
 	app,
 	store,
 	getData,
 	viewRenderer,
 	askConfirmation,
-	refresh
+	refresh,
+	resolveEpisodes: resolveSeriesViewing
 });
 const statsPage = createStatsPage({ getData, getToday: today });
 const seriesUi = createSeriesUi({ app, store, details, getData, refresh, askConfirmation, refreshMovieInfo, renderEditor: options => viewRenderer.richEditor(options), openDay: target => diary.openEpisodeDay(target) });
@@ -201,7 +235,7 @@ const randomizer = createRandomizer({
 	selectableMovies: () => meetingActions.selectableMovies(),
 	scheduleMovie: movieId => meetingActions.scheduleMovie(movieId)
 });
-const meetingActions = createMeeting({ store, getData, render, loadData, askConfirmation, runUndoable, flushUndoable, clearSelectedMovie: randomizer.clearSelectedMovie, onPlannedSaved: () => getData().upcoming?.date && askNotifications() });
+const meetingActions = createMeeting({ store, getData, render, loadData, askConfirmation, runUndoable, flushUndoable, clearSelectedMovie: randomizer.clearSelectedMovie, pickEpisodes: options => episodePicker.open(options), onPlannedSaved: () => getData().upcoming?.date && askNotifications() });
 const watchlist = createWatchlist({
 	getData,
 	viewRenderer,

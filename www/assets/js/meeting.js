@@ -2,11 +2,14 @@
 // serata conclusa ("Com'è andata?") e cancellazione. Tutto sul telefono con store.js; dopo ogni modifica si rileggono i
 // dati (loadData) e si ridisegna.
 import { meetingMovies, today } from './domain.js';
+import { completedBy } from './series.js';
+import { eveningIntro } from './episode-picker.js';
 import { showErrorToast, showToast } from './toasts.js';
 import { bindDatePickers } from './date-picker.js';
 
 // onPlannedSaved: dopo il salvataggio di una serata (per chiedere il permesso delle notifiche, notifications.js).
-export function createMeeting({ store, getData, render, loadData, askConfirmation, runUndoable, flushUndoable, clearSelectedMovie, onPlannedSaved = () => {} }) {
+// pickEpisodes: il selettore "Quanti episodi avete visto?" (episode-picker.js), per le serie della serata.
+export function createMeeting({ store, getData, render, loadData, askConfirmation, runUndoable, flushUndoable, clearSelectedMovie, pickEpisodes, onPlannedSaved = () => {} }) {
 	const scheduledMovieIds = () => new Set(meetingMovies(getData().upcoming).map(movie => movie.id));
 	const selectableMovies = () => {
 		const scheduled = scheduledMovieIds();
@@ -83,18 +86,45 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 		});
 	}
 
-	// La serata è andata: i titoli entrano nel diario (con data e luogo della serata) ed escono dalla watchlist.
+	// La serata è andata: i film entrano nel diario (con data e luogo della serata) ed escono dalla watchlist. Per le
+	// serie si chiede quanti episodi si sono visti: entrano quelli, e una serie con zero episodi resta dov'era.
 	async function completeMeeting() {
-		const count = meetingMovies(getData().upcoming).length;
-		const message = `${count === 1 ? 'Il titolo va nel diario ed esce' : `I ${count} titoli vanno nel diario ed escono`} dalla watchlist.${draft ? ' Le modifiche non ancora salvate non vengono incluse.' : ''}`;
-		if (!count || !(await askConfirmation(message, { title: 'Serata vista?', submitText: 'Segna come vista' }))) return;
+		const meeting = getData().upcoming;
+		const movies = meetingMovies(meeting);
+		if (!movies.length) return;
+		const series = movies.filter(movie => movie.type === 'series');
+		const films = movies.filter(movie => movie.type !== 'series');
+		// La data con cui la serata va nel diario: la sua, o oggi se è segnata come vista in anticipo (store.js).
+		const date = meeting.date && meeting.date < today() ? meeting.date : today();
+		let episodes = {};
+		if (series.length) {
+			episodes = await pickEpisodes({
+				heading: 'Com’è andata?',
+				intro: eveningIntro({ date, place: meeting.place, films }) + (draft ? '<p class="help-text">Le modifiche non ancora salvate non vengono incluse.</p>' : ''),
+				series: series.map(movie => ({ movie, ongoing: ['watching', 'paused'].includes(getData().seriesOf(movie.id).status) })),
+				date,
+				submitText: 'Segna come vista'
+			});
+			if (!episodes) return;
+		} else {
+			const count = films.length;
+			const message = `${count === 1 ? 'Il titolo va nel diario ed esce' : `I ${count} titoli vanno nel diario ed escono`} dalla watchlist.${draft ? ' Le modifiche non ancora salvate non vengono incluse.' : ''}`;
+			if (!(await askConfirmation(message, { title: 'Serata vista?', submitText: 'Segna come vista' }))) return;
+		}
+		// Prima di salvare: per capire quali serie finiscono con questi episodi.
+		const before = new Map(series.map(movie => [movie.id, getData().seriesOf(movie.id)]));
 		try {
 			await flushUndoable();
-			await store.completePlanned(today());
+			const result = await store.completePlanned(today(), { episodes });
+			// Con l'ultimo episodio la serie è "Completata", come dalla sua scheda (series-ui.js).
+			for (const { movieId, episodes: added } of result.series) {
+				const info = before.get(movieId);
+				if (info?.seasons && completedBy(info.seasons, info.watched, added).series) await store.setSeriesStatus(movieId, 'finished');
+			}
 			draft = null;
 			await loadData();
 			renderFromTop();
-			showToast('meetingCompleted', { count });
+			showToast('meetingCompleted', { count: films.length + result.series.length, films: films.length, episodes: result.series.reduce((sum, item) => sum + item.episodes.length, 0) });
 		} catch (error) {
 			showErrorToast(error);
 		}
@@ -114,8 +144,10 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 		}
 	}
 
+	// Dalla watchlist, o una serie in corso o in pausa (dalla sua scheda): la prossima puntata.
 	async function scheduleMovie(movieId) {
-		const movie = getData().movies.find(item => item.id === movieId);
+		const movie = getData().movies.find(item => item.id === movieId)
+			|| (['watching', 'paused'].includes(getData().seriesOf(movieId)?.status) ? getData().movieById(movieId) : null);
 		if (!movie || scheduledMovieIds().has(movieId)) return;
 		// Come nel salvataggio: altrimenti un titolo tolto e subito rimesso sparirebbe di nuovo, senza notifica.
 		await flushUndoable();

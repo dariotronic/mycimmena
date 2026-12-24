@@ -11,7 +11,8 @@ import { showErrorToast, showToast } from './toasts.js';
 import { applyReviewFormat, handleRatingKeydown, handleRatingPointerDown, handleReviewInput, reviewTextLength, updateReviewCounter, updateReviewRating } from './review-editor.js';
 
 // Gli episodi delle serie non hanno un modulo loro: un giorno di episodi si apre con openEpisodeDay (data, dove, con chi).
-export function createDiary({ app, store, getData, viewRenderer, askConfirmation, refresh }) {
+// resolveEpisodes(viewingId): "Quali episodi?" su una serie vista "come un film" (script.js, episode-picker.js).
+export function createDiary({ app, store, getData, viewRenderer, askConfirmation, refresh, resolveEpisodes = () => {} }) {
 	const dialog = document.getElementById('viewing-dialog');
 	const dialogTitle = document.getElementById('viewing-dialog-title');
 	const dialogBody = document.getElementById('viewing-dialog-body');
@@ -305,9 +306,10 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 	// "Segna come visto" (scheda e menu ⋮), il voto e la penna (diario, Home, "I miei voti"): un solo ascoltatore per
 	// tutta l'app, così funziona anche sulle righe ridisegnate. La scheda resta aperta sotto il foglio.
 	document.addEventListener('click', event => {
-		const target = event.target.closest?.('.mark-seen, .viewing-edit, .viewing-read, .diary-day-edit');
+		const target = event.target.closest?.('.mark-seen, .viewing-edit, .viewing-read, .diary-day-edit, .resolve-episodes');
 		if (!target || !(app.contains(target) || target.closest('#movie-info-dialog'))) return;
-		if (target.matches('.mark-seen')) openViewingForm({ movieId: target.dataset.movieId });
+		if (target.matches('.resolve-episodes')) resolveEpisodes(target.dataset.viewingId);
+		else if (target.matches('.mark-seen')) openViewingForm({ movieId: target.dataset.movieId });
 		else if (target.matches('.viewing-edit')) openViewingForm({ viewingId: target.dataset.viewingId });
 		else if (target.matches('.viewing-read')) openViewingRead(target.dataset.viewingId);
 		else openEpisodeDay({ movieId: target.dataset.movieId, date: target.dataset.date });

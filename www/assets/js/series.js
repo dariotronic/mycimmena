@@ -136,6 +136,12 @@ export function progress(seasons, watched) {
 	return { seen, total: list.length, remaining: list.length - seen };
 }
 
+// I prossimi `count` episodi non ancora visti, in ordine (la fine di una serata: "quanti episodi avete visto?").
+export function nextEpisodes(seasons, watched, count) {
+	if (!(count > 0)) return [];
+	return allEpisodes(seasons).filter(episode => !watched.has(episodeKey(episode))).slice(0, count);
+}
+
 // Episodi da segnare con "Segna fino a qui": quelli prima di `target` (compreso) non ancora visti.
 export function episodesUpTo(seasons, watched, target) {
 	return allEpisodes(seasons).filter(episode => compareEpisodes(episode, target) <= 0 && !watched.has(episodeKey(episode)));

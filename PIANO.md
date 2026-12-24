@@ -245,6 +245,12 @@ seasons: {
 - **Riguardarla:** "Ricomincia da capo" apre un nuovo giro (`round` + 1); il giro precedente resta nel diario.
 - In Home e in testa alla Watchlist, una fila **"Stai guardando"** con le serie in corso, la locandina, "S2·E4 · 18 episodi rimasti" e il pulsante per segnare il prossimo.
 
+### Serie e serate (2.0)
+Film e serie stanno nella stessa app ma si guardano in modo diverso: un film si vede una volta e si vota, una serie si vede a puntate e si vota a stagioni. Le regole per tenerle insieme:
+- **Nella serata** può andare un titolo della watchlist o una **serie in corso o in pausa** (che dopo il primo episodio non è più in watchlist): si aggiunge dalla scheda. In Home la serata dice da quale episodio si riprende o si comincia. Segnare episodi dalla scheda non toglie la serie dalla serata.
+- **A fine serata** ("Com'è andata?" → "Segna come vista") i film vanno nel diario come sempre; per ogni serie l'app chiede **quanti episodi** avete visto, partendo dal primo non visto e proseguendo in ordine anche nella stagione dopo (episode-picker.js). Gli episodi entrano con la data e il luogo della serata e la serie passa "In corso" (o "Completata", con l'ultimo). Con **zero** episodi la serie resta dov'era, watchlist o "Stai guardando". Se quel giorno c'erano già episodi segnati, l'app lo dice e propone zero. Episodi sparsi o fuori ordine si segnano dalla scheda.
+- **Una serie non diventa mai una visione "da film"** (senza episodi). Quelle salvate dalle serate fino alla 1.1 si sistemano così: se lo stesso giorno ci sono episodi della serie, all'avvio lasciano il posto a loro; altrimenti il diario le mostra come "Episodi da indicare", con un pulsante che apre lo stesso selettore. In entrambi i casi il voto diventa il voto alla serie (se non ne ha già uno) e la nota va nella nota della serie.
+
 ### Voti delle serie
 - Ogni sessione nel diario può avere un voto facoltativo, che vale per gli episodi di quella sessione (`scope: 'episodes'`).
 - Alla fine di una stagione l'app propone un voto alla stagione (`scope: 'season'`); alla fine della serie un voto complessivo (`scope: 'series'`). Si possono sempre saltare.

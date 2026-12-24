@@ -188,7 +188,7 @@ test('wires the diary, search, posters and evening to the local store', () => {
 	assert.match(script, /store\.requestPersistence\(\);/);
 	assert.match(read('../www/assets/js/search.js'), /await searchImdb\(query\)/);
 	const meeting = read('../www/assets/js/meeting.js');
-	for (const call of ['store.savePlanned(', 'store.completePlanned(today())', 'store.clearPlanned()']) assert.ok(meeting.includes(call), call);
+	for (const call of ['store.savePlanned(', 'store.completePlanned(today(), { episodes })', 'store.clearPlanned()']) assert.ok(meeting.includes(call), call);
 	const diary = read('../www/assets/js/diary.js');
 	for (const call of ['store.updateViewing(', 'store.addViewing(input, { removeFromWatchlist })', 'store.deleteViewing(']) assert.ok(diary.includes(call), call);
 	const index = read('../www/index.html');

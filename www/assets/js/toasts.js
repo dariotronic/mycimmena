@@ -20,7 +20,12 @@ export const TOASTS = {
 
 	// Serata in programma
 	meetingSaved: { enabled: true, message: ({ past }) => past ? 'Serata salvata: la data è passata, in Home trovi «Com’è andata?»' : 'Serata salvata' },
-	meetingCompleted: { enabled: true, message: ({ count }) => count === 1 ? 'Serata nel diario: ora puoi dare il voto' : 'Serata nel diario: ora puoi dare i voti' },
+	// Con le serie: solo episodi segnati (i voti vanno a stagioni e serie, nella scheda), o niente nel diario.
+	meetingCompleted: { enabled: true, message: ({ count, films = count, episodes = 0 }) => {
+		if (!count) return 'Serata chiusa: niente di nuovo nel diario';
+		if (!films) return episodes === 1 ? 'Serata nel diario: 1 episodio segnato' : `Serata nel diario: ${episodes} episodi segnati`;
+		return films === 1 ? 'Serata nel diario: ora puoi dare il voto' : 'Serata nel diario: ora puoi dare i voti';
+	} },
 	meetingCleared: { enabled: true, message: 'Serata rimossa' },
 	movieScheduled: { enabled: true, message: 'Aggiunto alla serata' },
 	movieUnscheduled: { enabled: true, message: 'Tolto dalla serata' },
