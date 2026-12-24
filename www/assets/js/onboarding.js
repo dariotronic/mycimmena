@@ -6,7 +6,7 @@ import { hydrateIcons, icon } from './icons.js';
 import { showErrorToast } from './toasts.js';
 import { bindKeySetup, renderKeySetup } from './key-setup.js';
 import { bindMoviePicker, renderMoviePicker } from './movie-picker.js';
-import { birthdayFields, COMPANY, LANGUAGES, PLACES, POPCORN, profileValues, SPECTATORS } from './profile.js';
+import { birthdayFields, LANGUAGES, POPCORN, profileValues, SPECTATORS } from './profile.js';
 import { FILE_ACCEPT, importHowTo } from './import-ui.js';
 
 export const STEPS = ['welcome', 'who', 'chat', 'cards', 'confirm', 'key', 'backup', 'import', 'end'];
@@ -167,14 +167,12 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		`),
 		chat: () => frame(`
 			<h1 tabindex="-1">Due chiacchiere</h1>
-			<p class="onboarding-lead">Tutto facoltativo. Le risposte su dove e con chi guardi riempiono già il diario.</p>
+			<p class="onboarding-lead">Tutto facoltativo, per conoscerci un po'.</p>
 			<form class="onboarding-form onboarding-chat" data-ob-form>
 				<div class="field full">
 					<span class="field-label">Il tuo film del cuore</span>
 					${renderMoviePicker(getData().favorite)}
 				</div>
-				<fieldset><legend>Dove guardi i film di solito?</legend>${chips('place', PLACES, profile().place)}</fieldset>
-				<fieldset><legend>Con chi?</legend>${chips('company', COMPANY, profile().company)}</fieldset>
 				<fieldset><legend>Popcorn: dolci o salati?</legend>${chips('popcorn', POPCORN, profile().popcorn)}</fieldset>
 				<fieldset><legend>Doppiato o sottotitoli?</legend>${chips('language', LANGUAGES, profile().language)}</fieldset>
 				<fieldset><legend>Che spettatore sei?</legend>${chips('spectator', SPECTATORS, profile().spectator)}</fieldset>

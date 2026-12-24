@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildAppData } from '../www/assets/js/app-data.js';
 import { contentType, escapeHtml, meetingMovies, movieName } from '../www/assets/js/domain.js';
-import { birthdayFromParts, birthdayMonthDay, diaryDefaults, flavourLine, isBirthday, profileValues } from '../www/assets/js/profile.js';
+import { birthdayFromParts, birthdayMonthDay, flavourLine, isBirthday, profileValues } from '../www/assets/js/profile.js';
 import { renderSeriesSection, renderWatchingRow } from '../www/assets/js/series-ui.js';
 import { customStructure } from '../www/assets/js/series.js';
 import { STEPS } from '../www/assets/js/onboarding.js';
@@ -44,9 +44,7 @@ function makeViews(data) {
 	});
 }
 
-test('turns onboarding answers into diary defaults, a flavour line and birthday wishes', () => {
-	assert.deepEqual(diaryDefaults(state.profile), { place: 'Divano', withWhom: 'la mia metà' });
-	assert.deepEqual(diaryDefaults({ company: 'solo' }), { place: '', withWhom: '' });
+test('turns onboarding answers into a flavour line and birthday wishes', () => {
 	assert.equal(flavourLine(state.profile), 'Purista della lingua originale · Commento tutto · 🍿');
 	assert.equal(flavourLine({}), '');
 	assert.equal(isBirthday('1990-11-22', '2026-11-22'), true);
@@ -118,11 +116,10 @@ test('keeps "I miei voti" for films only: series have everything in their card',
 	assert.deepEqual(data.viewings.map(viewing => viewing.label), ['Stagione 1', 'Voto alla serie', 'S1·E1–E2']);
 });
 
-test('proposes place and company from the onboarding for a new film viewing', () => {
+test('asks no place or company for a new film viewing, even with old onboarding answers', () => {
 	const data = buildAppData(state);
 	const film = makeViews(data).renderViewingForm({ movie: data.movieById('tt0084787') });
-	assert.match(film, /name="place" type="text" maxlength="120" value="Divano"/);
-	assert.match(film, /name="withWhom" type="text" maxlength="120" value="la mia metà"/);
+	assert.doesNotMatch(film, /name="place"|name="withWhom"|Divano|la mia metà/);
 	assert.doesNotMatch(film, /data-scope/);
 });
 

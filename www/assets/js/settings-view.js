@@ -3,7 +3,7 @@
 import { pageHeader } from './components.js';
 import { icon } from './icons.js';
 import { APP_VERSION, CREDIT_HANDLE, CREDIT_URL, REPO_URL } from './app-info.js';
-import { birthdayFields, birthdayMonthDay, COMPANY, flavourLine, LANGUAGES, PLACES, POPCORN, SPECTATORS } from './profile.js';
+import { birthdayFields, birthdayMonthDay, flavourLine, LANGUAGES, POPCORN, SPECTATORS } from './profile.js';
 import { renderMoviePicker } from './movie-picker.js';
 import { IMPORT_SOURCES } from './watchlist-import.js';
 
@@ -107,8 +107,6 @@ export function createSettingsViews(context) {
 							<span class="field-label">Film del cuore</span>
 							${renderMoviePicker(data.favorite)}
 						</div>
-						${selectField('place', 'Dove guardi di solito', PLACES, profile.place)}
-						${selectField('company', 'Con chi', COMPANY, profile.company)}
 						${selectField('popcorn', 'Popcorn', POPCORN, profile.popcorn)}
 						${selectField('language', 'Doppiato o sottotitoli', LANGUAGES, profile.language)}
 						${selectField('spectator', 'Che spettatore sei', SPECTATORS, profile.spectator)}

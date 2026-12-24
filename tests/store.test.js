@@ -45,10 +45,10 @@ test('saves the personal Hypometro from 0 to 5', async () => {
 test('plans an evening with watchlist titles and drops removed titles from it', async () => {
 	const store = freshStore();
 	await store.addToWatchlist([alien, thing]);
-	await store.savePlanned({ date: '2026-12-05', place: ' Divano ', movieIds: ['tt0078748', 'tt0084787', 'tt0078748'] });
+	await store.savePlanned({ date: '2026-12-05', movieIds: ['tt0078748', 'tt0084787', 'tt0078748'] });
 	let { planned } = await store.loadAll();
 	assert.deepEqual(planned.movieIds, ['tt0078748', 'tt0084787']);
-	assert.equal(planned.place, 'Divano');
+	assert.equal(planned.date, '2026-12-05');
 	await store.removeFromWatchlist('tt0084787');
 	({ planned } = await store.loadAll());
 	assert.deepEqual(planned.movieIds, ['tt0078748']);
@@ -61,15 +61,15 @@ test('plans an evening with watchlist titles and drops removed titles from it', 
 test('turns a finished evening into diary entries and empties it, all or nothing', async () => {
 	const store = freshStore();
 	await store.addToWatchlist([alien, thing]);
-	await store.savePlanned({ date: null, place: 'Cinema', movieIds: ['tt0078748', 'tt0084787'] });
+	await store.savePlanned({ date: null, movieIds: ['tt0078748', 'tt0084787'] });
 	const { viewings: created, date } = await store.completePlanned('2026-11-22');
 	assert.equal(created.length, 2);
 	assert.equal(date, '2026-11-22');
 	const state = await store.loadAll();
 	assert.equal(state.planned, null);
 	assert.deepEqual(state.watchlist, []);
-	assert.deepEqual(state.viewings.map(viewing => [viewing.movieId, viewing.date, viewing.place, viewing.rating]).sort(), [
-		['tt0078748', '2026-11-22', 'Cinema', null], ['tt0084787', '2026-11-22', 'Cinema', null]
+	assert.deepEqual(state.viewings.map(viewing => [viewing.movieId, viewing.date, viewing.rating]).sort(), [
+		['tt0078748', '2026-11-22', null], ['tt0084787', '2026-11-22', null]
 	]);
 	await assert.rejects(store.completePlanned('2026-11-22'), /Non c’è una serata/);
 });
@@ -101,7 +101,9 @@ test('validates viewings: date, half-step rating from ½ to 10, text limits', ()
 	assert.throws(() => normalizeViewing({ ...base, rating: 7.3 }), /mezza spipa/);
 	assert.throws(() => normalizeViewing({ ...base, rating: 0 }), /mezza spipa/);
 	assert.throws(() => normalizeViewing({ ...base, date: '' }), /data/);
-	assert.equal(normalizeViewing({ ...base, place: '   ' }).place, null);
+	// Dove e con chi non si chiedono più: senza valore non ci sono; quelli delle visioni vecchie restano.
+	assert.ok(!('place' in normalizeViewing({ ...base, place: '   ' })));
+	assert.ok(!('withWhom' in normalizeViewing(base)));
 	assert.equal(normalizeViewing({ ...base, place: 'x'.repeat(500) }).place.length, 120);
 	// Senza DOM le note restano solo testo, mai HTML attivo.
 	assert.equal(normalizeViewing({ ...base, notes: '<script>alert(1)</script><b>ok</b>' }).notes, '<p>alert(1) ok</p>');

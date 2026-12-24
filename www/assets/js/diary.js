@@ -10,7 +10,7 @@ import { clearDraft, flushDrafts, getDraft, inheritForm, queueDraft, rememberFor
 import { showErrorToast, showToast } from './toasts.js';
 import { applyReviewFormat, handleRatingKeydown, handleRatingPointerDown, handleReviewInput, reviewTextLength, updateReviewCounter, updateReviewRating } from './review-editor.js';
 
-// Gli episodi delle serie non hanno un modulo loro: un giorno di episodi si apre con openEpisodeDay (data, dove, con chi).
+// Gli episodi delle serie non hanno un modulo loro: un giorno di episodi si apre con openEpisodeDay (la data).
 // resolveEpisodes(viewingId): "Quali episodi?" su una serie vista "come un film" (script.js, episode-picker.js).
 export function createDiary({ app, store, getData, viewRenderer, askConfirmation, refresh, resolveEpisodes = () => {} }) {
 	const dialog = document.getElementById('viewing-dialog');
@@ -80,7 +80,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 		scrollToFirstEmpty(viewingForm());
 	}
 
-	// Un giorno di episodi di una serie: data, dove e con chi per tutti, o toglierli dal diario.
+	// Un giorno di episodi di una serie: la data per tutti, o toglierli dal diario.
 	function openEpisodeDay({ movieId, date }) {
 		const movie = findMovie(movieId);
 		const viewings = (getData().viewings || []).filter(item => item.movieId === movieId && item.scope === 'episodes' && item.date === date);
@@ -94,7 +94,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 		scrollBody(0);
 	}
 
-	// Una visione in sola lettura: data, dove, voto e note per intero. La matita passa al modulo, nello stesso foglio.
+	// Una visione in sola lettura: data, voto e note per intero. La matita passa al modulo, nello stesso foglio.
 	function openViewingRead(viewingId) {
 		const viewing = findViewing(viewingId);
 		if (!viewing) return;
@@ -118,8 +118,6 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 		document.activeElement?.blur?.();
 		const fields = [
 			[target.querySelector('.review-rating'), () => !target.querySelector('input[name="rating"]').value],
-			[target.querySelector('input[name="place"]'), element => !element.value.trim()],
-			[target.querySelector('input[name="withWhom"]'), element => !element.value.trim()],
 			[target.querySelector('.review-editor-wrap'), () => !reviewTextLength(target.querySelector('[data-review-editor]'))]
 		];
 		const empty = fields.findIndex(([element, isEmpty]) => element && isEmpty(element));
@@ -139,9 +137,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 		submit.disabled = true;
 		try {
 			await store.updateEpisodeDay(target.dataset.movieId, target.dataset.date, {
-				date: String(data.get('date') || ''),
-				place: String(data.get('place') || ''),
-				withWhom: String(data.get('withWhom') || '')
+				date: String(data.get('date') || '')
 			});
 			clearDraft(target.dataset.draftKey);
 			dialog.close();
@@ -178,8 +174,6 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 		const input = {
 			movieId: target.dataset.reviewForm,
 			date: String(data.get('date') || ''),
-			place: String(data.get('place') || ''),
-			withWhom: String(data.get('withWhom') || ''),
 			rating: String(data.get('rating') || ''),
 			notes: editor.innerHTML
 		};

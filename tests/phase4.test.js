@@ -77,7 +77,7 @@ test('plans the birthday wishes and the evening reminder at 9', () => {
 	const list = plannedNotifications(data, now);
 	assert.deepEqual(list.map(item => [item.id, item.title, item.body, item.at.getTime()]), [
 		[NOTIFICATION_IDS.birthday, '🎂 Buon compleanno, Dario!', 'Per festeggiare: The Thing (1982)?', new Date(2026, 11, 25, 9, 0).getTime()],
-		[NOTIFICATION_IDS.evening, '🍿 Stasera: Alien, Aliens e altri 1', 'Serata in programma: Divano.', new Date(2026, 10, 28, 9, 0).getTime()]
+		[NOTIFICATION_IDS.evening, '🍿 Stasera: Alien, Aliens e altri 1', 'C’è una serata in programma.', new Date(2026, 10, 28, 9, 0).getTime()]
 	]);
 	assert.equal(plannedNotifications({ ...data, settings: { notifyBirthday: false, notifyEvening: false } }, now).length, 0);
 	assert.equal(plannedNotifications({ ...data, profile: {}, upcoming: { ...data.upcoming, date: '2026-11-23' } }, now).length, 0, 'serata di oggi dopo le 9: niente');

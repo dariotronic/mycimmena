@@ -69,7 +69,7 @@ export function createViews(context) {
 	}
 
 	// Home: la prossima serata sul palco scuro, e sotto cosa c'è da vedere e da votare. La serata si modifica qui (matita):
-	// data e luogo diventano campi, ogni titolo ha la croce per toglierlo. La bozza sta in meeting.js (getMeetingDraft),
+	// la data diventa un campo, ogni titolo ha la croce per toglierlo. La bozza sta in meeting.js (getMeetingDraft),
 	// così sopravvive ai ridisegni della pagina finché non si salva o si annulla.
 	function renderHome() {
 		const data = getData();
@@ -105,7 +105,7 @@ export function createViews(context) {
 			<div class="home-empty-copy">
 				<span class="home-empty-icon" aria-hidden="true">${icon('event')}</span>
 				<h2 id="home-title" class="display-title">Nessuna serata in programma</h2>
-				<p class="home-empty-text">Scegli quando, dove e cosa guardare: la serata compare qui.</p>
+				<p class="home-empty-text">Scegli quando e cosa guardare: la serata compare qui.</p>
 			</div>
 			<div class="home-empty-actions">
 				<button class="button" type="button" data-edit-meeting>${icon('add')}<span>Nuova serata</span></button>
@@ -159,13 +159,6 @@ export function createViews(context) {
 							<span class="visually-hidden">Quando</span>
 						</span>
 						<span class="detail-value">${escapeHtml(formatDate(meeting.date) || 'Data da definire')}</span>
-					</div>
-					<div>
-						<span class="detail-label">
-							${icon('place', 'detail-icon')}
-							<span class="visually-hidden">Dove</span>
-						</span>
-						<span class="detail-value">${escapeHtml(meeting.place || 'Luogo da definire')}</span>
 					</div>
 				</div>
 				<div class="home-film-list">${movieRows}</div>
@@ -307,14 +300,14 @@ export function createViews(context) {
 	}
 
 	// Serata in modifica, nuova o già salvata: lo stesso palco scuro della Home in lettura (sfondo con la prima
-	// locandina), con data e luogo come campi, i titoli in programma con la croce per toglierli e in fondo le azioni con
+	// locandina), con la data come campo, i titoli in programma con la croce per toglierli e in fondo le azioni con
 	// il loro nome: salva e, per una serata già salvata, segnala come vista o eliminala (con conferma, meeting.js).
-	// La croce in alto esce senza salvare. I titoli si aggiungono dalla Watchlist o dal Randomizer: la bozza di data e
-	// luogo resta finché non si salva o si esce (meeting.js), anche passando da quelle pagine.
+	// La croce in alto esce senza salvare. I titoli si aggiungono dalla Watchlist o dal Randomizer: la bozza della
+	// data resta finché non si salva o si esce (meeting.js), anche passando da quelle pagine.
 	function renderHomeEditor(draft) {
 		const data = getData();
 		const movies = meetingMovies(data.upcoming);
-		const saved = Boolean(data.upcoming && (data.upcoming.date || data.upcoming.place || movies.length));
+		const saved = Boolean(data.upcoming && (data.upcoming.date || movies.length));
 		const movieRows = movies.map(movie => `
 			<article class="home-film-row editing">
 				<input type="hidden" name="movieIds" value="${escapeHtml(movie.id)}">
@@ -332,7 +325,7 @@ export function createViews(context) {
 		const noMovies = `
 			<div class="meeting-films-empty">
 				<span class="meeting-films-empty-icon" aria-hidden="true">${icon('movie')}</span>
-				<p><strong>Ancora nessun titolo.</strong> Aggiungili dalla Watchlist o estraili col Randomizer: data e luogo scritti qui restano finché non salvi.</p>
+				<p><strong>Ancora nessun titolo.</strong> Aggiungili dalla Watchlist o estraili col Randomizer: la data scelta qui resta finché non salvi.</p>
 				<div class="meeting-films-links">
 					<a class="button secondary compact" href="#lista">${icon('playlist_add')}<span>Watchlist</span></a>
 					<a class="button secondary compact" href="#prossimi">${icon('casino')}<span>Randomizer</span></a>
@@ -355,11 +348,7 @@ export function createViews(context) {
 							<label class="meeting-field-label" for="meeting-date-button">${icon('event', 'detail-icon')}<span>Quando</span></label>
 							${datePickerField({ id: 'meeting-date', name: 'date', value: draft.date || '', today: today(), placeholder: 'Scegli il giorno' })}
 						</div>
-						<div class="meeting-field">
-							<label class="meeting-field-label" for="meeting-place">${icon('place', 'detail-icon')}<span>Dove</span></label>
-							<input id="meeting-place" class="detail-input" name="place" type="text" maxlength="120" value="${escapeHtml(draft.place || '')}" placeholder="Dove si guarda?">
-						</div>
-						<p class="meeting-fields-note">Si possono lasciare vuoti: in Home restano «da definire».</p>
+						<p class="meeting-fields-note">Si può lasciare vuota: in Home resta «da definire».</p>
 					</div>
 					<div class="meeting-films">
 						<div class="meeting-films-head">

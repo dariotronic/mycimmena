@@ -17,7 +17,7 @@ myCimmena è un'app per Android, gratuita. Nasce dal sito del [Club del Cimmena]
 - Importi la watchlist che hai già su **Letterboxd** o **IMDb**, dal file che quei siti ti fanno scaricare.
 
 **La prossima serata**
-- Data, luogo e titoli in programma, direttamente in Home: si vedono e si modificano lì.
+- Data e titoli in programma, direttamente in Home: si vedono e si modificano lì.
 - La condividi come immagine (WhatsApp, Telegram…) e la aggiungi al calendario del telefono.
 - Il giorno della serata ti arriva un promemoria; quando è passata, l'app ti chiede com'è andata e mette i titoli nel diario.
 
@@ -26,7 +26,7 @@ myCimmena è un'app per Android, gratuita. Nasce dal sito del [Club del Cimmena]
 - Filtri per film o serie, scarta un titolo e rigira, guarda le probabilità di ciascuno.
 
 **Diario**
-- Ogni visione con data, dove e con chi, voto da mezza a dieci "spipe" e note con grassetto, corsivo, citazioni ed elenchi.
+- Ogni visione con data, voto da mezza a dieci "spipe" e note con grassetto, corsivo, citazioni ed elenchi.
 - Le visioni si leggono con un tocco e si modificano con la matita; se chiudi senza salvare, quello che hai scritto resta in bozza.
 - Ordini per data, per voto o per distanza da IMDb, e filtri per tipo, voto e periodo.
 - **Statistiche**: visioni, ore e voti, i più e i meno amati, generi, registi e decenni, quanto l'attesa ha ingannato e quanto sei lontano da IMDb. Toccando una barra vedi i suoi film.
@@ -35,7 +35,7 @@ myCimmena è un'app per Android, gratuita. Nasce dal sito del [Club del Cimmena]
 **Serie TV**
 - Un tocco su un episodio lo segna visto (o toglie il segno); tenendolo premuto segni anche quelli prima. La data è una sola, in cima: oggi, o il giorno che scegli.
 - Voti la stagione e la serie con i gatti, direttamente nella scheda; una nota sulla serie raccoglie tutti i tuoi commenti, anche ai singoli episodi.
-- Nel diario gli episodi visti lo stesso giorno stanno in una riga sola; con la matita cambi data, dove e con chi per tutti.
+- Nel diario gli episodi visti lo stesso giorno stanno in una riga sola; con la matita cambi la data per tutti.
 - In "Stai guardando" vedi a che punto sei e il prossimo episodio, con un tocco lo segni come visto.
 
 **Schede light o complete**

@@ -154,11 +154,10 @@ export function createEpisodePicker({ getData, loadSeasons }) {
 	return { open, isOpen: () => Boolean(current), close: () => finish(null) };
 }
 
-// Testo in cima al selettore della serata: data, luogo e i film che vanno nel diario.
-export function eveningIntro({ date, place, films }) {
-	const where = place ? ` · ${escapeHtml(place)}` : '';
+// Testo in cima al selettore della serata: la data e i film che vanno nel diario.
+export function eveningIntro({ date, films }) {
 	const list = films.length
 		? `<p class="help-text">${films.length === 1 ? 'Va nel diario' : 'Vanno nel diario'} ed ${films.length === 1 ? 'esce' : 'escono'} dalla watchlist: ${films.map(movie => `<strong>${escapeHtml(movieName(movie))}</strong>`).join(', ')}.</p>`
 		: '';
-	return `<p class="episode-picker-when">${escapeHtml(formatDate(date))}${where}</p>${list}`;
+	return `<p class="episode-picker-when">${escapeHtml(formatDate(date))}</p>${list}`;
 }

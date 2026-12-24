@@ -153,7 +153,7 @@ async function resolveSeriesViewing(viewingId) {
 	const info = getData().seriesOf(movie.id);
 	const picked = await episodePicker.open({
 		heading: 'Quali episodi?',
-		intro: eveningIntro({ date: viewing.date, place: viewing.place, films: [] }),
+		intro: eveningIntro({ date: viewing.date, films: [] }),
 		series: [{ movie, ongoing: ['watching', 'paused'].includes(info.status) }],
 		date: viewing.date,
 		submitText: 'Salva',

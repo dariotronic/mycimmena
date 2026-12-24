@@ -187,7 +187,7 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	const listedMovies = meetingMovies(meeting);
 	const movies = listedMovies.length ? listedMovies : [{ title: 'Film da definire', year: '', director: '' }];
 	const [posters, logo] = await Promise.all([Promise.all(movies.map(loadSharePoster)), loadShareLogo(palette.night)]);
-	const icons = { event: shareIconPaths('event'), place: shareIconPaths('place') };
+	const icons = { event: shareIconPaths('event') };
 	const canvas = document.createElement('canvas');
 	const context = canvas.getContext('2d');
 	if (!context) throw new Error('Il browser non supporta la creazione dell’immagine.');
@@ -201,18 +201,17 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	const textX = margin + cardPadding + posterWidth + 36;
 	const textWidth = width - margin - 36 - textX;
 
-	// Misure: intestazione, barra data/luogo e card dei film, per calcolare l'altezza dell'immagine.
+	// Misure: intestazione, barra della data e card dei film, per calcolare l'altezza dell'immagine.
 	context.textBaseline = 'top';
 	const headerTop = 64;
 	const titleTop = headerTop + 150;
 	const dividerY = titleTop + 112;
 	const metaTop = dividerY + 48;
-	const iconSpace = icons.event && icons.place ? 52 : 0;
-	const columnWidth = (contentWidth - 64 - 40) / 2 - iconSpace;
+	const iconSpace = icons.event ? 52 : 0;
+	const columnWidth = contentWidth - 64 - iconSpace;
 	setShareFont(context, '600 32px Inter, sans-serif');
 	const dateLines = wrapShareText(context, formatDate(meeting.date) || 'Data da definire', columnWidth);
-	const placeLines = wrapShareText(context, meeting.place || 'Luogo da definire', columnWidth);
-	const metaHeight = 56 + Math.max(dateLines.length, placeLines.length) * 42;
+	const metaHeight = 56 + dateLines.length * 42;
 	const sectionTop = metaTop + metaHeight + 56;
 	const rowsTop = sectionTop + 48;
 	const rows = movies.map(movie => {
@@ -248,9 +247,9 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	context.fillStyle = palette.line;
 	context.fillRect(margin, dividerY, contentWidth, 2);
 
-	// Barra data e luogo, con le stesse icone della Home.
+	// Barra della data, con la stessa icona della Home.
 	drawShareCard(context, palette, margin, metaTop, contentWidth, metaHeight, 22, true);
-	const columns = [['event', dateLines, margin + 32], ['place', placeLines, margin + 32 + (contentWidth - 64) / 2 + 20]];
+	const columns = [['event', dateLines, margin + 32]];
 	for (const [glyph, lines, x] of columns) {
 		if (iconSpace) {
 			context.fillStyle = palette.icon;

@@ -8,7 +8,6 @@ import { catCells, ratingNumber, ratingSummary } from './cats.js';
 import { datePickerField } from './date-picker.js';
 import { sanitizeNotes } from './sanitize.js';
 import { viewingLabel, viewingsOf } from './app-data.js';
-import { diaryDefaults } from './profile.js';
 import { episodesSummary, formatEpisodes } from './series.js';
 
 // Filtri del diario: anni e mesi delle visioni (più d'uno insieme: '2026', '06'), tipo, voto ('todo' da votare, 'done'
@@ -94,9 +93,6 @@ export function createDiaryViews(context) {
 	const sortOf = filters => availableSorts().find(item => item.sort === filters.sort) || DIARY_SORTS[0];
 	const currentFilters = () => ({ ...DEFAULT_DIARY_FILTERS, ...getDiaryFilters() });
 
-	// "Con chi" si legge dopo "con" ("con gli amici"), tranne "da solo/sola", che resta così.
-	const withWhomText = withWhom => (/^da sol[oaie]$/i.test(String(withWhom).trim()) ? String(withWhom).trim().replace(/^d/, 'D') : `con ${withWhom}`);
-	const viewingMeta = viewing => [viewing.place, viewing.withWhom ? withWhomText(viewing.withWhom) : ''].filter(Boolean).join(' · ');
 	const labelHtml = label => (label ? ` <span class="diary-label">· ${escapeHtml(label)}</span>` : '');
 
 	function dayTitle(date) {
@@ -341,11 +337,10 @@ export function createDiaryViews(context) {
 		return `${line}<p class="archive-ranking-line archive-ranking-vote">IMDb <strong>${ratingNumber(imdbRating(viewing.movie))}</strong> ${gap}</p>`;
 	}
 
-	// Una visione: locandina, titolo, regista, dove e con chi, voto e inizio della nota. Toccando la riga si apre la
+	// Una visione: locandina, titolo, regista, voto e inizio della nota. Toccando la riga si apre la
 	// scheda, toccando il voto (o la nota) la visione per intero; la penna la modifica.
 	function diaryRow(viewing, line = '') {
 		const { movie } = viewing;
-		const meta = viewingMeta(viewing);
 		// Della nota solo il testo, con gli a capo diventati spazi: nel diario se ne vede una riga.
 		const notes = sanitizeNotes(viewing.notes).text.replace(/\s+/g, ' ').trim();
 		const what = `la visione di ${movie.title} del ${formatDate(viewing.date)}`;
@@ -356,7 +351,6 @@ export function createDiaryViews(context) {
 					<h3 class="archive-film-title">${escapeHtml(movieName(movie))}${labelHtml(viewing.label)}</h3>
 					${line}
 					${movieDetails(movie)}
-					${meta ? `<p class="diary-meta">${escapeHtml(meta)}</p>` : ''}
 					<button class="review-summary review-summary-button viewing-read" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="Leggi ${escapeHtml(what)}${viewing.rating ? `: ${escapeHtml(formatSpipe(viewing.rating))}` : ''}">${ratingSummary(viewing.rating)}</button>
 					${notes ? `<p class="diary-notes viewing-read" data-viewing-id="${escapeHtml(viewing.id)}">${escapeHtml(notes)}</p>` : ''}
 				</div>
@@ -378,12 +372,11 @@ export function createDiaryViews(context) {
 		return `<button class="icon-button small review-toggle viewing-edit${draft ? ' has-review-draft' : ''}" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${escapeHtml(label)}" title="${rated ? 'Modifica' : 'Vota'}${draft ? ' (bozza non salvata)' : ''}">${icon(rated ? 'edit' : 'add_comment')}</button>`;
 	}
 
-	// Un giorno di episodi di una serie: quali, quanti, dove e con chi. La matita apre il giorno (diary.js): data, dove
-	// e con chi per tutti, o toglierli dal diario. Voti e note sono della stagione e della serie, nella scheda.
+	// Un giorno di episodi di una serie: quali e quanti. La matita apre il giorno (diary.js): la data per tutti, o
+	// toglierli dal diario. Voti e note sono della stagione e della serie, nella scheda.
 	function episodeDayRow(date, viewings) {
 		const { movie } = viewings[0];
 		const episodes = viewings.flatMap(viewing => viewing.episodes || []);
-		const metas = [...new Set(viewings.map(viewingMeta).filter(Boolean))];
 		const count = episodes.length === 1 ? '1 episodio' : `${episodes.length} episodi`;
 		return `
 			<article class="archive-film-row diary-row diary-episodes-row" data-movie-row="${escapeHtml(movie.id)}">
@@ -391,7 +384,7 @@ export function createDiaryViews(context) {
 				<div class="archive-film-copy">
 					<h3 class="archive-film-title">${escapeHtml(movieName(movie))}</h3>
 					<p class="diary-episodes-label" title="${escapeHtml(formatEpisodes(episodes, movie.seasons))}">${escapeHtml(episodesSummary(episodes))}</p>
-					<p class="diary-meta">${escapeHtml(count)}${metas.length === 1 ? ` · ${escapeHtml(metas[0])}` : ''}</p>
+					<p class="diary-meta">${escapeHtml(count)}</p>
 				</div>
 				<div class="archive-film-actions">
 					<button class="icon-button small diary-day-edit" data-movie-id="${escapeHtml(movie.id)}" data-date="${escapeHtml(date)}" type="button" aria-label="Modifica gli episodi di ${escapeHtml(movie.title)} del ${escapeHtml(formatDate(date))}" title="Modifica">${icon('edit')}</button>
@@ -400,31 +393,21 @@ export function createDiaryViews(context) {
 		`;
 	}
 
-	// Campi in comune dei due moduli: data (mai nel futuro, sempre presente), dove e con chi.
-	const whenAndWhere = ({ id, date, place, withWhom }) => `
+	// Il campo in comune dei due moduli: la data (mai nel futuro, sempre presente).
+	const dateField = ({ id, date }) => `
 		<div class="form-grid">
 			<div class="field full date-field">
 				<label for="${id}-date-button">Data</label>
 				${datePickerField({ id: `${id}-date`, name: 'date', value: date, max: today(), today: today(), clearable: false })}
 			</div>
-			<div class="field">
-				<label for="${id}-place">Dove <span>(facoltativo)</span></label>
-				<input id="${id}-place" name="place" type="text" maxlength="120" value="${escapeHtml(place)}" placeholder="Divano, cinema…">
-			</div>
-			<div class="field">
-				<label for="${id}-with">Con chi <span>(facoltativo)</span></label>
-				<input id="${id}-with" name="withWhom" type="text" maxlength="120" value="${escapeHtml(withWhom)}">
-			</div>
 		</div>
 	`;
 	// Se il modulo era rimasto a metà (review-drafts.js) lo si dice in cima, con il modo di tornare com'era.
 
-	// Un giorno di episodi di una serie (dal diario o dal diario della serie, diary.js): data, dove e con chi valgono
-	// per tutti gli episodi di quel giorno. `draft`: i campi rimasti da salvare.
+	// Un giorno di episodi di una serie (dal diario o dal diario della serie, diary.js): la data vale per tutti gli
+	// episodi di quel giorno. `draft`: i campi rimasti da salvare.
 	function renderEpisodeDayForm({ movie, date, viewings, draft = null }) {
 		const episodes = viewings.flatMap(viewing => viewing.episodes || []).sort((first, second) => first.s - second.s || first.e - second.e);
-		const place = draft?.fields?.place ?? viewings.find(viewing => viewing.place)?.place ?? '';
-		const withWhom = draft?.fields?.withWhom ?? viewings.find(viewing => viewing.withWhom)?.withWhom ?? '';
 		const list = episodes.map(episode => `<li>${escapeHtml(viewingLabel({ scope: 'episodes', episodes: [episode] }, movie.seasons))}</li>`).join('');
 		const count = episodes.length === 1 ? 'questo episodio' : `questi ${episodes.length} episodi`;
 		return `
@@ -432,7 +415,7 @@ export function createDiaryViews(context) {
 				${draftNotice(draft)}
 				<p class="viewing-form-title">${escapeHtml(movieName(movie))}${labelHtml(formatDate(date))}</p>
 				<ul class="episode-day-list">${list}</ul>
-				${whenAndWhere({ id: 'episode-day', date: draft?.fields?.date || date, place, withWhom })}
+				${dateField({ id: 'episode-day', date: draft?.fields?.date || date })}
 				<p class="help-text">Voti e note della serie stanno nella sua scheda: il voto alle stagioni, alla serie e la nota.</p>
 				${formActions}
 				<div class="viewing-delete-zone">
@@ -443,10 +426,9 @@ export function createDiaryViews(context) {
 		`;
 	}
 
-	// Una visione in sola lettura (diary.js): data, dove, voto e note per intero, con la matita per modificarla.
+	// Una visione in sola lettura (diary.js): data, voto e note per intero, con la matita per modificarla.
 	function renderViewingSummary(viewing) {
 		const { movie } = viewing;
-		const meta = viewingMeta(viewing);
 		const notes = sanitizeNotes(viewing.notes).html;
 		return `
 			<article class="viewing-summary">
@@ -455,7 +437,7 @@ export function createDiaryViews(context) {
 					${poster(movie, 'movie-poster')}
 					<div>
 						<p class="viewing-form-title">${escapeHtml(movieName(movie))}${labelHtml(viewing.label)}</p>
-						<p class="viewing-summary-date">${escapeHtml(formatDate(viewing.date))}${meta ? `<br>${escapeHtml(meta)}` : ''}</p>
+						<p class="viewing-summary-date">${escapeHtml(formatDate(viewing.date))}</p>
 					</div>
 				</div>
 				<div class="viewing-summary-rating">${viewing.rating
@@ -486,14 +468,12 @@ export function createDiaryViews(context) {
 
 	// Una visione nella lista di "I miei voti": toccandola si legge per intero, e da lì si modifica.
 	function myViewingItem(viewing) {
-		const meta = viewingMeta(viewing);
 		const notes = sanitizeNotes(viewing.notes).text;
 		return `
 			<li class="my-viewing-item">
 				<button class="my-viewing viewing-read" type="button" data-viewing-id="${escapeHtml(viewing.id)}" aria-label="Leggi la visione del ${escapeHtml(formatDate(viewing.date))}${viewing.rating ? `: ${escapeHtml(formatSpipe(viewing.rating))}` : ''}">
 					<span class="my-viewing-date">${escapeHtml(formatDate(viewing.date))}</span>
 					<span class="review-summary">${ratingSummary(viewing.rating)}</span>
-					${meta ? `<span class="diary-meta">${escapeHtml(meta)}</span>` : ''}
 					${notes ? `<span class="my-viewing-notes">${escapeHtml(notes.length > 140 ? `${notes.slice(0, 140).trim()}…` : notes)}</span>` : ''}
 				</button>
 				${editButton(viewing)}
@@ -502,13 +482,12 @@ export function createDiaryViews(context) {
 	}
 
 	// Modulo della visione (nuova o da modificare) nel foglio del diario. Lo slider dei gatti e l'editor delle note sono
-	// quelli delle recensioni del sito (review-editor.js), con il voto facoltativo. Una visione nuova propone "Dove" e
-	// "Con chi" dalle risposte dell'onboarding. `draft`: quello che era rimasto da salvare, al posto dei valori salvati.
+	// quelli delle recensioni del sito (review-editor.js), con il voto facoltativo. `draft`: quello che era rimasto da
+	// salvare, al posto dei valori salvati.
 	function renderViewingForm({ movie, viewing = null, inWatchlist = false, draft = null }) {
 		const fields = draft?.fields || {};
 		const rating = Number(fields.rating ?? viewing?.rating ?? 0) || 0;
 		const id = viewing ? escapeHtml(viewing.id) : 'new';
-		const defaults = viewing ? {} : diaryDefaults(getData().profile);
 		const content = sanitizeNotes(draft?.content ?? viewing?.notes ?? '').html;
 		return `
 			<form class="review-form viewing-form" data-review-form="${escapeHtml(movie.id)}" data-viewing-form data-draft-key="${viewing ? id : `new:${escapeHtml(movie.id)}`}"${viewing ? ` data-viewing-id="${id}"` : ''} novalidate>
@@ -525,7 +504,7 @@ export function createDiaryViews(context) {
 						<button class="text-button viewing-clear-rating" type="button"${rating ? '' : ' hidden'}>Togli il voto</button>
 					</div>
 				</fieldset>
-				${whenAndWhere({ id: `viewing-${id}`, date: fields.date || viewing?.date || today(), place: fields.place ?? (viewing?.place || defaults.place || ''), withWhom: fields.withWhom ?? (viewing?.withWhom || defaults.withWhom || '') })}
+				${dateField({ id: `viewing-${id}`, date: fields.date || viewing?.date || today() })}
 				${richEditor({ label: 'Note <span>(facoltative)</span>', toolbarLabel: 'Formattazione delle note', textLabel: 'Note sulla visione', content })}
 				${!viewing && inWatchlist ? `
 					<label class="viewing-remove-watchlist">

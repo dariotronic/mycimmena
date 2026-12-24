@@ -47,7 +47,6 @@ export function buildMeetingIcs(meeting, movieName, now = new Date()) {
 		`DTSTART;VALUE=DATE:${compactDate(meeting.date)}`,
 		`DTEND;VALUE=DATE:${compactDate(nextDay(meeting.date))}`,
 		`SUMMARY:${escapeIcsText('Serata film · myCimmena')}`,
-		...(meeting.place ? [`LOCATION:${escapeIcsText(meeting.place)}`] : []),
 		...(titles.length ? [`DESCRIPTION:${escapeIcsText(`In programma:\n${titles.join('\n')}`)}`] : []),
 		'END:VEVENT',
 		'END:VCALENDAR'
@@ -66,7 +65,7 @@ export async function addMeetingToCalendar(meeting, movieName) {
 	await calendar.addEvent({
 		date: meeting.date,
 		title: 'Serata film · myCimmena',
-		location: meeting.place || '',
+		location: '',
 		description: titles.length ? `In programma:\n${titles.join('\n')}` : ''
 	});
 	return 'opened';

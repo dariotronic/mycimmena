@@ -215,7 +215,7 @@ test('opens the phone calendar and the Android share menu instead of downloading
 	try {
 		const meeting = { date: '2026-11-26', place: 'Casa', movies: [{ title: 'Bad Taste', year: '1987' }] };
 		assert.equal(await addMeetingToCalendar(meeting, movie => `${movie.title} (${movie.year})`), 'opened');
-		assert.deepEqual(event, { date: '2026-11-26', title: 'Serata film · myCimmena', location: 'Casa', description: 'In programma:\nBad Taste (1987)' });
+		assert.deepEqual(event, { date: '2026-11-26', title: 'Serata film · myCimmena', location: '', description: 'In programma:\nBad Taste (1987)' });
 		assert.equal(await addMeetingToCalendar({ place: 'Casa' }, String), false, 'senza data niente calendario');
 	} finally {
 		delete globalThis.Capacitor;

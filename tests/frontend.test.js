@@ -69,10 +69,10 @@ test('uses the Rome calendar day rather than UTC near midnight', () => {
 
 test('edits the evening from the home on the same dark stage: labelled fields, a cross on every film, named actions', () => {
 	const movie = { id: 'tt1', title: 'Dune', year: 2021 };
-	const upcoming = { date: '2026-11-01', place: 'Cineforum', movies: [movie] };
+	const upcoming = { date: '2026-11-01', movies: [movie] };
 	const html = makeViews({
 		getData: () => ({ upcoming, viewings: [], movies: [] }),
-		getMeetingDraft: () => ({ date: '2026-11-02', place: 'Casa <b>' })
+		getMeetingDraft: () => ({ date: '2026-11-02' })
 	}).renderHome();
 	// Il modulo è il palco della serata, con lo sfondo della prima locandina.
 	assert.match(html, /<form id="meeting-form" class="home-hero meeting-form" autocomplete="off">\s*<div class="home-hero-backdrop"/);
@@ -81,7 +81,8 @@ test('edits the evening from the home on the same dark stage: labelled fields, a
 	assert.match(html, /<label class="meeting-field-label" for="meeting-date-button">[\s\S]*?<span>Quando<\/span><\/label>\s*<div class="date-picker" data-date-picker/);
 	assert.match(html, /<input id="meeting-date" type="hidden" name="date" value="2026-11-02">[\s\S]*?<span class="date-picker-value">Lunedì 2 novembre 2026<\/span>/);
 	assert.doesNotMatch(html, /type="date"/);
-	assert.match(html, /<span>Dove<\/span><\/label>\s*<input id="meeting-place" class="detail-input" name="place" type="text" maxlength="120" value="Casa &lt;b&gt;"/);
+	// Solo la data: il luogo non si chiede più.
+	assert.doesNotMatch(html, /meeting-place|name="place"|<span>Dove<\/span>/);
 	assert.match(html, /<h3 class="meeting-films-title">In programma<\/h3>\s*<span class="meeting-films-count">1 titolo<\/span>/);
 	assert.match(html, /<input type="hidden" name="movieIds" value="tt1">/);
 	assert.match(html, /class="icon-button home-film-remove remove-scheduled-movie" data-movie-id="tt1"/);
@@ -89,7 +90,7 @@ test('edits the evening from the home on the same dark stage: labelled fields, a
 	assert.match(html, /id="complete-meeting"[\s\S]*?<span>Segna come vista<\/span>[\s\S]*id="clear-meeting" class="button secondary compact meeting-delete" type="button">[\s\S]*?<span>Elimina<\/span>/);
 	assert.doesNotMatch(html, /^\+/m);
 	// Nuova serata: niente da segnare o eliminare; senza titoli l'invito alla Watchlist e al Randomizer.
-	const fresh = makeViews({ getMeetingDraft: () => ({ date: '', place: '' }) }).renderHome();
+	const fresh = makeViews({ getMeetingDraft: () => ({ date: '' }) }).renderHome();
 	assert.match(fresh, /<h2 id="home-title" class="eyebrow">Nuova serata<\/h2>/);
 	assert.doesNotMatch(fresh, /id="complete-meeting"|id="clear-meeting"|home-hero-backdrop|meeting-films-count/);
 	assert.match(fresh, /<div class="meeting-films-empty">[\s\S]*?href="#lista"[\s\S]*?href="#prossimi"/);
@@ -704,7 +705,8 @@ test('draws the shared image icons from the inline sprite, not from the removed 
 	const share = readFileSync(new URL('../www/assets/js/share.js', import.meta.url), 'utf8');
 	const index = readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
 	assert.doesNotMatch(share, /Material Icons/);
-	for (const glyph of ['event', 'place']) {
+	assert.doesNotMatch(share, /shareIconPaths\('place'\)|meeting\.place/);
+	for (const glyph of ['event']) {
 		assert.ok(share.includes(`shareIconPaths('${glyph}')`), `Icona non disegnata: ${glyph}`);
 		assert.match(index, new RegExp(`<symbol id="i-${glyph}" viewBox="0 0 24 24"><path d="`));
 	}
@@ -748,10 +750,11 @@ test('builds an all-day calendar event for the next meeting, escaping text and f
 	assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
 	assert.match(ics, /\r\nDTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101\r\n/);
 	assert.match(ics, /\r\nDTSTAMP:20261103T102030Z\r\n/);
-	assert.match(ics, /\r\nLOCATION:Casa Rossi\\; piano 2\\, interno 3\r\n/);
+	// Il luogo non c'è più, neanche se una serata vecchia lo aveva.
+	assert.doesNotMatch(ics, /LOCATION/);
 	assert.match(ics, /\r\nDESCRIPTION:In programma:\\nAlien \(1979\)\\nBrazil \(1985\)\r\n/);
 	assert.match(ics, /END:VCALENDAR\r\n$/);
-	const long = buildMeetingIcs({ date: '2026-12-31', place: 'è'.repeat(60), movies: [] }, movieName);
+	const long = buildMeetingIcs({ date: '2026-12-31', movies: [{ title: 'è'.repeat(60), year: 2000 }] }, movieName);
 	for (const line of long.split('\r\n')) assert.ok(new TextEncoder().encode(line).length <= 75, line);
 	assert.match(long, /\r\n è/);
 	assert.doesNotMatch(buildMeetingIcs({ date: '2026-12-31', movies: [] }, movieName), /LOCATION|DESCRIPTION/);

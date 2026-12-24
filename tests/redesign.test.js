@@ -137,10 +137,10 @@ test('remembers the Hypometro of a title once it is seen, and compares it with t
 test('marks a future evening as seen with the date of today', async () => {
 	const store = freshStore();
 	await store.addToWatchlist([{ id: 'tt1', title: 'Alfa', year: '2000', type: 'movie' }]);
-	await store.savePlanned({ date: '2026-12-30', place: 'Casa', movieIds: ['tt1'] });
+	await store.savePlanned({ date: '2026-12-30', movieIds: ['tt1'] });
 	await store.completePlanned('2026-12-23');
 	const state = await store.loadAll();
-	assert.deepEqual(state.viewings.map(viewing => [viewing.movieId, viewing.date, viewing.place]), [['tt1', '2026-12-23', 'Casa']]);
+	assert.deepEqual(state.viewings.map(viewing => [viewing.movieId, viewing.date]), [['tt1', '2026-12-23']]);
 	assert.deepEqual([state.planned, state.watchlist.length], [null, 0]);
 });
 

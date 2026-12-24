@@ -1,20 +1,6 @@
 // Profilo dell'utente (PIANO.md, §4 e §18): nome, compleanno e le risposte di "Due chiacchiere".
-// Le scelte stanno qui, così onboarding, Impostazioni e diario usano le stesse parole.
+// Le scelte stanno qui, così onboarding e Impostazioni usano le stesse parole.
 
-export const PLACES = Object.freeze([
-	{ value: 'divano', label: 'Divano', diary: 'Divano' },
-	{ value: 'letto', label: 'Letto', diary: 'Letto' },
-	{ value: 'cinema', label: 'Cinema', diary: 'Cinema' },
-	{ value: 'computer', label: 'Computer', diary: 'Computer' },
-	{ value: 'telefono', label: 'In giro col telefono', diary: 'Telefono' }
-]);
-export const COMPANY = Object.freeze([
-	{ value: 'solo', label: 'Da solo', diary: '' },
-	{ value: 'coppia', label: 'In coppia', diary: 'la mia metà' },
-	{ value: 'amici', label: 'Con gli amici', diary: 'gli amici' },
-	{ value: 'famiglia', label: 'In famiglia', diary: 'la famiglia' },
-	{ value: 'dipende', label: 'Dipende', diary: '' }
-]);
 export const POPCORN = Object.freeze([
 	{ value: 'dolci', label: 'Dolci', emoji: '🍬' },
 	{ value: 'salati', label: 'Salati', emoji: '🍿' },
@@ -35,13 +21,6 @@ export const SPECTATORS = Object.freeze([
 
 const find = (list, value) => list.find(item => item.value === value) || null;
 export const optionLabel = (list, value) => find(list, value)?.label || '';
-
-// Valori proposti nel modulo di una visione nuova ("Dove" e "Con chi"), dalle risposte dell'onboarding.
-// "Con chi" si legge dopo "con" nel diario: "Divano · con la mia metà".
-export const diaryDefaults = profile => ({
-	place: find(PLACES, profile?.place)?.diary || '',
-	withWhom: find(COMPANY, profile?.company)?.diary || ''
-});
 
 // Riga sotto il nome nelle Impostazioni: "Purista della lingua originale · Commento tutto · 🍿".
 export function flavourLine(profile) {

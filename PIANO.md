@@ -94,14 +94,14 @@ Store IndexedDB (schema versione 2, in `www/assets/js/store.js`). `profile`, `se
 - **`watchlist`**: `movieId`, `addedAt`, `hype` (0–5, oppure `null` se non votato), `note`, `source` (`'app' | 'letterboxd' | 'imdb'`), `updatedAt`.
 - **`viewings`** (il diario, sostituisce archivio e recensioni):
   - `id`, `movieId`, `date`
-  - `place` e `withWhom`, facoltativi
+  - `place` e `withWhom`, facoltativi (dalla 2.0 non si chiedono né si mostrano più: restano solo nelle visioni vecchie)
   - `rating`: da 0,5 a 10 a passi di 0,5 (mezze spipe), come sul sito; facoltativo (`null`)
   - `notes`: HTML filtrato dall'editor delle recensioni
   - Solo per le serie: `episodes` (elenco di `{ s, e }` visti in quella sessione) e `scope` (`'episodes' | 'season' | 'series'`, cioè a cosa si riferisce il voto; §7)
   - `createdAt`, `updatedAt`
   - Un film può avere più visioni (rivisto).
 - **`series`**: avanzamento delle serie, per `movieId`: `status` (`'watching' | 'paused' | 'finished' | 'dropped'`), `notes` (la nota sulla serie), `startedAt`, `updatedAt`. Gli episodi visti si ricavano dalle `viewings`, così non ci sono due copie da tenere allineate. (Fino alla 1.0 c'era anche `round`, il giro: dalla 1.1 non si usa più.)
-- **`planned`** (record unico, facoltativo): la prossima serata in programma, con `date`, `place` e `movieIds` ordinati. È l'erede dell'"appuntamento".
+- **`planned`** (record unico, facoltativo): la prossima serata in programma, con `date` e `movieIds` ordinati (il luogo, `place`, c'era fino alla 1.1). È l'erede dell'"appuntamento".
 - **`meta`** (solo di questo telefono, non va nel backup): `lastBackupAt`, `backupReminderAt`, `feedbackSentAt[]`, `updateCheck` (§10: `lastAt`, `etag`, `latest`, `remaining`, `resetAt`, `dismissedVersion`, `dismissedUntil`).
 
 ---
@@ -167,14 +167,14 @@ Se l'app viene chiusa a metà, al riavvio riparte dal passaggio raggiunto.
 ### "I miei voti" nella scheda
 - Compare solo se il titolo ha almeno una visione nel diario.
 - In cima, se le visioni con voto sono più di una, la media e il numero di visioni: "Media 7 spipe e ½ · 3 visioni".
-- Sotto, ogni visione, dalla più recente: data ("sabato 14 marzo 2026"), voto in gatti e in parole ("7 spipe su 10", oppure "senza voto"), luogo e con chi se ci sono, e l'inizio delle note con "Leggi tutto".
+- Sotto, ogni visione, dalla più recente: data ("sabato 14 marzo 2026"), voto in gatti e in parole ("7 spipe su 10", oppure "senza voto"), e l'inizio delle note con "Leggi tutto".
 - Toccando una visione si apre il diario su quella voce per modificarla o eliminarla.
 - Alla fine della sezione c'è "Segna come visto di nuovo".
 - Per le serie la sezione è raggruppata per stagione (§7).
 
 ### Si trasformano
-- **Archivio + Recensioni → Diario:** "Segna come visto" dalla watchlist o dalla scheda (data, luogo e con chi facoltativi, voto, note). La lista è per data, con ricerca per titolo. Un film rivisto ha più voci.
-- **Appuntamento / Calendario → Serata in programma:** facoltativa, con data, luogo e film. Quando passa, l'app propone "Com'è andata?" per registrare le visioni nel diario.
+- **Archivio + Recensioni → Diario:** "Segna come visto" dalla watchlist o dalla scheda (data, voto e note facoltativi). La lista è per data, con ricerca per titolo. Un film rivisto ha più voci.
+- **Appuntamento / Calendario → Serata in programma:** facoltativa, con data e film. Quando passa, l'app propone "Com'è andata?" per registrare le visioni nel diario.
 - **Home:** la serata in programma se c'è, altrimenti un riepilogo (serie in corso con il prossimo episodio, ultimi visti, prossimo dalla watchlist, eventuale compleanno 🎂).
 - **Profilo → Impostazioni:**
   - nome e altri dati dell'onboarding
@@ -245,10 +245,13 @@ seasons: {
 - **Riguardarla:** "Ricomincia da capo" apre un nuovo giro (`round` + 1); il giro precedente resta nel diario.
 - In Home e in testa alla Watchlist, una fila **"Stai guardando"** con le serie in corso, la locandina, "S2·E4 · 18 episodi rimasti" e il pulsante per segnare il prossimo.
 
+### Niente "dove" e "con chi" (2.0)
+Erano domande di contorno che complicavano moduli e righe: dalla 2.0 non si chiedono più, né nel diario né nella serata (il luogo) né nel benvenuto e nel profilo. I valori salvati dalle versioni prima restano nei dati e nei backup, ma non si mostrano.
+
 ### Serie e serate (2.0)
 Film e serie stanno nella stessa app ma si guardano in modo diverso: un film si vede una volta e si vota, una serie si vede a puntate e si vota a stagioni. Le regole per tenerle insieme:
 - **Nella serata** può andare un titolo della watchlist o una **serie in corso o in pausa** (che dopo il primo episodio non è più in watchlist): si aggiunge dalla scheda. In Home la serata dice da quale episodio si riprende o si comincia. Segnare episodi dalla scheda non toglie la serie dalla serata.
-- **A fine serata** ("Com'è andata?" → "Segna come vista") i film vanno nel diario come sempre; per ogni serie l'app chiede **quanti episodi** avete visto, partendo dal primo non visto e proseguendo in ordine anche nella stagione dopo (episode-picker.js). Gli episodi entrano con la data e il luogo della serata e la serie passa "In corso" (o "Completata", con l'ultimo). Con **zero** episodi la serie resta dov'era, watchlist o "Stai guardando". Se quel giorno c'erano già episodi segnati, l'app lo dice e propone zero. Episodi sparsi o fuori ordine si segnano dalla scheda.
+- **A fine serata** ("Com'è andata?" → "Segna come vista") i film vanno nel diario come sempre; per ogni serie l'app chiede **quanti episodi** avete visto, partendo dal primo non visto e proseguendo in ordine anche nella stagione dopo (episode-picker.js). Gli episodi entrano con la data della serata e la serie passa "In corso" (o "Completata", con l'ultimo). Con **zero** episodi la serie resta dov'era, watchlist o "Stai guardando". Se quel giorno c'erano già episodi segnati, l'app lo dice e propone zero. Episodi sparsi o fuori ordine si segnano dalla scheda.
 - **Una serie non diventa mai una visione "da film"** (senza episodi). Quelle salvate dalle serate fino alla 1.1 si sistemano così: se lo stesso giorno ci sono episodi della serie, all'avvio lasciano il posto a loro; altrimenti il diario le mostra come "Episodi da indicare", con un pulsante che apre lo stesso selettore. In entrambi i casi il voto diventa il voto alla serie (se non ne ha già uno) e la nota va nella nota della serie.
 
 ### Voti delle serie
@@ -517,8 +520,6 @@ Proposte; ne sceglierei 3 o 4, tutte saltabili, sulla stessa schermata. Le prime
 | Domanda | Risposte | A cosa serve |
 |---|---|---|
 | **Il tuo film del cuore?** | Ricerca IMDb, un titolo | Locandina in Impostazioni accanto al nome; il giorno del compleanno la Home lo propone "da riguardare" |
-| **Dove guardi i film di solito?** | Divano · Letto · Cinema · Computer · In giro col telefono | Precompila "Luogo" nel diario |
-| **Con chi?** | Da solo · In coppia · Con gli amici · In famiglia · Dipende | Precompila "Con chi" nel diario |
 | **Doppiato o sottotitoli?** | Doppiato · Sottotitoli · Lingua originale pura | Solo flavour: una frase nel saluto ("Ciao Dario, purista della lingua originale") |
 | **Popcorn: dolci o salati?** | Dolci · Salati · Misti · Niente popcorn | Solo flavour: l'icona dell'hypometro al massimo cambia di conseguenza (🍿 o 🍬) |
 | **Che spettatore sei?** | "Arrivo ai titoli di coda" · "Mi addormento al secondo tempo" · "Commento tutto" · "Guai a chi parla" | Solo flavour: compare sotto il nome in Impostazioni |

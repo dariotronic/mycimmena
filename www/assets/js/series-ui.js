@@ -22,8 +22,9 @@ import {
 const LONG_PRESS_MS = 550;
 const DAYS_SHOWN = 5;
 
-// Stagioni aperte nella scheda, per serie: la sezione si ridisegna a ogni salvataggio o quando arrivano gli episodi da
-// OMDb, e senza questo si chiuderebbe la stagione appena aperta. Senza nessuna scelta si apre quella in corso.
+// La stagione aperta nella scheda, per serie (una sola alla volta, o nessuna): la sezione si ridisegna a ogni salvataggio
+// o quando arrivano gli episodi da OMDb, e senza questo si chiuderebbe la stagione appena aperta. Senza nessuna scelta
+// si apre quella in corso.
 const openSeasons = new Map();
 // La data in cui si segnano gli episodi (in cima alla sezione), per serie, finché la scheda resta aperta.
 const markDates = new Map();
@@ -441,14 +442,18 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 		if (form && event.type === 'pointerup') window.setTimeout(() => saveVote(form), 0);
 	}
 
-	// Aprire una stagione di OMDb non ancora scaricata la chiede a OMDb.
+	// Le stagioni sono una fisarmonica: aprendone una si chiudono le altre. Aprire una stagione di OMDb non ancora
+	// scaricata la chiede a OMDb.
 	function handleToggle(event) {
 		const season = event.target.closest?.('details[data-season]');
 		const target = season && seriesTarget(event);
 		if (!target) return;
 		if (!openSeasons.has(target.movieId)) openSeasons.set(target.movieId, new Set());
-		openSeasons.get(target.movieId)[season.open ? 'add' : 'delete'](Number(season.dataset.season));
-		if (!season.open) return;
+		const open = openSeasons.get(target.movieId);
+		if (!season.open) return void open.delete(Number(season.dataset.season));
+		open.clear();
+		open.add(Number(season.dataset.season));
+		season.parentElement?.querySelectorAll('details[data-season][open]').forEach(other => { if (other !== season) other.open = false; });
 		const info = getData().seriesOf(target.movieId);
 		const n = Number(season.dataset.season);
 		if (info.seasons?.list.find(item => item.n === n && item.source === 'omdb' && !item.titles)) details.ensureSeasons(target.movieId, [n]);

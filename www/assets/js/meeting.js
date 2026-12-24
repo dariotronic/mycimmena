@@ -1,4 +1,4 @@
-// Serata in programma (PIANO.md, §6), modificata dalla Home: bozza di data e luogo, salvataggio, titoli aggiunti o tolti,
+// Serata in programma (PIANO.md, §6), modificata dalla Home: bozza della data, salvataggio, titoli aggiunti o tolti,
 // serata conclusa ("Com'è andata?") e cancellazione. Tutto sul telefono con store.js; dopo ogni modifica si rileggono i
 // dati (loadData) e si ridisegna.
 import { meetingMovies, today } from './domain.js';
@@ -15,13 +15,13 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 		const scheduled = scheduledMovieIds();
 		return getData().movies.filter(movie => !scheduled.has(movie.id));
 	};
-	// Modifica dalla Home: null = solo lettura; altrimenti la bozza di data e luogo ancora da salvare.
+	// Modifica dalla Home: null = solo lettura; altrimenti la bozza della data ancora da salvare.
 	let draft = null;
 
 	function openEditor() {
 		if (draft) return;
 		const meeting = getData().upcoming;
-		draft = { date: meeting?.date || '', place: meeting?.place || '' };
+		draft = { date: meeting?.date || '' };
 		render();
 		window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 	}
@@ -46,10 +46,9 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 		const submit = event.currentTarget.querySelector('[type="submit"]');
 		// Una rimozione ancora annullabile va salvata prima: partendo dopo, riscriverebbe la lista con i valori vecchi.
 		await flushUndoable();
-		// Data e luogo sono facoltativi: un campo vuoto viene salvato come "da definire".
+		// La data è facoltativa: vuota, in Home resta "da definire".
 		const next = {
 			date: String(form.get('date') || '') || null,
-			place: String(form.get('place') || '').trim() || null,
 			movieIds: form.getAll('movieIds')
 		};
 		if (submit) submit.disabled = true;
@@ -70,23 +69,21 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 		const meeting = getData().upcoming;
 		const index = meetingMovies(meeting).findIndex(movie => movie.id === movieId);
 		if (index < 0) return;
-		// Data e luogo della bozza, anche se non ancora salvati: la rimozione li salva insieme alla lista.
+		// La data della bozza, anche se non ancora salvata: la rimozione la salva insieme alla lista.
 		const date = (draft ? String(draft.date || '') : meeting.date) || null;
-		const place = (draft ? String(draft.place || '').trim() : meeting.place) || null;
 		const removed = meeting.movies[index];
 		runUndoable({
 			toastKey: 'movieUnscheduled',
 			apply: () => meeting.movies.splice(index, 1),
 			revert: () => meeting.movies.splice(Math.min(index, meeting.movies.length), 0, removed),
 			commit: async () => {
-				await store.savePlanned({ date, place, movieIds: meeting.movies.map(movie => movie.id) });
+				await store.savePlanned({ date, movieIds: meeting.movies.map(movie => movie.id) });
 				meeting.date = date;
-				meeting.place = place;
 			}
 		});
 	}
 
-	// La serata è andata: i film entrano nel diario (con data e luogo della serata) ed escono dalla watchlist. Per le
+	// La serata è andata: i film entrano nel diario (con la data della serata) ed escono dalla watchlist. Per le
 	// serie si chiede quanti episodi si sono visti: entrano quelli, e una serie con zero episodi resta dov'era.
 	async function completeMeeting() {
 		const meeting = getData().upcoming;
@@ -100,7 +97,7 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 		if (series.length) {
 			episodes = await pickEpisodes({
 				heading: 'Com’è andata?',
-				intro: eveningIntro({ date, place: meeting.place, films }) + (draft ? '<p class="help-text">Le modifiche non ancora salvate non vengono incluse.</p>' : ''),
+				intro: eveningIntro({ date, films }) + (draft ? '<p class="help-text">Le modifiche non ancora salvate non vengono incluse.</p>' : ''),
 				series: series.map(movie => ({ movie, ongoing: ['watching', 'paused'].includes(getData().seriesOf(movie.id).status) })),
 				date,
 				submitText: 'Segna come vista'
@@ -131,7 +128,7 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 	}
 
 	async function clearMeeting() {
-		if (!(await askConfirmation('Data, luogo e titoli in programma spariscono dalla Home. I titoli restano nella watchlist.', { title: 'Eliminare la serata?', submitText: 'Elimina', danger: true }))) return;
+		if (!(await askConfirmation('Data e titoli in programma spariscono dalla Home. I titoli restano nella watchlist.', { title: 'Eliminare la serata?', submitText: 'Elimina', danger: true }))) return;
 		try {
 			await flushUndoable();
 			await store.clearPlanned();
@@ -155,7 +152,6 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 		try {
 			await store.savePlanned({
 				date: upcoming?.date || null,
-				place: upcoming?.place || null,
 				movieIds: [...meetingMovies(upcoming).map(item => item.id), movie.id]
 			});
 			clearSelectedMovie();
@@ -175,7 +171,6 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 		// Il calendario della data (date-picker.js): a ogni scelta il campo nascosto manda "input", qui sotto.
 		bindDatePickers(form);
 		document.getElementById('meeting-date')?.addEventListener('input', event => { if (draft) draft.date = event.target.value; });
-		document.getElementById('meeting-place')?.addEventListener('input', event => { if (draft) draft.place = event.target.value; });
 		document.getElementById('clear-meeting')?.addEventListener('click', clearMeeting);
 		document.getElementById('complete-meeting')?.addEventListener('click', completeMeeting);
 		document.querySelectorAll('.remove-scheduled-movie').forEach(button => button.addEventListener('click', () => removeScheduledMovie(button.dataset.movieId)));

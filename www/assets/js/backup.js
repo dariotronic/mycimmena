@@ -110,7 +110,6 @@ export function parseBackup(raw) {
 	const watchlistIds = new Set([...watchlist.map(entry => entry.movieId), ...series.filter(record => ['watching', 'paused'].includes(record.status)).map(record => record.movieId)]);
 	const planned = source.planned && typeof source.planned === 'object' ? {
 		date: DATE.test(String(source.planned.date || '')) ? source.planned.date : null,
-		place: text(source.planned.place, 120),
 		movieIds: (Array.isArray(source.planned.movieIds) ? source.planned.movieIds : []).filter(id => watchlistIds.has(id)),
 		updatedAt: stamp(source.planned.updatedAt)
 	} : null;

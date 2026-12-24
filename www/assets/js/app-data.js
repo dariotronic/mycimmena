@@ -90,7 +90,6 @@ export function buildAppData(state, { posterUrlFor = () => '' } = {}) {
 	const planned = state?.planned;
 	const upcoming = planned ? {
 		date: planned.date || null,
-		place: planned.place || null,
 		movies: (planned.movieIds || []).map(id => movies.find(movie => movie.id === id) || movieFor(id)).filter(Boolean)
 	} : null;
 	const viewings = (state?.viewings || [])

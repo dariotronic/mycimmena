@@ -24,7 +24,7 @@ const state = {
 		{ id: 'c', movieId: 'tt2', date: '2026-11-21', rating: null, place: null, withWhom: null, notes: '', createdAt: '2026-11-21T22:00:00Z' },
 		{ id: 'x', movieId: 'tt999', date: '2026-11-21', rating: 5, notes: '', createdAt: '2026-11-21T22:00:00Z' }
 	],
-	planned: { date: '2026-12-05', place: 'Divano', movieIds: ['tt3'] }
+	planned: { date: '2026-12-05', movieIds: ['tt3'] }
 };
 
 test('builds the view data from the store: watchlist with personal hype, planned evening and sorted diary', () => {
@@ -33,7 +33,7 @@ test('builds the view data from the store: watchlist with personal hype, planned
 	assert.equal(data.movies[0].poster_local, 'blob:locandina');
 	assert.equal(data.movies[0].poster, catalog.get('tt1').posterUrl);
 	assert.equal(data.movies[0].added_at, '2026-11-01T10:00:00Z');
-	assert.deepEqual(data.upcoming, { date: '2026-12-05', place: 'Divano', movies: [data.movies[1]] });
+	assert.deepEqual(data.upcoming, { date: '2026-12-05', movies: [data.movies[1]] });
 	// Dalla più recente; una visione di un titolo sparito dal catalogo non si mostra.
 	assert.deepEqual(data.viewings.map(viewing => viewing.id), ['c', 'b', 'a']);
 	assert.equal(data.viewings[0].movie.director, 'John Carpenter');
@@ -97,7 +97,8 @@ test('lists the diary by day, newest first, with ratings, notes and a title sear
 	assert.deepEqual(days, ['2026-11-21', '2026-11-20', '2026-10-01']);
 	assert.match(html, /9 spipe e ½ su 10/);
 	assert.match(html, /Senza voto/);
-	assert.match(html, /<p class="diary-meta">con Anna<\/p>/);
+	// Dove e con chi non si mostrano più, nemmeno quelli salvati dalle versioni prima.
+	assert.doesNotMatch(html, /Anna|Cinema/);
 	assert.match(html, /<p class="diary-notes viewing-read" data-viewing-id="b">Ancora meglio, ?stessa sala<\/p>/, 'nel diario solo una riga di testo della nota, con tutte le lettere');
 	// Il tocco sul voto o sulla nota apre la lettura; l'icona porta alla modifica (o al voto, se manca).
 	assert.match(html, /class="icon-button small review-toggle viewing-edit" data-viewing-id="b"[^>]*title="Modifica"><span class="material-icons-outlined" data-icon="edit"/);
@@ -142,7 +143,8 @@ test('renders the viewing form with optional rating, notes and the watchlist swi
 	assert.match(edit, /type="hidden" name="date" value="2026-11-20"/);
 	assert.match(edit, /data-draft-key="b"/);
 	assert.match(edit, /<input type="hidden" name="rating" value="9.5">/);
-	assert.match(edit, /value="Anna"/);
+	// Dove e con chi non si chiedono più: solo data, voto e note.
+	assert.doesNotMatch(`${fresh}${edit}`, /name="place"|name="withWhom"|Anna/);
 	// "Elimina" è separato da Salva e Annulla e dice che toglie tutta la visione, non solo la nota.
 	assert.match(edit, /<\/div>\s*<div class="viewing-delete-zone">\s*<button class="text-button viewing-delete" type="button" data-confirm="Eliminare dal diario la visione del [^"]+, con voto e note\?">/);
 	assert.match(edit, /Elimina questa visione dal diario<\/span>/);
@@ -217,30 +219,28 @@ test('shows the episodes of a series seen on the same day in one diary row, edit
 	const html = views.renderDiaryRows();
 	const days = [...html.matchAll(/class="icon-button small[^"]*diary-day-edit" data-movie-id="tt5753856" data-date="([^"]+)"/g)].map(match => match[1]);
 	assert.deepEqual(days, ['2026-11-23', '2026-11-22']);
-	assert.match(html, /Dark \(2017\)<\/h3>\s*<p class="diary-episodes-label" title="S1·E1–E3">S1 · E1–E3<\/p>\s*<p class="diary-meta">3 episodi · Divano<\/p>/);
+	assert.match(html, /Dark \(2017\)<\/h3>\s*<p class="diary-episodes-label" title="S1·E1–E3">S1 · E1–E3<\/p>\s*<p class="diary-meta">3 episodi<\/p>/);
 	assert.match(html, /<p class="diary-episodes-label" title="S1·E4">S1 · E4<\/p>\s*<p class="diary-meta">1 episodio<\/p>/);
 	assert.doesNotMatch(html, /data-viewing-id="v"|data-viewing-id="e3"/, 'niente voti alle stagioni e niente card per episodio');
 	assert.match(html, /viewing-edit" data-viewing-id="f"/, 'il film resta una card normale');
-	// Il giorno: gli episodi, poi data, dove e con chi per tutti; niente voto né note.
+	// Il giorno: gli episodi, poi la data per tutti; niente dove e con chi, niente voto né note.
 	const form = views.renderEpisodeDayForm({ movie: dark, date: '2026-11-23', viewings: data.viewings.filter(viewing => viewing.scope === 'episodes' && viewing.date === '2026-11-23') });
 	assert.deepEqual([...form.matchAll(/<li>([^<]+)<\/li>/g)].map(match => match[1]), ['S1·E1 «Segreti»', 'S1·E2 «Bugie»', 'S1·E3 «Passato e presente»']);
 	assert.match(form, /data-episode-day-form data-draft-key="day:tt5753856:2026-11-23" data-movie-id="tt5753856" data-date="2026-11-23"/);
-	assert.match(form, /name="place" type="text" maxlength="120" value="Divano"/);
-	assert.doesNotMatch(form, /name="rating"|data-review-editor/);
+	assert.doesNotMatch(form, /name="rating"|data-review-editor|name="place"|name="withWhom"/);
 	assert.match(form, /Togli dal diario questi 3 episodi/);
 	const summary = views.renderViewingSummary({ ...data.viewings[1], label: '', place: 'Cinema', notes: '<p>Che finale</p>' });
-	assert.match(summary, /<p class="viewing-summary-date">il 2026-11-23<br>Cinema<\/p>/);
+	assert.match(summary, /<p class="viewing-summary-date">il 2026-11-23<\/p>/);
 });
 
-test('writes "Da solo" without "con" in the diary', () => {
+test('shows no place or company in the diary, even for old viewings that have them', () => {
 	const movie = { id: 'tt1', title: 'Alien', year: '1979' };
 	const data = { movies: [], viewings: [
 		{ id: 'a', movieId: 'tt1', date: '2026-11-23', place: 'Casa', withWhom: 'da solo', movie, notes: '', rating: null },
 		{ id: 'b', movieId: 'tt1', date: '2026-11-22', place: null, withWhom: 'Anna', movie, notes: '', rating: null }
 	] };
 	const html = makeViews(data).renderDiaryRows();
-	assert.match(html, /<p class="diary-meta">Casa · Da solo<\/p>/);
-	assert.match(html, /<p class="diary-meta">con Anna<\/p>/);
+	assert.doesNotMatch(html, /diary-meta|Casa|Anna/);
 	// Il modulo della visione: Annulla a sinistra, Salva (con l'icona e il nome) a destra.
 	const form = makeViews(data).renderViewingForm({ movie, viewing: data.viewings[0] });
 	assert.match(form, /<button class="button secondary viewing-cancel" type="button">Annulla<\/button>\s*<button class="button" type="submit">[\s\S]*?<span>Salva<\/span><\/button>/);

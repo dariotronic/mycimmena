@@ -136,20 +136,17 @@ test('marks every episode as its own viewing, moves the series to "watching" and
 	await assert.rejects(store.markEpisodes(severance.id, [], { date: '2026-11-20' }), /Nessun episodio/);
 });
 
-test('changes date, place and company of a day of episodes, and copies them to the next episodes', async () => {
+test('changes the date of a day of episodes, and only that day', async () => {
 	const store = freshStore();
 	await store.addToWatchlist([severance]);
 	await store.markEpisodes(severance.id, [{ s: 1, e: 1 }, { s: 1, e: 2 }], { date: '2026-11-20' });
 	await store.markEpisodes(severance.id, [{ s: 1, e: 3 }], { date: '2026-11-21' });
-	assert.equal(await store.updateEpisodeDay(severance.id, '2026-11-20', { date: '2026-11-19', place: 'Divano', withWhom: 'Giulia' }), 2);
-	let state = await store.loadAll();
+	assert.equal(await store.updateEpisodeDay(severance.id, '2026-11-20', { date: '2026-11-19' }), 2);
+	const state = await store.loadAll();
 	const of = e => state.viewings.find(viewing => viewing.episodes[0].e === e);
-	assert.deepEqual([1, 2].map(e => [of(e).date, of(e).place, of(e).withWhom]), [['2026-11-19', 'Divano', 'Giulia'], ['2026-11-19', 'Divano', 'Giulia']]);
-	assert.deepEqual([of(3).date, of(3).place], ['2026-11-21', null], 'gli altri giorni non cambiano');
-	// Gli episodi segnati dopo prendono dove e con chi dall'ultimo che li ha.
-	await store.markEpisodes(severance.id, [{ s: 1, e: 4 }], { date: '2026-11-22' });
-	state = await store.loadAll();
-	assert.deepEqual([of(4).place, of(4).withWhom], ['Divano', 'Giulia']);
+	assert.deepEqual([1, 2].map(e => of(e).date), ['2026-11-19', '2026-11-19']);
+	assert.equal(of(3).date, '2026-11-21', 'gli altri giorni non cambiano');
+	assert.ok(state.viewings.every(viewing => !('place' in viewing) && !('withWhom' in viewing)), 'niente dove e con chi');
 	await assert.rejects(store.updateEpisodeDay(severance.id, '2026-11-21', { date: '' }), /data/);
 });
 
@@ -256,13 +253,13 @@ test('keeps a general note on the series, also before starting it', async () => 
 	assert.equal((await store.loadAll()).series.get(severance.id).notes, '');
 });
 
-test('ends an evening with a series: only the chosen episodes go in the diary, with the evening date and place', async () => {
+test('ends an evening with a series: only the chosen episodes go in the diary, with the evening date', async () => {
 	const store = freshStore();
 	const film = { id: 'tt0078748', title: 'Alien', year: '1979', type: 'movie' };
 	const other = { id: 'tt0903747', title: 'Breaking Bad', year: '2008', type: 'series' };
 	await store.addToWatchlist([severance, film, other]);
 	await store.saveSeasons(severance.id, customStructure(null, [9], NOW));
-	await store.savePlanned({ date: '2026-12-20', place: 'Da Anna', movieIds: [severance.id, film.id, other.id] });
+	await store.savePlanned({ date: '2026-12-20', movieIds: [severance.id, film.id, other.id] });
 	const result = await store.completePlanned('2026-12-24', { episodes: { [severance.id]: [{ s: 1, e: 1 }, { s: 1, e: 2 }] } });
 	assert.equal(result.date, '2026-12-20');
 	assert.deepEqual(result.series, [{ movieId: severance.id, episodes: [{ s: 1, e: 1 }, { s: 1, e: 2 }] }]);
@@ -271,7 +268,7 @@ test('ends an evening with a series: only the chosen episodes go in the diary, w
 	// Il film nel diario come sempre; la serie con i suoi due episodi, nessuna visione "da film".
 	assert.deepEqual(state.viewings.filter(viewing => !viewing.scope).map(viewing => viewing.movieId), [film.id]);
 	const episodes = state.viewings.filter(viewing => viewing.scope === 'episodes');
-	assert.deepEqual(episodes.map(viewing => [viewing.date, viewing.place, viewing.episodes[0].e]).sort(), [['2026-12-20', 'Da Anna', 1], ['2026-12-20', 'Da Anna', 2]]);
+	assert.deepEqual(episodes.map(viewing => [viewing.date, viewing.episodes[0].e]).sort(), [['2026-12-20', 1], ['2026-12-20', 2]]);
 	assert.equal(state.series.get(severance.id).status, 'watching');
 	// La serie senza episodi non è stata guardata: resta in watchlist, senza niente nel diario.
 	assert.deepEqual(state.watchlist.map(entry => entry.movieId), [other.id]);
@@ -295,12 +292,11 @@ test('replaces an old film-like viewing of a series with episodes, keeping its v
 	await store.addToWatchlist([severance]);
 	await store.saveSeasons(severance.id, customStructure(null, [9], NOW));
 	// Come le serate fino alla 1.1: una visione senza episodi.
-	const generic = await store.addViewing({ movieId: severance.id, date: '2026-12-20', place: 'Divano', withWhom: 'Anna', rating: 8, notes: 'Inquietante' }, { removeFromWatchlist: true });
+	const generic = await store.addViewing({ movieId: severance.id, date: '2026-12-20', rating: 8, notes: 'Inquietante' }, { removeFromWatchlist: true });
 	await store.resolveSeriesViewing(generic.id, [{ s: 1, e: 1 }, { s: 1, e: 2 }]);
 	const state = await store.loadAll();
 	assert.ok(!state.viewings.some(viewing => viewing.id === generic.id));
-	assert.deepEqual(state.viewings.filter(viewing => viewing.scope === 'episodes').map(viewing => [viewing.date, viewing.place, viewing.withWhom]),
-		[['2026-12-20', 'Divano', 'Anna'], ['2026-12-20', 'Divano', 'Anna']]);
+	assert.deepEqual(state.viewings.filter(viewing => viewing.scope === 'episodes').map(viewing => viewing.date), ['2026-12-20', '2026-12-20']);
 	assert.equal(state.viewings.find(viewing => viewing.scope === 'series').rating, 8);
 	assert.match(state.series.get(severance.id).notes, /Inquietante/);
 	assert.equal(state.series.get(severance.id).status, 'watching');
@@ -358,7 +354,14 @@ test('a backup keeps a series in progress in the planned evening', async () => {
 		movies: [{ ...severance }, { id: 'tt0903747', title: 'Breaking Bad', type: 'series' }],
 		watchlist: [], viewings: [],
 		series: [{ movieId: severance.id, status: 'watching' }, { movieId: 'tt0903747', status: 'dropped' }],
-		planned: { date: null, place: null, movieIds: [severance.id, 'tt0903747'] }
+		planned: { date: null, movieIds: [severance.id, 'tt0903747'] }
 	} };
 	assert.deepEqual(parseBackup(JSON.stringify(file)).data.planned.movieIds, [severance.id]);
+});
+
+test('opens one season at a time in the series sheet', async () => {
+	const { readFileSync } = await import('node:fs');
+	const source = readFileSync(new URL('../www/assets/js/series-ui.js', import.meta.url), 'utf8');
+	// Aprendo una stagione si chiudono le altre, e resta aperta solo lei anche dopo un ridisegno.
+	assert.match(source, /open\.clear\(\);\s+open\.add\(Number\(season\.dataset\.season\)\);\s+season\.parentElement\?\.querySelectorAll\('details\[data-season\]\[open\]'\)\.forEach\(other => \{ if \(other !== season\) other\.open = false; \}\);/);
 });

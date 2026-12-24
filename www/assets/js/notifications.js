@@ -52,7 +52,7 @@ export function plannedNotifications(data, now = new Date()) {
 			list.push({
 				id: NOTIFICATION_IDS.evening,
 				title: `🍿 Stasera: ${titles.length > 2 ? `${titles.slice(0, 2).join(', ')} e altri ${titles.length - 2}` : titles.join(' e ')}`,
-				body: evening.place ? `Serata in programma: ${evening.place}.` : 'C’è una serata in programma.',
+				body: 'C’è una serata in programma.',
 				at
 			});
 		}

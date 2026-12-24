@@ -6,7 +6,7 @@ Stato al 24 dicembre 2026. Serve a riprendere il lavoro da un altro computer sen
 
 - `main` è alla **1.1.0**, l'ultima versione pubblicata.
 - La **2.0** è pronta sulla branch `allinea-sito` e non è ancora unita.
-- I 179 test automatici passano.
+- I 180 test automatici passano.
 - Il collaudo sul telefono è finito e i difetti trovati sono corretti.
 - **Si aspetta l'utente:** sta provando di persona l'app di prova, ripartita da zero (senza dati, dal benvenuto). Dopo le sue impressioni deciderà se unire e pubblicare. Finché prova, non cambiare i dati dell'app sul telefono.
 
@@ -37,7 +37,8 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
    - `npm test`, unire `allinea-sito` a `main`, push, controllare che `test.yml` sia verde;
    - tag `v2.0.0`: `release.yml` compila, firma e pubblica. La chiave di firma è nei Secrets di GitHub, quindi si può fare da qualsiasi computer.
 3. **Serie e serate** (24 dicembre, da provare sul telefono): a fine serata l'app chiede quanti episodi di ogni serie avete visto; le serie in corso possono andare in una serata dalla loro scheda; le vecchie visioni "da film" di una serie si sistemano all'avvio o col pulsante "Quali episodi?" del diario. Le regole sono in PIANO.md, §7 "Serie e serate". Nelle note della 2.0 va detto.
-4. ~~Menu ⋮ della Watchlist~~: fatto il 24 dicembre (`www/assets/js/watchlist.js`, come il commit `994601c` del sito): dal menu aperto, il ⋮ di un altro titolo passa direttamente al suo menu. Da provare sul telefono.
+4. **Via "dove" e "con chi"** (24 dicembre, da provare sul telefono): tolti da diario, serata (luogo, anche nell'immagine da condividere, nel calendario e nella notifica), benvenuto e profilo. I valori vecchi restano nei dati, nascosti. Le stagioni nella scheda di una serie si aprono una alla volta.
+5. ~~Menu ⋮ della Watchlist~~: fatto il 24 dicembre (`www/assets/js/watchlist.js`, come il commit `994601c` del sito): dal menu aperto, il ⋮ di un altro titolo passa direttamente al suo menu. Da provare sul telefono.
 
 ## Cosa è stato provato
 
