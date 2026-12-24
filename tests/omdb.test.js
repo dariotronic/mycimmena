@@ -236,6 +236,12 @@ test('keeps numbered episodes of little known series and never drops watched one
 	const count = watched => fillOmdbSeasons(saved, { 1: ['A'] }, { refresh: [1, 2], watched: new Set(watched) }).list[0].episodes;
 	assert.equal(count(['1-1']), 1);
 	assert.equal(count(['1-1', '1-2']), 2);
+	// Struttura salvata prima della 2.0, con una stagione solo annunciata contata come vera.
+	const older = structureFromOmdb(3, { 1: ['A'], 2: ['B'], 3: ['Episode #3.1'] });
+	assert.deepEqual(seasonsToRefresh(older), [2, 3]);
+	const refill = (fetched, watched = []) => fillOmdbSeasons(older, fetched, { refresh: [2, 3], watched: new Set(watched) }).list.map(season => season.episodes);
+	assert.deepEqual(refill({ 2: ['B', 'C'], 3: [] }), [1, 2, 0]);
+	assert.deepEqual(refill({ 2: [], 3: [] }, ['3-1']), [1, 1, 1], 'episodi veri o già visti non spariscono');
 });
 
 test('uses a new key only after OMDb accepts it, then completes saved titles', async () => {
