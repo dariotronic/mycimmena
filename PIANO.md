@@ -155,6 +155,7 @@ Se l'app viene chiusa a metà, al riavvio riparte dal passaggio raggiunto.
 
 ### Si tengono (adattate)
 - **Watchlist:** ricerca, aggiunta, rimozione con Annulla, ordinamento, filtri (tipo), vista a lista o a cards.
+- **Elenchi lunghi** (2.0, `progressive.js`): watchlist e diario disegnano 50 righe alla volta e aggiungono le altre mentre si scorre (un segnaposto invisibile, osservato con 1600 px di anticipo). Filtri, ricerca, ordinamenti e conteggi lavorano su tutti i titoli: a pezzi va solo il disegno. Cambiando filtro o ricerca si riparte dalle prime 50; tornando sulla stessa vista restano quelle già mostrate. Con 469 visioni il diario passava da quasi due secondi di attesa a 65 millisecondi.
 - **Hypometro:** diventa personale ("quanta voglia ho di vederlo", 😶→🔥). Si può ordinare per hype e il randomizer lo usa come peso. Senza totali 🍿·👥.
 - **Randomizer:** estrazione pesata, filtri, rullo di locandine, suoni.
 - **Scheda film:** locandina ingrandibile, dati light o completi, più la sezione **"I miei voti"** (sotto).
@@ -300,15 +301,16 @@ Si raggiunge dall'onboarding (§4, passaggio 8) e da Impostazioni → "Importa w
 - **Riepilogo prima di salvare:** "118 trovati, 2 da controllare, 5 già nella tua watchlist". I titoli dubbi (più risultati o nessuno) si sistemano uno per uno scegliendo tra i candidati, oppure si saltano.
 - La data di aggiunta originale diventa `addedAt`; l'hype resta vuoto. I doppioni non si importano due volte.
 - L'importazione si può interrompere: quello già abbinato resta e si può riprendere.
+- **In sottofondo** (2.0): durante l'abbinamento un servizio Android in primo piano (`BackgroundTaskService`, tipo "dataSync") tiene viva l'app anche quando si passa a un'altra, e la sua notifica mostra a che punto è ("Abbinamento 120/478"); a lavoro finito, se l'app non è sullo schermo, resta una notifica "Apri myCimmena per salvare". **Con lo schermo spento la pagina si ferma** comunque (un minuto dopo i suoi timer non scattano più, anche con un wake lock: provato su un Honor con Android 17), e riparte con lo schermo acceso. Per questo, finché l'app è davanti, durante l'abbinamento lo schermo non si spegne da solo, e il testo chiede di tenerlo acceso. Nel browser non c'è niente di tutto questo.
 
 ### Diario e voti (Fase 5)
 - Da Impostazioni → "Importa diario e voti", o dal benvenuto dopo la watchlist. Stesso abbinamento.
 - **Letterboxd** (lo zip, o i suoi CSV): `diary.csv` e `reviews.csv` danno visioni con la data vera; `ratings.csv` mette il voto sulla visione più recente senza voto, o crea una visione; `watched.csv` crea una visione per i film senza diario. Le stelle raddoppiano (3½ stelle = 7 spipe).
 - **IMDb:** dal file dei voti, una visione per titolo con il voto (per le serie è il voto alla serie); dalle liste di film visti, i titoli che nei voti mancano, con la data in cui sono entrati nella lista. Gli episodi restano fuori.
-- **Le date "segnate":** il giorno del voto (IMDb, `ratings.csv` di Letterboxd) o di quando si è segnato il film come visto (`watched.csv`) non è per forza quello della visione. Chi arriva su IMDb vota spesso in un giorno solo centinaia di film visti negli anni. Prima di salvare la finestra mostra i giorni affollati (più di 3 titoli, "11 giugno 2017 (267)") e fa scegliere:
-  - **Tieni le date dei giorni con pochi voti** (la scelta di partenza, se ci sono giorni affollati): i titoli dei giorni affollati restano senza data;
-  - **Sono le date in cui li ho visti**: si tengono tutte;
-  - **Nessuna**: tutti visti senza data.
+- **Le date "segnate":** il giorno del voto (IMDb, `ratings.csv` di Letterboxd) o di quando si è segnato il film come visto (`watched.csv`) non è per forza quello della visione. Chi arriva su IMDb vota spesso in un giorno solo centinaia di film visti negli anni. Prima di salvare la finestra fa scegliere **giorno per giorno** (2.0):
+  - un **giorno affollato** è uno con 5 o più titoli abbinati (`BUSY_DAY`): in una sera se ne vedono al massimo due o tre, quindi da 5 in su sono quasi sempre voti recuperati. Ognuno ha la sua casella ("11 giugno 2017", "267 titoli: spunta se li hai visti quel giorno", con l'elenco dei titoli a scomparsa), **non spuntata** all'inizio; con più giorni affollati ci sono "Spunta tutti" e "Togli tutti";
+  - **gli altri giorni** hanno una casella sola, "Tieni le date", **spuntata** all'inizio;
+  - sotto, una riga dice cosa succede: "Così 183 visioni hanno la data e 295 restano senza".
 - **Visti senza data** (`date: null`): nel diario stanno in fondo, nel gruppo "Senza data", nell'ordine del file importato; la data si aggiunge con la matita (nel calendario della visione "Nessuna data" la toglie). Contano nelle statistiche di sempre (film visti, voti, generi, i più amati) ma non in quelle di un anno né nelle colonne dei mesi e degli anni; la Home non li propone tra "Visti di recente" e "Da votare".
 - Le visioni già nel diario non si importano due volte: con la data, stesso titolo e giorno; senza, basta lo stesso titolo.
 
@@ -519,6 +521,7 @@ Alla fine della Fase 0 l'app si apre con dati vuoti: ogni modifica risponde "Non
 - [x] Statistiche: riquadri, colonne per mesi, anni e voti, barre per generi e registi, filtro per anno, suggerimenti al tocco e "Vedi come tabella"; un solo colore (l'accento del tema), validato per contrasto in giorno e notte
 - [x] Importazione di diario e voti da Letterboxd (zip o CSV: diario, recensioni come note, voti raddoppiati in spipe, film visti) o IMDb (voti; le serie come voto alla serie), con lo stesso abbinamento della watchlist; le visioni già nel diario (stesso titolo e data) si saltano
 - [x] IMDb dalla 2.0: più file insieme riconosciuti dal contenuto (voti, liste di film visti, watchlist; tipi anche in italiano), la scelta delle date dei giorni affollati, i visti senza data, il conto delle richieste OMDb con la riserva di 200; provata nel browser con un'esportazione vera (476 voti, una lista "watched", una watchlist di 235 titoli)
+- [x] Dalla 2.0: date scelte giorno per giorno (affollato da 5 titoli), abbinamento in sottofondo con la notifica e lo schermo tenuto acceso, watchlist e diario disegnati 50 righe alla volta; provati sul telefono con l'importazione vera dell'utente
 - [x] Aggiornamento dentro l'app (v2) con il plugin Updater
 - [x] Build automatica su GitHub Actions: test a ogni push (`test.yml`), release firmata a ogni tag `vX.Y.Z` (`release.yml`) con le note di `release-notes/X.Y.Z.md`; Secrets della chiave caricati e provati (avvio a mano: APK firmato da Actions con la stessa impronta della chiave del PC)
 - [x] Release v0.5.0 (dal PC)

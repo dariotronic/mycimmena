@@ -1,12 +1,12 @@
 # Resoconto dei lavori
 
-Stato al 24 dicembre 2026. Serve a riprendere il lavoro da un altro computer senza la conversazione precedente.
+Stato al 26 dicembre 2026. Serve a riprendere il lavoro da un altro computer senza la conversazione precedente.
 
 ## A che punto siamo
 
 - `main` è alla **1.1.0**, l'ultima versione pubblicata.
 - La **2.0** è pronta sulla branch `allinea-sito` e non è ancora unita.
-- I 191 test automatici passano.
+- I 196 test automatici passano.
 - Il collaudo sul telefono è finito e i difetti trovati sono corretti.
 - **Si aspetta l'utente:** sta provando di persona l'app di prova, ripartita da zero (senza dati, dal benvenuto). Dopo le sue impressioni deciderà se unire e pubblicare. Finché prova, non cambiare i dati dell'app sul telefono.
 
@@ -43,6 +43,7 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
 7. **Colori dal film del cuore** (25 dicembre, provati sul telefono): si applicano subito, sia accendendo l'interruttore sia scegliendo il film nel benvenuto (dove compare l'interruttore, già acceso). Prima la locandina del film appena scelto si scaricava solo al riavvio, per questo serviva chiudere e riaprire l'app. Nelle Impostazioni ci sono un'anteprima, le pastiglie dei colori della locandina e "Rimescola colori". Una locandina in bianco e nero fa l'app in bianco e nero (nera di giorno, bianca di notte).
 8. **Benvenuto più corto** (25 dicembre, da provare sul telefono): 5 passaggi invece di 8 (6 con la versione completa). La conferma della versione sta con la scelta delle schede; il backup è una riga del saluto finale, che dice anche cosa è stato importato. L'importazione chiede prima da dove e mostra solo i passaggi di quel servizio; da Letterboxd, dopo la watchlist, propone diario e voti dallo stesso `.zip`. La prima schermata dice cosa fa l'app; il ✓ della tastiera chiude la tastiera in "Chi sei?"; Indietro dal primo passaggio manda l'app in sottofondo. Dettagli in PIANO.md, §4.
 9. **Importazione da IMDb rifatta** (25 dicembre, provata nel browser con i file veri dell'utente, da provare sul telefono): i file di IMDb (voti, liste di film visti, watchlist) si scelgono tutti insieme e l'app capisce quale è quale; dopo la watchlist propone i voti. IMDb dà il giorno del voto, non della visione: la finestra mostra i giorni in cui hai votato tanti titoli e fa scegliere quali date tenere. I film senza data stanno in fondo al diario ("Senza data") e contano solo nelle statistiche di sempre. Il completamento delle schede da OMDb si ferma a 800 richieste al giorno, lasciando 200 per le schede aperte a mano. Dettagli in PIANO.md, §9 "Diario e voti" e §5. I file veri dell'utente non vanno nel repository: i test usano dati inventati.
+10. **Importazioni grandi** (26 dicembre, provate sul telefono con l'importazione vera dell'utente): le date dei voti si scelgono giorno per giorno (un giorno con 5 o più titoli è "affollato" e parte senza data; gli altri tengono la data). L'abbinamento va avanti anche usando altre app, con l'avanzamento nella notifica; con lo schermo spento si ferma, quindi l'app tiene acceso lo schermo e lo chiede nel testo (l'utente ha detto che basta così). Watchlist e diario si disegnano 50 righe alla volta, senza effetti su filtri e ricerca. Dettagli in PIANO.md, §6 e §9.
 
 ## Cosa è stato provato
 
@@ -62,6 +63,8 @@ Sul telefono, con la build di prova: benvenuto completo, ricerca e aggiunta, wat
 - **Serie "Completata" troppo presto:** fino alla 1.1.0 bastava finire le stagioni già scaricate. Ora `completedBy` in `series.js` aspetta di conoscerle tutte, e `details.js` riporta "In corso" quelle segnate per errore.
 - **Barra di stato:** l'app disegna sotto l'orologio, il browser no. Il CSS preso dal sito va controllato con i margini di sicurezza. In Playwright: `Emulation.setSafeAreaInsetsOverride`, 40 sopra e 24 sotto.
 - **Tastiera:** in Android rimpicciolisce la pagina, e la barra in basso ci saliva sopra. Se ne occupa `keyboard.js`.
+- **App in sottofondo:** senza un servizio in primo piano Android congela la pagina pochi secondi dopo che l'app esce dallo schermo. Con il servizio va avanti, ma con lo schermo spento si ferma lo stesso dopo un minuto, anche con un wake lock (Honor, Android 17: pagina "hidden", timer fermi). Per provarlo: un ciclo di `fetch` nella pagina che si segna l'ora, poi `adb shell input keyevent 26`.
+- **Diario lento con tante visioni:** ogni riga disegna anche il voto in dieci gatti (nascosto finché non si apre), circa 4 KB di HTML e una ventina di SVG. Con 469 visioni erano 34 mila nodi e quasi due secondi di attesa: ora le righe arrivano 50 alla volta (`progressive.js`).
 
 ## Provare sul telefono
 

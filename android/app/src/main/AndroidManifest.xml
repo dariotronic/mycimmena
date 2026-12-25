@@ -56,8 +56,6 @@
     <!-- Servizio in primo piano per l'abbinamento di un'importazione (BackgroundTaskService). Permessi normali. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- Con lo schermo spento il processore resta sveglio finché dura l'abbinamento (al massimo un'ora). -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Le notifiche (compleanno, serata) non hanno bisogno dell'ora esatta: niente permesso delle sveglie esatte. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>

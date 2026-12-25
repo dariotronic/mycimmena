@@ -1,6 +1,8 @@
 package it.mycimmena.app;
 
+import android.app.Activity;
 import android.content.Intent;
+import android.view.WindowManager;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.Plugin;
@@ -15,6 +17,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * - start({ title, text, progress?, max? })  avvia il servizio con la sua notifica; va chiamato con l'app sullo schermo
  * - update({ title, text, progress, max })    aggiorna la notifica
  * - stop({ title?, done? })                   ferma il servizio; con `done` lascia una notifica che si chiude al tocco
+ *
+ * Da start a stop lo schermo non si spegne da solo finché l'app è davanti: con lo schermo spento la pagina si ferma
+ * (BackgroundTaskService).
  */
 @CapacitorPlugin(name = "BackgroundTask")
 public class BackgroundTaskPlugin extends Plugin {
@@ -29,6 +34,7 @@ public class BackgroundTaskPlugin extends Plugin {
         try {
             NotificationManagerCompat.from(getContext()).cancel(BackgroundTaskService.DONE_ID);
             ContextCompat.startForegroundService(getContext(), intent);
+            keepScreenOn(true);
             call.resolve();
         } catch (RuntimeException error) {
             call.reject("Android non lascia lavorare l'app in sottofondo: tienila aperta finché non ha finito.");
@@ -54,6 +60,7 @@ public class BackgroundTaskPlugin extends Plugin {
     @PluginMethod
     public void stop(PluginCall call) {
         getContext().stopService(new Intent(getContext(), BackgroundTaskService.class));
+        keepScreenOn(false);
         NotificationManagerCompat.from(getContext()).cancel(BackgroundTaskService.ONGOING_ID);
         String done = call.getString("done", "");
         if (done != null && !done.isEmpty()) {
@@ -64,5 +71,14 @@ public class BackgroundTaskPlugin extends Plugin {
             );
         }
         call.resolve();
+    }
+
+    private void keepScreenOn(boolean on) {
+        Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (on) activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
     }
 }

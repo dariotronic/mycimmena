@@ -197,7 +197,7 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 			${error ? `<p class="status-message error" role="alert">${escapeHtml(error)}</p>` : ''}
 			<div class="button-row">
 				${phase === 'matching'
-					? '<button class="button secondary" type="button" data-import-stop>Interrompi</button><p class="help-text">Puoi bloccare il telefono o usare altre app: l’abbinamento va avanti, e a che punto è lo dice la notifica. Se lo interrompi, quello già abbinato resta e riprendi quando vuoi.</p>'
+					? '<button class="button secondary" type="button" data-import-stop>Interrompi</button><p class="help-text">Tieni lo schermo acceso finché non ha finito: con lo schermo spento il telefono mette in pausa l’abbinamento. Finché resti qui lo schermo non si spegne da solo; puoi anche usare altre app, e a che punto è lo dice la notifica. Se lo interrompi, quello già abbinato resta e riprendi quando vuoi.</p>'
 					: '<button class="button" type="button" data-import-resume>Riprendi l’abbinamento</button><button class="text-button" type="button" data-import-discard>Annulla l’importazione</button>'}
 			</div>
 		`;
