@@ -230,7 +230,8 @@ export function createViews(context) {
 		if (awaited.length) {
 			sections.push(homeSection(voted.length ? 'I più attesi' : 'Da vedere', awaited.map(movie => homePosterCard(movie, voteMarker(movie))).join(''), '#lista', 'Watchlist', 'carousel'));
 		}
-		const todo = pickHomeTodo(unratedViewings(data.viewings));
+		// I film visti senza data (importati) non sono né da votare adesso né recenti: stanno nel diario, in fondo.
+		const todo = pickHomeTodo(unratedViewings(data.viewings).filter(viewing => viewing.date));
 		if (todo.length) {
 			sections.push(homeSection('Da votare', todo.map(viewing => homeMiniRow(viewing.movie, escapeHtml(formatDate(viewing.date)), diaryViews.editButton(viewing))).join(''), '#diario', 'Diario'));
 		}
@@ -238,7 +239,7 @@ export function createViews(context) {
 		// quelli già in "Da votare" non si ripetono.
 		const seen = new Set(todo.map(viewing => viewing.movieId));
 		const recent = (data.viewings || [])
-			.filter(viewing => (!viewing.scope || viewing.scope === 'episodes') && !seen.has(viewing.movieId) && seen.add(viewing.movieId))
+			.filter(viewing => viewing.date && (!viewing.scope || viewing.scope === 'episodes') && !seen.has(viewing.movieId) && seen.add(viewing.movieId))
 			.slice(0, 3);
 		if (recent.length) {
 			sections.push(homeSection('Visti di recente', recent.map(viewing => {

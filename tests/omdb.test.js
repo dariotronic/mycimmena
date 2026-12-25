@@ -4,7 +4,7 @@ import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import { createStore } from '../www/assets/js/store.js';
 import { fetchOmdbDetails, fetchOmdbSeason, looksLikeOmdbKey, normalizeOmdbDetails, OmdbError, verifyOmdbKey } from '../www/assets/js/omdb.js';
-import { COMPLETION_MAX_PER_SESSION, createDetails, detailModeOf } from '../www/assets/js/details.js';
+import { COMPLETION_MAX_PER_SESSION, createDetails, detailModeOf, OMDB_DAILY_LIMIT, OMDB_RESERVE } from '../www/assets/js/details.js';
 import { completedBy, customStructure, fillOmdbSeasons, seasonsToRefresh, structureFromOmdb } from '../www/assets/js/series.js';
 
 const ALIEN = { Response: 'True', Title: 'Alien', Year: '1979', Runtime: '117 min', Genre: 'Horror, Sci-Fi', Director: 'Ridley Scott', Writer: 'Dan O\'Bannon', Actors: 'Sigourney Weaver, Tom Skerritt', Plot: 'Nello spazio.', Awards: 'Won 1 Oscar', imdbRating: '8.5', BoxOffice: 'N/A', Type: 'movie' };
@@ -125,6 +125,31 @@ test('completes saved titles in the background with a progress indicator', async
 	assert.equal(ctx.state.movies.get('tt2').details.director, 'Ridley Scott');
 	assert.deepEqual(ctx.state.movies.get('tt3').details, { notFound: true });
 	assert.equal(COMPLETION_MAX_PER_SESSION, 100);
+});
+
+test('counts the OMDb requests of the day and leaves the last 200 to the cards opened by hand', async () => {
+	assert.deepEqual([OMDB_DAILY_LIMIT, OMDB_RESERVE], [1000, 200]);
+	const now = new Date();
+	const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+	const ctx = await setup(() => json(ALIEN));
+	await ctx.store.addToWatchlist([{ id: 'tt1', title: 'Uno' }, { id: 'tt2', title: 'Due' }, { id: 'tt3', title: 'Tre' }]);
+	await ctx.store.updateKv('meta', { omdbUsage: { day, count: 798 } });
+	await ctx.reload();
+	ctx.details.complete();
+	while (ctx.details.isRunning()) await new Promise(resolve => setTimeout(resolve, 5));
+	assert.equal(ctx.calls.length, 2, 'in sottofondo si arriva a 800 e ci si ferma');
+	assert.equal((await ctx.reload()).meta.omdbUsage.count, 800, 'il conto resta salvato');
+	assert.equal(await ctx.details.ensure('tt3'), true, 'una scheda aperta a mano usa la riserva');
+	assert.equal(ctx.details.usedToday(), 801);
+	// Il giorno dopo si riparte da zero.
+	const yesterday = await setup(() => json(ALIEN));
+	await yesterday.store.addToWatchlist([{ id: 'tt1', title: 'Uno' }]);
+	await yesterday.store.updateKv('meta', { omdbUsage: { day: '2000-01-01', count: 999 } });
+	await yesterday.reload();
+	yesterday.details.complete();
+	while (yesterday.details.isRunning()) await new Promise(resolve => setTimeout(resolve, 5));
+	assert.equal(yesterday.calls.length, 1);
+	assert.equal(yesterday.details.usedToday(), 1);
 });
 
 test('builds the season structure from OMDb and downloads seasons when needed', async () => {

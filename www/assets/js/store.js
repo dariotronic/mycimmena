@@ -88,9 +88,12 @@ const isSeriesMovie = movie => (movie?.type || movie?.details?.type) === 'series
 const positiveInt = value => (Number.isInteger(Number(value)) && Number(value) >= 1 ? Number(value) : null);
 
 // Visione pronta da salvare, con i controlli che il server del sito faceva sulle recensioni.
+// La data è quella della visione, oppure null: visto, ma non si sa quando (i film importati con la data del voto,
+// history-import.js, o la data tolta nel modulo). Gli episodi no: hanno sempre il loro giorno.
 export function normalizeViewing(input, existing = null) {
-	const date = String(input.date || '');
-	if (!DATE.test(date)) throw new Error('Indica la data della visione.');
+	const date = input.date ? String(input.date) : null;
+	const scope = SCOPES.includes(input.scope) ? input.scope : (existing?.scope || null);
+	if (date === null ? scope === 'episodes' : !DATE.test(date)) throw new Error('Indica la data della visione.');
 	if (!IMDB_ID.test(String(input.movieId || existing?.movieId || ''))) throw new Error('Visione senza un titolo valido.');
 	const rating = validRating(input.rating);
 	if (rating === undefined) throw new Error('Il voto va da mezza spipa a dieci spipe, a passi di mezza.');
@@ -389,7 +392,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 			if (!(await request(movies.get(movieId)))) throw new Error('Titolo sconosciuto.');
 			const votes = (await request(viewings.index('movieId').getAll(movieId)))
 				.filter(viewing => viewing.scope === scope && (scope === 'series' || viewing.season === n))
-				.sort((first, second) => String(second.date).localeCompare(String(first.date)) || String(second.updatedAt || '').localeCompare(String(first.updatedAt || '')));
+				.sort((first, second) => String(second.date || '').localeCompare(String(first.date || '')) || String(second.updatedAt || '').localeCompare(String(first.updatedAt || '')));
 			if (value === null) {
 				for (const viewing of votes) await request(viewings.delete(viewing.id));
 				return null;
@@ -630,7 +633,8 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 
 	// Diario importato da Letterboxd o IMDb (history-import.js): [{ movie, viewings: [{ date, rating, notes, scope?, round? }] }].
 	// I titoli entrano nel catalogo (non nella watchlist); una visione con lo stesso titolo, la stessa data e lo stesso
-	// tipo di una già nel diario si salta, così importare due volte lo stesso file non crea doppioni.
+	// tipo di una già nel diario si salta, così importare due volte lo stesso file non crea doppioni. Una senza data si
+	// salta se il titolo ha già una visione dello stesso tipo: dice solo che l'hai visto, e il diario lo sa già.
 	async function importViewings(list) {
 		const prepared = list.map(({ movie, viewings }) => ({ movie: normalizeMovie(movie), viewings: viewings.map(viewing => ({ ...viewing })) }));
 		return transaction(['movies', 'viewings'], 'readwrite', async ({ movies, viewings: store }) => {
@@ -641,7 +645,8 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 				await request(movies.put(known ? { ...known, ...movie, details: known.details || movie.details, detailsFetchedAt: known.detailsFetchedAt || movie.detailsFetchedAt, seasons: known.seasons || movie.seasons } : movie));
 				const existing = await request(store.index('movieId').getAll(movie.id));
 				for (const input of viewings) {
-					if (existing.some(viewing => viewing.date === input.date && (viewing.scope || null) === (input.scope || null))) {
+					const sameScope = viewing => (viewing.scope || null) === (input.scope || null);
+					if (existing.some(viewing => sameScope(viewing) && (!input.date || viewing.date === input.date))) {
 						skipped += 1;
 						continue;
 					}

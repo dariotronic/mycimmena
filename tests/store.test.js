@@ -100,7 +100,11 @@ test('validates viewings: date, half-step rating from ½ to 10, text limits', ()
 	assert.equal(normalizeViewing({ ...base, rating: '' }).rating, null);
 	assert.throws(() => normalizeViewing({ ...base, rating: 7.3 }), /mezza spipa/);
 	assert.throws(() => normalizeViewing({ ...base, rating: 0 }), /mezza spipa/);
-	assert.throws(() => normalizeViewing({ ...base, date: '' }), /data/);
+	// Senza data: un film visto chissà quando (importato con la data del voto, o la data tolta nel modulo). Gli episodi no.
+	assert.equal(normalizeViewing({ ...base, date: '' }).date, null);
+	assert.equal(normalizeViewing({ ...base, date: null }).date, null);
+	assert.throws(() => normalizeViewing({ ...base, date: '22/11/2026' }), /data/);
+	assert.throws(() => normalizeViewing({ ...base, date: null, scope: 'episodes', episodes: [{ s: 1, e: 1 }] }), /data/);
 	// Dove e con chi non si chiedono più: senza valore non ci sono; quelli delle visioni vecchie restano.
 	assert.ok(!('place' in normalizeViewing({ ...base, place: '   ' })));
 	assert.ok(!('withWhom' in normalizeViewing(base)));

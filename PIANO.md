@@ -93,7 +93,7 @@ Store IndexedDB (schema versione 2, in `www/assets/js/store.js`). `profile`, `se
   - Solo per le serie, **`seasons`**: la struttura delle stagioni (§7), o `null` se non è ancora nota.
 - **`watchlist`**: `movieId`, `addedAt`, `hype` (0–5, oppure `null` se non votato), `note`, `source` (`'app' | 'letterboxd' | 'imdb'`), `updatedAt`.
 - **`viewings`** (il diario, sostituisce archivio e recensioni):
-  - `id`, `movieId`, `date`
+  - `id`, `movieId`, `date` (`AAAA-MM-GG`, oppure `null` per un film visto chissà quando: dalla 2.0, vedi §9 "Diario e voti". Gli episodi hanno sempre la data)
   - `place` e `withWhom`, facoltativi (dalla 2.0 non si chiedono né si mostrano più: restano solo nelle visioni vecchie)
   - `rating`: da 0,5 a 10 a passi di 0,5 (mezze spipe), come sul sito; facoltativo (`null`)
   - `notes`: HTML filtrato dall'editor delle recensioni
@@ -129,7 +129,7 @@ Ogni passaggio ha "Indietro". Alla fine niente è definitivo: tutto si cambia da
    6. "La inserisco più tardi" è sempre disponibile e porta alla modalità completa **in attesa** (§5).
 6. **Hai già una watchlist altrove?** Prima la domanda, con tre risposte: "Sì, su Letterboxd", "Sì, su IMDb", "No, parto da zero". Poi i passaggi per scaricare il file solo per il servizio scelto (dettagli in §9), con "Scegli il file", "Non ho il file adesso" e "Indietro" (che torna alla domanda, anche col tasto di Android). Il ripristino di un backup resta come link sotto la domanda.
    - **Letterboxd:** dal sito (non dall'app), Impostazioni → Data → "Export your data". Si scarica un file `.zip`: myCimmena lo legge così com'è. Finita la watchlist, lo stesso `.zip` porta anche diario e voti: l'app lo propone ("Importa diario e voti" / "No, grazie"). Se l'app si è chiusa nel frattempo, il file si sceglie di nuovo.
-   - **IMDb:** dal sito, apri la tua Watchlist → menu "⋯" → "Export". Il file si prepara nella pagina "Your exports", da cui si scarica il `.csv`. I voti di IMDb sono un altro file: si importano dalle Impostazioni.
+   - **IMDb:** dal sito, apri la tua Watchlist → menu "⋯" → "Export". Il file si prepara nella pagina "Your exports", da cui si scarica il `.csv`. I voti sono un altro file (pagina "Your Ratings", stesso menu), come ogni lista: si scelgono tutti insieme e l'app riconosce quale è quale (§9). Finita la watchlist propone diario e voti: con i file dei voti già scelti, un pulsante; senza, i passaggi per scaricarli e "Scegli i file dei voti".
 7. **Fine:** "Ciao, {nome}!" con quello che è arrivato ("ho portato 42 titoli nella watchlist e 310 visioni nel diario"), oppure l'invito a cercare il primo film. Sotto, il promemoria del backup: i dati stanno solo sul telefono, si esportano da Impostazioni → Backup, e dopo 30 giorni senza l'app lo ricorda. Si entra nella Watchlist.
 
 Se l'app viene chiusa a metà, al riavvio riparte dal passaggio raggiunto.
@@ -145,6 +145,7 @@ Se l'app viene chiusa a metà, al riavvio riparte dal passaggio raggiunto.
 | **In attesa** | `detailMode = 'full'` e chiave mancante o non valida | Funziona come Light, più un **banner** sottile sempre visibile: "Versione completa in attesa: tocca per inserire la chiave". Il tocco apre il passaggio 6.4 dell'onboarding. Con "Più tardi" il banner sparisce per 24 ore. |
 
 - **Completamento dei film già salvati:** quando una chiave diventa valida, l'app scarica in sottofondo i dettagli dei film che non li hanno ancora, pochi alla volta (per esempio uno ogni secondo, al massimo 100 per sessione), con un indicatore discreto "Completamento schede: 12/40". Vale anche dopo un'importazione (§9).
+- **Limite giornaliero:** OMDb concede 1000 richieste al giorno per chiave. L'app le conta (`meta.omdbUsage`, per giorno del telefono, `details.js`): il completamento in sottofondo si ferma a 800 e le ultime 200 restano per le schede aperte a mano. Con un'importazione grande (centinaia di titoli) il completamento va avanti nei giorni seguenti.
 - **Chiave che smette di funzionare** (revocata, limite superato): con il limite giornaliero superato si mostra un toast e si riprova il giorno dopo; con la chiave rifiutata si torna "in attesa" con il banner.
 - Il voto IMDb e gli altri dettagli si mostrano solo se presenti: la scheda non mostra mai campi vuoti.
 
@@ -291,12 +292,25 @@ Si raggiunge dall'onboarding (§4, passaggio 8) e da Impostazioni → "Importa w
 ### Come funziona
 - Il selettore accetta `.zip` e `.csv`. Lo zip si apre con un lettore minimo scritto nell'app (`zip.js`), che usa `DecompressionStream('deflate-raw')` della WebView: niente librerie esterne.
 - L'app riconosce il formato dalle intestazioni delle colonne, non dal nome del file.
-- **IMDb:** ogni riga ha già l'id (`tt…`): l'abbinamento è esatto. Titolo, anno e tipo vengono dal CSV, la locandina dalla ricerca IMDb, i dettagli da OMDb in sottofondo se la chiave c'è (§5).
+- **IMDb:** ogni riga ha già l'id (`tt…`): l'abbinamento è esatto. Titolo, anno e tipo vengono dal CSV, la locandina dalla ricerca IMDb, i dettagli da OMDb in sottofondo se la chiave c'è (§5). Le intestazioni delle colonne sono in inglese, i valori nella lingua del sito: "Serie TV", "Mini serie TV", "Episodio TV" si riconoscono come "TV Series" e "TV Episode"; giochi e podcast restano fuori.
+- **I file di IMDb hanno nomi a caso** (un codice): si riconoscono dal contenuto (`imdbFileKind`). Il file dei voti non ha la colonna `Position`; una lista in cui più di metà dei titoli ha il tuo voto è una lista di **film visti** (come la "watched" che si fanno in tanti) e va nel diario; le altre sono watchlist.
+- **Più file insieme** (`sortImportFiles`): il selettore ne accetta tanti. Quelli della watchlist si importano, quelli del diario si propongono alla fine ("Nei file che hai scelto ci sono anche il diario e i voti: li porto nel diario?"); se sono tutti dell'altra importazione, la finestra passa a quella. Nella watchlist non entrano i titoli già visti: quelli con il tuo voto e quelli nei voti o nelle liste di film visti scelti insieme ("3 già visti, lasciati fuori").
 - **Letterboxd:** il CSV non ha l'id IMDb. L'app cerca ogni titolo con l'endpoint di suggerimenti di IMDb (prima "titolo anno", poi solo il titolo) e tiene il risultato con titolo e anno uguali (anno ±1 di tolleranza; titoli confrontati senza accenti, punteggiatura e articolo iniziale). Le ricerche vanno piano (una ogni mezzo secondo) con l'indicatore "Abbinamento 34/120". L'abbinamento non usa OMDb, quindi è uguale in light e in completa.
-- Il file dei voti di IMDb e quelli di Letterboxd con voti o diario si riconoscono dalle colonne e si rifiutano con un messaggio che dice quale file scegliere.
+- Scelti da soli, il file dei voti di IMDb, una lista di film visti e i file di Letterboxd con voti, diario o film visti si rifiutano con un messaggio che dice dove vanno.
 - **Riepilogo prima di salvare:** "118 trovati, 2 da controllare, 5 già nella tua watchlist". I titoli dubbi (più risultati o nessuno) si sistemano uno per uno scegliendo tra i candidati, oppure si saltano.
 - La data di aggiunta originale diventa `addedAt`; l'hype resta vuoto. I doppioni non si importano due volte.
 - L'importazione si può interrompere: quello già abbinato resta e si può riprendere.
+
+### Diario e voti (Fase 5)
+- Da Impostazioni → "Importa diario e voti", o dal benvenuto dopo la watchlist. Stesso abbinamento.
+- **Letterboxd** (lo zip, o i suoi CSV): `diary.csv` e `reviews.csv` danno visioni con la data vera; `ratings.csv` mette il voto sulla visione più recente senza voto, o crea una visione; `watched.csv` crea una visione per i film senza diario. Le stelle raddoppiano (3½ stelle = 7 spipe).
+- **IMDb:** dal file dei voti, una visione per titolo con il voto (per le serie è il voto alla serie); dalle liste di film visti, i titoli che nei voti mancano, con la data in cui sono entrati nella lista. Gli episodi restano fuori.
+- **Le date "segnate":** il giorno del voto (IMDb, `ratings.csv` di Letterboxd) o di quando si è segnato il film come visto (`watched.csv`) non è per forza quello della visione. Chi arriva su IMDb vota spesso in un giorno solo centinaia di film visti negli anni. Prima di salvare la finestra mostra i giorni affollati (più di 3 titoli, "11 giugno 2017 (267)") e fa scegliere:
+  - **Tieni le date dei giorni con pochi voti** (la scelta di partenza, se ci sono giorni affollati): i titoli dei giorni affollati restano senza data;
+  - **Sono le date in cui li ho visti**: si tengono tutte;
+  - **Nessuna**: tutti visti senza data.
+- **Visti senza data** (`date: null`): nel diario stanno in fondo, nel gruppo "Senza data"; la data si aggiunge con la matita (nel calendario della visione "Nessuna data" la toglie). Contano nelle statistiche di sempre (film visti, voti, generi, i più amati) ma non in quelle di un anno né nelle colonne dei mesi e degli anni; la Home non li propone tra "Visti di recente" e "Da votare".
+- Le visioni già nel diario non si importano due volte: con la data, stesso titolo e giorno; senza, basta lo stesso titolo.
 
 ---
 
@@ -504,6 +518,7 @@ Alla fine della Fase 0 l'app si apre con dati vuoti: ogni modifica risponde "Non
 **Fase 5: extra**
 - [x] Statistiche: riquadri, colonne per mesi, anni e voti, barre per generi e registi, filtro per anno, suggerimenti al tocco e "Vedi come tabella"; un solo colore (l'accento del tema), validato per contrasto in giorno e notte
 - [x] Importazione di diario e voti da Letterboxd (zip o CSV: diario, recensioni come note, voti raddoppiati in spipe, film visti) o IMDb (voti; le serie come voto alla serie), con lo stesso abbinamento della watchlist; le visioni già nel diario (stesso titolo e data) si saltano
+- [x] IMDb dalla 2.0: più file insieme riconosciuti dal contenuto (voti, liste di film visti, watchlist; tipi anche in italiano), la scelta delle date dei giorni affollati, i visti senza data, il conto delle richieste OMDb con la riserva di 200; provata nel browser con un'esportazione vera (476 voti, una lista "watched", una watchlist di 235 titoli)
 - [x] Aggiornamento dentro l'app (v2) con il plugin Updater
 - [x] Build automatica su GitHub Actions: test a ogni push (`test.yml`), release firmata a ogni tag `vX.Y.Z` (`release.yml`) con le note di `release-notes/X.Y.Z.md`; Secrets della chiave caricati e provati (avvio a mano: APK firmato da Actions con la stessa impronta della chiave del PC)
 - [x] Release v0.5.0 (dal PC)

@@ -1,0 +1,227 @@
+// Importazione da IMDb (voti, liste di film visti, watchlist scelti insieme) e film visti senza data.
+// Dati inventati: i file veri di chi usa l'app non entrano nel repository.
+import assert from 'node:assert/strict';
+import { deflateRawSync } from 'node:zlib';
+import test from 'node:test';
+import { IDBFactory } from 'fake-indexeddb';
+import { busyDays, datePolicy, historyFromCsvs, markedCount, readHistoryFiles, undatedCount, viewingCount, viewingsToImport } from '../www/assets/js/history-import.js';
+import { createJob, entriesFromCsv, imdbFileKind, imdbTitleType, jobSummary, csvRecords, readWatchlistFiles, runMatching, sortImportFiles } from '../www/assets/js/watchlist-import.js';
+import { renderDatePolicy, renderImportBody } from '../www/assets/js/import-ui.js';
+import { createStore } from '../www/assets/js/store.js';
+import { computeStats, statsYears } from '../www/assets/js/stats.js';
+import { contentType, escapeHtml, meetingMovies, movieName } from '../www/assets/js/domain.js';
+import { createViews } from '../www/assets/js/views.js';
+
+const RATINGS_HEAD = 'Const,Your Rating,Date Rated,Title,Original Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Release Date,Directors';
+const LIST_HEAD = 'Position,Const,Created,Modified,Description,Title,Original Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Release Date,Directors,Your Rating,Date Rated';
+const rated = (id, rating, date, title, type = 'Film', year = '1990') => `${id},${rating},${date},${title},,u,${type},7,100,${year},Drama,1,${year}-01-01,`;
+const listed = (position, id, created, title, { type = 'Film', rating = '', date = '' } = {}) => `${position},${id},${created},${created},,${title},,u,${type},7,100,1990,Drama,1,1990-01-01,,${rating},${date}`;
+
+// Quattro titoli votati lo stesso giorno (un recupero), uno in un giorno qualunque, un episodio che resta fuori.
+const RATINGS = [RATINGS_HEAD,
+	rated('tt0000001', 8, '2017-06-11', 'Primo'),
+	rated('tt0000002', 7, '2017-06-11', 'Una serie', 'Serie TV'),
+	rated('tt0000004', 9, '2017-06-11', 'Quarto'),
+	rated('tt0000005', 6, '2017-06-11', 'Quinto', 'Film per la TV'),
+	rated('tt0000006', 10, '2021-03-05', 'Sesto', 'Mini serie TV'),
+	rated('tt0000003', 7, '2017-06-11', 'Un episodio', 'Episodio TV')
+].join('\n');
+// La lista "watched": quasi tutti votati; uno senza voto, messo nella lista il 12.
+const SEEN_LIST = [LIST_HEAD,
+	listed(1, 'tt0000001', '2017-06-11', 'Primo', { rating: '8', date: '2017-06-11' }),
+	listed(2, 'tt0000004', '2017-06-11', 'Quarto', { rating: '9', date: '2017-06-11' }),
+	listed(3, 'tt0000007', '2017-06-12', 'Settimo')
+].join('\n');
+// La Watchlist: uno già votato (visto), un gioco che non è un titolo da guardare.
+const WATCHLIST = [LIST_HEAD,
+	listed(1, 'tt0000008', '2023-02-01', 'Ottavo'),
+	listed(2, 'tt0000009', '2023-02-02', 'Nono', { type: 'Serie TV' }),
+	listed(3, 'tt0000004', '2023-02-03', 'Quarto', { rating: '9', date: '2017-06-11' }),
+	listed(4, 'tt0000010', '2023-02-04', 'Un gioco', { type: 'Videogioco' })
+].join('\n');
+const fileOf = (name, text) => {
+	const bytes = new TextEncoder().encode(text);
+	return { name, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+};
+
+// Uno zip minimo come quello di Letterboxd.
+function zipOf(name, files) {
+	const parts = [];
+	const centrals = [];
+	let offset = 0;
+	for (const [entry, content] of Object.entries(files)) {
+		const nameBytes = Buffer.from(entry);
+		const raw = Buffer.from(content);
+		const data = deflateRawSync(raw);
+		const local = Buffer.alloc(30);
+		local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(raw.length, 22); local.writeUInt16LE(nameBytes.length, 26);
+		const central = Buffer.alloc(46);
+		central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(8, 10); central.writeUInt32LE(data.length, 20); central.writeUInt32LE(raw.length, 24); central.writeUInt16LE(nameBytes.length, 28); central.writeUInt32LE(offset, 42);
+		parts.push(local, nameBytes, data);
+		centrals.push(central, nameBytes);
+		offset += local.length + nameBytes.length + data.length;
+	}
+	const size = centrals.reduce((sum, part) => sum + part.length, 0);
+	const end = Buffer.alloc(22);
+	end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 8); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(size, 12); end.writeUInt32LE(offset, 16);
+	const bytes = new Uint8Array(Buffer.concat([...parts, ...centrals, end]));
+	return { name, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+}
+
+const TITLES = { tt0000001: 'Primo', tt0000002: 'Una serie', tt0000004: 'Quarto', tt0000005: 'Quinto', tt0000006: 'Sesto', tt0000007: 'Settimo' };
+const SERIES = new Set(['tt0000002', 'tt0000006']);
+async function matchedJob(parsed) {
+	const job = { ...createJob(parsed), kind: 'diary' };
+	await runMatching(job, { search: async id => [{ id, title: TITLES[id], year: '1990', type: SERIES.has(id) ? 'series' : 'movie', poster: '', stars: '' }], wait: async () => {} });
+	return job;
+}
+
+test('reads the IMDb title types in Italian too', () => {
+	const types = ['Film', 'Movie', 'Corto', 'Film per la TV', 'Speciale TV', 'Video', 'Serie TV', 'Mini serie TV', 'TV Mini Series', 'TV Series', 'Episodio TV', 'TV Episode', 'Videogioco', 'Video Game', 'Podcast Series'];
+	assert.deepEqual(types.map(imdbTitleType), ['movie', 'movie', 'movie', 'movie', 'movie', 'movie', 'series', 'series', 'series', 'series', 'episode', 'episode', 'other', 'other', 'other']);
+	assert.equal(contentType({ qid: 'tvSpecial' }), 'movie', 'gli speciali TV, nelle ricerche su IMDb');
+});
+
+test('tells the IMDb files apart by their content: ratings, a list of seen films, a watchlist', () => {
+	const kind = text => {
+		const { columns, rows } = csvRecords(text);
+		return imdbFileKind(columns, rows);
+	};
+	assert.equal(kind(RATINGS), 'ratings');
+	assert.equal(kind(SEEN_LIST), 'seen', 'due titoli su tre con il voto');
+	assert.equal(kind(WATCHLIST), 'watchlist', 'uno su quattro con il voto');
+	assert.equal(kind('Date,Name,Year,Letterboxd URI\n2024-01-01,X,2000,u'), null);
+	// Nella watchlist i voti e le liste di film visti non entrano, e lo si dice.
+	assert.throws(() => entriesFromCsv(RATINGS), /file dei voti di IMDb: va nel diario/);
+	assert.throws(() => entriesFromCsv(SEEN_LIST), /quasi tutti i titoli hanno il tuo voto/);
+	const { source, entries } = entriesFromCsv(WATCHLIST);
+	assert.equal(source, 'imdb');
+	assert.deepEqual(entries.map(entry => [entry.imdbId, entry.type, Boolean(entry.seen)]), [['tt0000008', 'movie', false], ['tt0000009', 'series', false], ['tt0000004', 'movie', true]], 'il gioco resta fuori');
+	// Un titolo con il tuo voto l'hai già visto: non si cerca e non va nella watchlist.
+	const job = createJob({ source, entries });
+	assert.deepEqual(job.items.map(item => item.status), ['pending', 'pending', 'seen']);
+	assert.equal(jobSummary(job).seen, 1);
+	assert.match(renderImportBody({ job: { ...job, items: job.items.map(item => (item.status === 'pending' ? { ...item, status: 'matched', movie: { id: item.imdbId, title: item.title } } : item)) }, phase: 'idle' }), /1 già visto, lasciato fuori/);
+});
+
+test('merges the IMDb ratings and the lists of seen films into one viewing per title, with the dates marked', () => {
+	const watchlistToo = { text: WATCHLIST, name: '0b9c-uuid.csv' };
+	const { source, entries } = historyFromCsvs([{ text: RATINGS, name: 'a1f2.csv' }, { text: SEEN_LIST, name: 'c3d4.csv' }, watchlistToo]);
+	assert.equal(source, 'imdb');
+	assert.deepEqual(entries.map(entry => [entry.imdbId, entry.type]), [['tt0000001', 'movie'], ['tt0000002', 'series'], ['tt0000004', 'movie'], ['tt0000005', 'movie'], ['tt0000006', 'series'], ['tt0000007', 'movie']], 'niente episodi, niente doppioni, la watchlist scelta insieme si lascia stare');
+	assert.deepEqual(entries[0].viewings, [{ date: '2017-06-11', rating: 8, notes: '', marked: true }]);
+	assert.deepEqual(entries.at(-1).viewings, [{ date: '2017-06-12', rating: null, notes: '', marked: true }], 'dalla lista, senza voto: la data in cui ci è entrato');
+	// Da sola, una watchlist nel diario non va.
+	assert.throws(() => historyFromCsvs([watchlistToo]), /watchlist di IMDb/);
+});
+
+test('finds the catch-up days and lets the user keep, drop or choose the dates', async () => {
+	const job = await matchedJob(historyFromCsvs([{ text: RATINGS }, { text: SEEN_LIST }]));
+	assert.equal(viewingCount(job), 6);
+	assert.equal(markedCount(job), 6);
+	assert.deepEqual(busyDays(job), [{ date: '2017-06-11', count: 4 }], 'più di tre titoli lo stesso giorno');
+	assert.equal(datePolicy(job), 'busy', 'la scelta di partenza');
+	const dates = () => viewingsToImport(job).map(item => [item.movie.id, item.viewings[0].date]);
+	assert.deepEqual(dates(), [['tt0000001', null], ['tt0000002', null], ['tt0000004', null], ['tt0000005', null], ['tt0000006', '2021-03-05'], ['tt0000007', '2017-06-12']]);
+	assert.equal(undatedCount(job), 4);
+	const [first, series] = viewingsToImport(job);
+	assert.deepEqual(first.viewings, [{ date: null, rating: 8, notes: '' }], 'il segno "marked" non si salva');
+	assert.deepEqual(series.viewings, [{ date: null, rating: 7, notes: '', scope: 'series', round: 1 }]);
+	let html = renderDatePolicy(job);
+	assert.match(html, /IMDb dà il giorno del voto, non quello della visione\. In alcuni giorni hai votato tanti titoli insieme: 11 giugno 2017 \(4\)\./);
+	assert.match(html, /value="busy" data-import-date-policy checked/);
+	assert.match(html, /Così 2 visioni hanno la data e 4 restano senza/);
+	job.datePolicy = 'all';
+	assert.ok(dates().every(([, date]) => date));
+	assert.match(renderDatePolicy(job), /value="all" data-import-date-policy checked[\s\S]*Così tutte le visioni hanno la loro data\./);
+	job.datePolicy = 'none';
+	assert.ok(dates().every(([, date]) => date === null));
+	assert.equal(undatedCount(job), 6);
+	assert.match(renderImportBody({ job, phase: 'idle' }), /class="import-dates"[\s\S]*Importa 6 visioni/);
+	// Senza giorni affollati non c'è niente da togliere: le date restano, e la scelta "busy" non si propone.
+	const calm = await matchedJob(historyFromCsvs([{ text: [RATINGS_HEAD, rated('tt0000001', 8, '2017-06-11', 'Primo'), rated('tt0000006', 10, '2021-03-05', 'Sesto')].join('\n') }]));
+	assert.equal(datePolicy(calm), 'all');
+	assert.doesNotMatch(renderDatePolicy(calm), /value="busy"/);
+	// Un diario vero (Letterboxd, con le date di visione) non chiede niente.
+	const diary = await matchedJob({ source: 'letterboxd', entries: [{ imdbId: 'tt0000001', title: 'Primo', year: '1990', type: 'movie', viewings: [{ date: '2024-01-01', rating: 8, notes: '' }] }] });
+	assert.equal(renderDatePolicy(diary), '');
+});
+
+test('sorts the files chosen together: watchlist, diary, both in the Letterboxd zip', async () => {
+	const ratings = fileOf('a1f2.csv', RATINGS);
+	const seen = fileOf('c3d4.csv', SEEN_LIST);
+	const watchlist = fileOf('0b9c.csv', WATCHLIST);
+	const other = fileOf('spesa.csv', 'pane,latte\n1,2');
+	const zip = zipOf('letterboxd.zip', { 'watchlist.csv': 'Date,Name,Year,Letterboxd URI\n2023-01-01,Stalker,1979,u\n', 'diary.csv': 'Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n2024-11-01,Alien,1979,u,4,,,2024-10-31\n' });
+	const watchedCsv = fileOf('watched.csv', 'Date,Name,Year,Letterboxd URI\n2023-01-01,Persona,1966,u\n');
+	const sorted = await sortImportFiles([ratings, seen, watchlist, other, zip, watchedCsv]);
+	assert.deepEqual(sorted.watchlist.map(file => file.name), ['0b9c.csv', 'letterboxd.zip']);
+	assert.deepEqual(sorted.diary.map(file => file.name), ['a1f2.csv', 'c3d4.csv', 'letterboxd.zip', 'watched.csv']);
+	assert.deepEqual(sorted.unknown.map(file => file.name), ['spesa.csv']);
+	// Più watchlist insieme: i titoli ripetuti da un file all'altro si saltano.
+	const again = fileOf('lista.csv', [LIST_HEAD, listed(1, 'tt0000008', '2023-03-01', 'Ottavo'), listed(2, 'tt0000011', '2023-03-02', 'Undicesimo')].join('\n'));
+	const job = createJob(await readWatchlistFiles([watchlist, again]));
+	assert.deepEqual(job.items.map(item => [item.imdbId, item.status]), [['tt0000008', 'pending'], ['tt0000009', 'pending'], ['tt0000004', 'seen'], ['tt0000008', 'skipped'], ['tt0000011', 'pending']]);
+	// Scelta con i voti, la watchlist lascia fuori anche i titoli visti che non hanno un voto nella watchlist.
+	const seenIds = new Set((await readHistoryFiles([ratings, seen])).entries.map(entry => entry.imdbId));
+	const withSeen = createJob(await readWatchlistFiles([fileOf('wl.csv', [LIST_HEAD, listed(1, 'tt0000007', '2023-02-01', 'Settimo'), listed(2, 'tt0000008', '2023-02-01', 'Ottavo')].join('\n'))]), { seenIds });
+	assert.deepEqual(withSeen.items.map(item => item.status), ['seen', 'pending']);
+	const history = await readHistoryFiles([ratings, watchlist]);
+	assert.equal(history.entries.length, 5, 'la watchlist scelta con i voti non diventa diario');
+	// Dopo la watchlist, quello che c'è per il diario si propone.
+	const offer = renderImportBody({ job: null, offer: { kind: 'diary', files: [ratings], done: 'Watchlist importata: 2 titoli.' } });
+	assert.match(offer, /<strong>Watchlist importata: 2 titoli\.<\/strong>[\s\S]*data-import-rest>Importa diario e voti<\/button>[\s\S]*data-import-close>No, grazie/);
+	assert.match(renderImportBody({ job: null, offer: { kind: 'watchlist', files: [watchlist], done: 'Diario importato: 6 visioni.' } }), /data-import-rest>Importa la watchlist/);
+});
+
+test('saves films seen without a date once, and keeps them out of the year counts', async () => {
+	const store = createStore({ indexedDB: new IDBFactory(), name: 'undated' });
+	const alien = { id: 'tt0078748', title: 'Alien', year: '1979', type: 'movie', has_details: true, runtime: '117 min', genre: 'Horror', director: 'Ridley Scott' };
+	const thing = { id: 'tt0084787', title: 'The Thing', year: '1982', type: 'movie', has_details: true, runtime: '109 min', genre: 'Horror', director: 'John Carpenter' };
+	const undated = [{ movie: alien, viewings: [{ date: null, rating: 8, notes: '' }] }];
+	assert.deepEqual(await store.importViewings(undated), { added: 1, skipped: 0 });
+	assert.deepEqual(await store.importViewings(undated), { added: 0, skipped: 1 }, 'due volte senza data: una sola');
+	assert.deepEqual(await store.importViewings([{ movie: thing, viewings: [{ date: '2026-03-01', rating: 9, notes: '' }] }]), { added: 1, skipped: 0 });
+	assert.deepEqual(await store.importViewings([{ movie: thing, viewings: [{ date: null, rating: 9, notes: '' }] }]), { added: 0, skipped: 1 }, 'già nel diario con la sua data');
+	const state = await store.loadAll();
+	assert.equal(state.viewings.find(viewing => viewing.movieId === alien.id).date, null);
+
+	const viewings = [
+		{ movieId: thing.id, movie: thing, date: '2026-03-01', rating: 9 },
+		{ movieId: alien.id, movie: alien, date: null, rating: 8 }
+	];
+	const all = computeStats({ viewings, movies: [] }, { today: '2026-12-25' });
+	assert.equal(all.watches, 2, 'di sempre: anche i visti senza data');
+	assert.equal(all.rated, 2);
+	assert.deepEqual(all.perYear.map(item => [item.key, item.count]), [['2026', 1]]);
+	assert.equal(all.perMonth.reduce((sum, item) => sum + item.count, 0), 1);
+	const year = computeStats({ viewings, movies: [] }, { year: '2026', today: '2026-12-25' });
+	assert.equal(year.watches, 1, 'in un anno: solo quelli con la data');
+	assert.deepEqual(statsYears(viewings), ['2026']);
+});
+
+test('lists the films seen without a date at the bottom of the diary, and lets the form drop the date', () => {
+	const alien = { id: 'tt1', title: 'Alien', year: '1979' };
+	const thing = { id: 'tt2', title: 'The Thing', year: '1982' };
+	const data = { movies: [], viewings: [
+		{ id: 'a', movieId: 'tt2', date: '2026-11-20', movie: thing, notes: '', rating: 9 },
+		{ id: 'z', movieId: 'tt3', date: null, movie: { id: 'tt3', title: 'Zodiac', year: '2007' }, notes: '', rating: 7 },
+		{ id: 'b', movieId: 'tt1', date: null, movie: alien, notes: '', rating: 8 }
+	] };
+	const views = createViews({
+		getData: () => data,
+		getMovieSearchMode: () => 'watchlist', getMovieSort: () => 'title-asc', getOmdbQuery: () => '', getSelectedMovieId: () => null,
+		getWatchlistQuery: () => '', getWatchlistType: () => '',
+		contentType, escapeHtml, meetingMovies, movieName,
+		emptyState: message => `<div class="empty-state">${message}</div>`,
+		formatDate: value => `il ${value}`, infoButton: movie => `<button class="movie-info-trigger" data-movie-id="${movie.id}"></button>`,
+		movieDetails: () => '', poster: () => '<img>', selectableMovies: () => data.movies, titleWithInfo: (_movie, title) => title,
+		today: () => '2026-11-22'
+	});
+	const html = views.renderDiaryRows();
+	assert.match(html, /data-archive-entry="2026-11-20-1"[\s\S]*class="archive-entry archive-undated" data-archive-entry="senza-data-2"[\s\S]*<h2 class="archive-date">Senza data<\/h2>[\s\S]*data-viewing-id="b"[\s\S]*data-viewing-id="z"/, 'in ordine alfabetico');
+	assert.doesNotMatch(html, /il null|undefined/);
+	const form = views.renderViewingForm({ movie: alien, viewing: data.viewings[2] });
+	assert.match(form, /data-clearable="true"[^>]*data-placeholder="Senza data: non ricordo quando"[\s\S]*name="date" value=""/);
+	assert.match(views.renderViewingSummary(data.viewings[2]), /Senza data/);
+});

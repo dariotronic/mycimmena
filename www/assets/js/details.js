@@ -6,6 +6,10 @@ import { fillOmdbSeasons, isPlaceholderTitle, missingOmdbSeasons, progress, seas
 
 export const COMPLETION_INTERVAL_MS = 1000;
 export const COMPLETION_MAX_PER_SESSION = 100;
+// Una chiave gratuita di OMDb fa 1000 richieste al giorno. Il completamento in sottofondo se ne prende al massimo 800:
+// le altre restano per quello che si apre a mano (schede, stagioni), anche dopo aver importato centinaia di titoli.
+export const OMDB_DAILY_LIMIT = 1000;
+export const OMDB_RESERVE = 200;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 // 'light' per scelta, 'full' con una chiave valida, 'waiting' se si è scelta la completa ma la chiave manca o non va.
@@ -14,13 +18,16 @@ export function detailModeOf(settings) {
 	return settings.omdbKey && settings.omdbKeyStatus === 'valid' ? 'full' : 'waiting';
 }
 
+// Il giorno di oggi sul telefono, per contare le richieste: AAAA-MM-GG.
+const localDay = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
 const tomorrow = (now = new Date()) => {
 	const next = new Date(now);
 	next.setHours(24, 0, 0, 0);
 	return next.toISOString();
 };
 
-export function createDetails({ store, getState, onChange = () => {}, onProgress = () => {}, notify = () => {}, fetchImpl, wait = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+export function createDetails({ store, getState, onChange = () => {}, onProgress = () => {}, notify = () => {}, fetchImpl, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => new Date() }) {
 	const settings = () => getState()?.settings || {};
 	const mode = () => detailModeOf(settings());
 	const paused = () => Boolean(settings().omdbPausedUntil && settings().omdbPausedUntil > new Date().toISOString());
@@ -29,6 +36,20 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 	const queue = [];
 	let running = false;
 	let completedThisSession = 0;
+	// Richieste a OMDb di oggi: { day, count }, salvate in meta (solo sul telefono, non nel backup).
+	let usage = null;
+	const usedToday = () => {
+		const day = localDay(now());
+		if (!usage) usage = getState()?.meta?.omdbUsage || { day, count: 0 };
+		if (usage.day !== day) usage = { day, count: 0 };
+		return usage.count;
+	};
+	async function countRequest() {
+		usedToday();
+		usage = { ...usage, count: usage.count + 1 };
+		await store.updateKv('meta', { omdbUsage: usage });
+	}
+	const backgroundBudgetLeft = () => usedToday() < OMDB_DAILY_LIMIT - OMDB_RESERVE;
 
 	// Cosa fare quando OMDb dice di no. Restituisce true se conviene fermarsi.
 	async function handleError(error) {
@@ -50,6 +71,7 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 	}
 
 	async function fetchAndSave(movieId) {
+		await countRequest();
 		const details = await fetchOmdbDetails(movieId, options());
 		await store.saveDetails(movieId, details);
 		return details;
@@ -77,8 +99,8 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 		return inFlight.get(movieId);
 	}
 
-	// Completamento in sottofondo: uno al secondo, al massimo COMPLETION_MAX_PER_SESSION per sessione,
-	// con l'indicatore "Completamento schede: 12/40" (onProgress; null quando finisce).
+	// Completamento in sottofondo: uno al secondo, al massimo COMPLETION_MAX_PER_SESSION per sessione e finché restano
+	// le richieste della riserva (OMDB_RESERVE), con l'indicatore "Completamento schede: 12/40" (onProgress; null quando finisce).
 	function complete(movieIds = null) {
 		if (mode() !== 'full' || paused()) return;
 		const ids = movieIds || [...(getState()?.movies?.values() || [])].filter(movie => !movie.details).map(movie => movie.id);
@@ -90,7 +112,7 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 			let total = queue.length;
 			let stopped = false;
 			try {
-				while (queue.length && completedThisSession < COMPLETION_MAX_PER_SESSION && mode() === 'full' && !paused()) {
+				while (queue.length && completedThisSession < COMPLETION_MAX_PER_SESSION && mode() === 'full' && !paused() && backgroundBudgetLeft()) {
 					total = Math.max(total, done + queue.length);
 					onProgress({ done, total });
 					const id = queue.shift();
@@ -118,7 +140,7 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 					if (done) await onChange();
 				} finally {
 					running = false;
-					if (!stopped && queue.length && completedThisSession < COMPLETION_MAX_PER_SESSION) complete([]);
+					if (!stopped && queue.length && completedThisSession < COMPLETION_MAX_PER_SESSION && backgroundBudgetLeft()) complete([]);
 				}
 			}
 		})();
@@ -174,6 +196,7 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 			const named = () => [...seasons.list.map(season => season.titles), ...Object.values(fetched)].some(titles => titles?.some(title => title && !isPlaceholderTitle(title)));
 			for (const n of [...new Set([...missing, ...refresh])].sort((first, second) => first - second)) {
 				try {
+					await countRequest();
 					const { titles, announced } = await fetchOmdbSeason(movieId, n, options());
 					fetched[n] = announced && named() ? [] : titles;
 				} catch (error) {
@@ -210,6 +233,7 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 	// Chiave nuova: si prova subito. Se va, la modalità diventa completa e parte il completamento dei titoli salvati.
 	async function useKey(key) {
 		const clean = String(key || '').trim();
+		await countRequest();
 		await verifyOmdbKey(clean, { fetchImpl });
 		await store.updateKv('settings', { detailMode: 'full', omdbKey: clean, omdbKeyStatus: 'valid', omdbPausedUntil: null });
 		await onChange();
@@ -217,5 +241,5 @@ export function createDetails({ store, getState, onChange = () => {}, onProgress
 		return true;
 	}
 
-	return { mode, ensure, complete, ensureSeasons, useKey, isLoading: movieId => inFlight.has(movieId), isRunning: () => running };
+	return { mode, ensure, complete, ensureSeasons, useKey, isLoading: movieId => inFlight.has(movieId), isRunning: () => running, usedToday };
 }

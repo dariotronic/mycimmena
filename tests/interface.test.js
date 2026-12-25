@@ -45,16 +45,19 @@ function makeViews(data) {
 	});
 }
 
-test('the welcome asks where the watchlist is, shows only that service and offers diary and votes from the Letterboxd zip', () => {
+test('the welcome asks where the watchlist is, shows only that service and offers diary and votes from the Letterboxd zip or the IMDb ratings', () => {
 	const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 	assert.match(importHowTo('imdb'), /<h2>Come scaricare il file<\/h2>[\s\S]*Your exports/);
 	assert.doesNotMatch(importHowTo('imdb'), /Letterboxd/);
 	assert.match(importHowTo(), /<h2>Letterboxd<\/h2>[\s\S]*<h2>IMDb<\/h2>/, 'nella finestra dell’importazione restano tutti e due');
 	const onboarding = read('../www/assets/js/onboarding.js');
 	assert.match(onboarding, /data-ob-source="letterboxd"[\s\S]*data-ob-source="imdb"[\s\S]*data-ob-next><strong>No, parto da zero/);
-	// Lo stesso .zip della watchlist porta anche diario e voti; i numeri arrivano dalla finestra dell'importazione.
-	assert.match(onboarding, /importSource === 'letterboxd' && \/\\\.zip\$\/i\.test\(file\.name\)/);
-	assert.match(onboarding, /openImport\(\{ file, kind: 'diary', afterImport: diaryImported \}\)/);
+	// Lo stesso .zip della watchlist porta anche diario e voti; da IMDb i voti sono un file a parte, scelto insieme o dopo.
+	// I numeri arrivano dalla finestra dell'importazione.
+	assert.match(onboarding, /const sorted = await sortImportFiles\(files\);\s+lastFiles = sorted\.diary;/);
+	assert.match(onboarding, /if \(lastFiles\.length \|\| state\(\)\.importSource === 'imdb'\) return goTo\('import', \{ imported, offerDiary: true \}\);/);
+	assert.match(onboarding, /openImport\(\{ files, kind: 'diary', afterImport: diaryImported, offerRest: false \}\)/);
+	assert.match(onboarding, /IMDB_RATINGS_HOW_TO\.replace\('<h2>IMDb<\/h2>', '<h2>Come scaricare i voti<\/h2>'\)/);
 	const importUi = read('../www/assets/js/import-ui.js');
 	assert.match(importUi, /onDone\(\{ kind: 'watchlist', count: added\.length \}\)/);
 	assert.match(importUi, /onDone\(\{ kind: 'diary', \.\.\.result \}\)/);

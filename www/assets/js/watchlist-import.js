@@ -4,6 +4,7 @@
 // Un'importazione in corso è un "lavoro" salvato nel negozio dati (store.getImportJob), così si può interrompere
 // e riprendere: { source, fileName, startedAt, items: [{ key, title, year, type, imdbId, addedAt, status, movie, candidates }] }
 // status: 'pending' (da abbinare) | 'matched' | 'doubt' (da controllare) | 'duplicate' (già nella watchlist) | 'skipped'
+// | 'seen' (nella watchlist di IMDb ma con il tuo voto: l'hai già visto, resta fuori)
 import { isZip, readZipEntry, zipEntries } from './zip.js';
 
 export const IMPORT_SOURCES = { letterboxd: 'Letterboxd', imdb: 'IMDb' };
@@ -37,42 +38,81 @@ export function parseCsv(text) {
 	return rows.filter(cells => cells.some(cell => cell.trim()));
 }
 
-const imdbType = value => {
-	const type = String(value || '').toLowerCase();
-	if (type.includes('episode')) return 'episode';
-	if (type.includes('series')) return 'series';
-	return 'movie';
-};
 const addedAt = value => (DATE.test(String(value || '')) ? `${String(value).slice(0, 10)}T12:00:00.000Z` : null);
 
-// Dal testo del CSV alle voci da abbinare. Il formato si riconosce dalle colonne, non dal nome del file.
-export function entriesFromCsv(text) {
+// Le righe di un CSV come oggetti, per nome di colonna (spazi tolti).
+export function csvRecords(text) {
 	const [header = [], ...rows] = parseCsv(text);
 	const columns = header.map(name => name.trim());
-	const at = name => columns.indexOf(name);
-	const read = (cells, name) => (at(name) >= 0 ? String(cells[at(name)] ?? '').trim() : '');
+	return { columns, rows: rows.map(cells => Object.fromEntries(columns.map((name, index) => [name, String(cells[index] ?? '').trim()]))) };
+}
+
+// Tipo di un titolo dalla colonna "Title Type" di IMDb. Le esportazioni di oggi la scrivono nella lingua del profilo
+// ("Serie TV", "Mini serie TV", "Corto", "Speciale TV"; in inglese "TV Series", "TV Episode"), quelle di una volta in
+// codice ("tvMiniSeries"). Videogiochi e podcast non sono cose da vedere: 'other', e restano fuori.
+export function imdbTitleType(value) {
+	const type = String(value || '').toLowerCase();
+	if (/game|gioco|jeu|spiel|juego|podcast/.test(type)) return 'other';
+	if (/[eé]pisod|folge/.test(type)) return 'episode';
+	if (/s[eé]rie|serial/.test(type)) return 'series';
+	return 'movie';
+}
+
+// Quota di titoli con il tuo voto oltre la quale una lista di IMDb è di film visti.
+export const IMDB_SEEN_SHARE = 0.5;
+
+// Che file di IMDb è, dalle colonne e dal contenuto: i nomi non aiutano (le esportazioni di oggi hanno nomi a caso).
+// - 'ratings'   il file dei voti ("Your Ratings" → ⋯ → Export): niente "Position"
+// - 'seen'      una lista (stesse colonne della watchlist) in cui quasi tutti i titoli hanno il tuo voto: film visti,
+//               come la lista "watched" che si fanno in tanti. Va nel diario, non nella watchlist
+// - 'watchlist' la Watchlist, o una lista di titoli ancora da vedere
+// null se non è un file di IMDb.
+export function imdbFileKind(columns, rows) {
+	if (!columns.includes('Const') || !columns.includes('Title')) return null;
+	if (!columns.includes('Position')) return columns.includes('Your Rating') ? 'ratings' : null;
+	const rated = rows.filter(row => row['Your Rating']).length;
+	return rows.length && rated / rows.length > IMDB_SEEN_SHARE ? 'seen' : 'watchlist';
+}
+
+// Che file di Letterboxd è, dalle colonne; watchlist.csv e watched.csv hanno le stesse e si distinguono solo dal nome
+// (`fallback` se il nome non lo dice: dipende da cosa si sta importando).
+export function letterboxdKind(columns, fileName = '', fallback = 'watchlist') {
+	if (!columns.includes('Name') || !columns.includes('Letterboxd URI')) return null;
+	if (columns.includes('Review')) return 'reviews';
+	if (columns.includes('Watched Date')) return 'diary';
+	if (columns.includes('Rating')) return 'ratings';
+	if (/watchlist/i.test(fileName)) return 'watchlist';
+	return /watched/i.test(fileName) ? 'watched' : fallback;
+}
+
+// Dal testo del CSV alle voci da abbinare. Il formato si riconosce dalle colonne, non dal nome del file.
+export function entriesFromCsv(text, fileName = '') {
+	const { columns, rows } = csvRecords(text);
 	let source;
 	let entries;
-	if (at('Const') >= 0 && at('Title') >= 0) {
-		// L'esportazione dei voti di IMDb ha le stesse colonne ma non "Position": non è una watchlist.
-		if (at('Position') < 0 && at('Your Rating') >= 0) throw new Error('Questo è il file dei voti di IMDb: per la watchlist scegli quello esportato dalla pagina della Watchlist.');
+	const imdbKind = imdbFileKind(columns, rows);
+	if (imdbKind) {
+		if (imdbKind === 'ratings') throw new Error('Questo è il file dei voti di IMDb: va nel diario, da "Importa diario e voti".');
+		if (imdbKind === 'seen') throw new Error('In questa lista di IMDb quasi tutti i titoli hanno il tuo voto: sono film visti, vanno nel diario da "Importa diario e voti".');
 		source = 'imdb';
-		entries = rows.map(cells => ({
-			imdbId: /^tt\d{1,20}$/.test(read(cells, 'Const')) ? read(cells, 'Const') : '',
-			title: read(cells, 'Title'),
-			year: read(cells, 'Year').slice(0, 4),
-			type: imdbType(read(cells, 'Title Type')),
-			addedAt: addedAt(read(cells, 'Created'))
-		})).filter(entry => entry.imdbId && entry.title);
-	} else if (at('Name') >= 0 && at('Letterboxd URI') >= 0) {
-		if (at('Rating') >= 0 || at('Watched Date') >= 0 || at('Review') >= 0) throw new Error('Questo file di Letterboxd contiene voti o diario: per la watchlist scegli watchlist.csv, o lo zip intero.');
+		entries = rows.map(row => ({
+			imdbId: /^tt\d{1,20}$/.test(row.Const) ? row.Const : '',
+			title: row.Title,
+			year: String(row.Year || '').slice(0, 4),
+			type: imdbTitleType(row['Title Type']),
+			addedAt: addedAt(row.Created),
+			// Con il tuo voto: l'hai già visto (il voto arriva nel diario con il file dei voti).
+			...(row['Your Rating'] ? { seen: true } : {})
+		})).filter(entry => entry.imdbId && entry.title && entry.type !== 'other');
+	} else if (letterboxdKind(columns, fileName)) {
+		if (letterboxdKind(columns, fileName) !== 'watchlist') throw new Error('Questo file di Letterboxd contiene voti, diario o film visti: per la watchlist scegli watchlist.csv, o lo zip intero.');
 		source = 'letterboxd';
-		entries = rows.map(cells => ({
+		entries = rows.map(row => ({
 			imdbId: '',
-			title: read(cells, 'Name'),
-			year: read(cells, 'Year').slice(0, 4),
+			title: row.Name,
+			year: String(row.Year || '').slice(0, 4),
 			type: 'movie',
-			addedAt: addedAt(read(cells, 'Date'))
+			addedAt: addedAt(row.Date)
 		})).filter(entry => entry.title);
 	} else {
 		throw new Error('Il file non sembra una watchlist di Letterboxd o di IMDb: controlla di aver scelto il file giusto.');
@@ -86,25 +126,65 @@ export function entriesFromCsv(text) {
 export async function readWatchlistFile(file) {
 	const bytes = new Uint8Array(await file.arrayBuffer());
 	let text;
+	let name = file.name || '';
 	if (isZip(bytes)) {
 		const entries = zipEntries(bytes);
 		const watchlist = entries.find(entry => entry.name === 'watchlist.csv') || entries.find(entry => /(^|\/)watchlist\.csv$/i.test(entry.name));
 		if (!watchlist) throw new Error('Nello zip non c’è watchlist.csv: è l’esportazione di Letterboxd?');
 		text = new TextDecoder().decode(await readZipEntry(bytes, watchlist));
+		name = watchlist.name;
 	} else {
 		text = new TextDecoder().decode(bytes);
 		if (text.includes('\u0000')) throw new Error('Il file non è un CSV o uno zip: controlla di aver scelto il file giusto.');
 	}
-	return entriesFromCsv(text);
+	return entriesFromCsv(text, name);
+}
+
+// Cosa porta un file scelto per l'importazione: 'watchlist', 'diary' (diario, voti, film visti) o 'both' (lo zip di
+// Letterboxd, che ha tutto); null se non è un file di Letterboxd o di IMDb. Serve a smistare più file scelti insieme.
+export async function importFileKind(file) {
+	const bytes = new Uint8Array(await file.arrayBuffer());
+	if (isZip(bytes)) {
+		const names = zipEntries(bytes).map(entry => entry.name);
+		const watchlist = names.some(name => /(^|\/)watchlist\.csv$/i.test(name));
+		const diary = ['diary', 'reviews', 'ratings', 'watched'].some(kind => names.includes(`${kind}.csv`));
+		return watchlist && diary ? 'both' : watchlist ? 'watchlist' : diary ? 'diary' : null;
+	}
+	const { columns, rows } = csvRecords(new TextDecoder().decode(bytes));
+	const imdb = imdbFileKind(columns, rows);
+	if (imdb) return imdb === 'watchlist' ? 'watchlist' : 'diary';
+	const letterboxd = letterboxdKind(columns, file.name || '');
+	return letterboxd ? (letterboxd === 'watchlist' ? 'watchlist' : 'diary') : null;
+}
+
+// Più file scelti insieme, smistati: { watchlist, diary, unknown } (lo zip di Letterboxd sta in tutti e due).
+export async function sortImportFiles(files) {
+	const sorted = { watchlist: [], diary: [], unknown: [] };
+	for (const file of files) {
+		const kind = await importFileKind(file);
+		if (kind === 'both' || kind === 'watchlist') sorted.watchlist.push(file);
+		if (kind === 'both' || kind === 'diary') sorted.diary.push(file);
+		if (!kind) sorted.unknown.push(file);
+	}
+	return sorted;
+}
+
+// Più file insieme (IMDb esporta la Watchlist e ogni lista a parte): le voci di tutti, nell'ordine. I doppioni tra un
+// file e l'altro li segna createJob.
+export async function readWatchlistFiles(files) {
+	const parsed = [];
+	for (const file of files) parsed.push(await readWatchlistFile(file));
+	return { source: parsed[0].source, entries: parsed.flatMap(item => item.entries) };
 }
 
 // Nuovo lavoro di importazione. I titoli già nella watchlist (per id, quando c'è) e quelli ripetuti nel file
-// si segnano subito, senza cercarli.
-export function createJob({ source, entries }, { fileName = '', watchlistIds = new Set(), now = new Date() } = {}) {
+// si segnano subito, senza cercarli. `seenIds`: i titoli già visti nei file del diario scelti insieme (i voti e le liste
+// di film visti di IMDb), che nella watchlist non vanno, come quelli che nella watchlist hanno il tuo voto.
+export function createJob({ source, entries }, { fileName = '', watchlistIds = new Set(), seenIds = new Set(), now = new Date() } = {}) {
 	const seen = new Set();
 	const items = entries.map((entry, index) => {
 		const key = entry.imdbId || `${normalizeTitle(entry.title)}|${entry.year}`;
-		let status = 'pending';
+		let status = entry.seen || (entry.imdbId && seenIds.has(entry.imdbId)) ? 'seen' : 'pending';
 		if (seen.has(key)) status = 'skipped';
 		else if (entry.imdbId && watchlistIds.has(entry.imdbId)) status = 'duplicate';
 		seen.add(key);
@@ -206,7 +286,7 @@ export function resolveDoubt(job, key, candidateId, { watchlistIds = new Set() }
 
 export function jobSummary(job) {
 	const count = status => job.items.filter(item => item.status === status).length;
-	return { total: job.items.length, pending: count('pending'), matched: count('matched'), doubts: count('doubt'), duplicates: count('duplicate'), skipped: count('skipped') };
+	return { total: job.items.length, pending: count('pending'), matched: count('matched'), doubts: count('doubt'), duplicates: count('duplicate'), skipped: count('skipped'), seen: count('seen') };
 }
 
 // Titoli da salvare nella watchlist, con la data di aggiunta originale e la provenienza.

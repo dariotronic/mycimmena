@@ -6,7 +6,7 @@ Stato al 24 dicembre 2026. Serve a riprendere il lavoro da un altro computer sen
 
 - `main` è alla **1.1.0**, l'ultima versione pubblicata.
 - La **2.0** è pronta sulla branch `allinea-sito` e non è ancora unita.
-- I 183 test automatici passano.
+- I 191 test automatici passano.
 - Il collaudo sul telefono è finito e i difetti trovati sono corretti.
 - **Si aspetta l'utente:** sta provando di persona l'app di prova, ripartita da zero (senza dati, dal benvenuto). Dopo le sue impressioni deciderà se unire e pubblicare. Finché prova, non cambiare i dati dell'app sul telefono.
 
@@ -42,6 +42,7 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
 6. ~~Menu ⋮ della Watchlist~~: fatto il 24 dicembre (`www/assets/js/watchlist.js`, come il commit `994601c` del sito): dal menu aperto, il ⋮ di un altro titolo passa direttamente al suo menu. Da provare sul telefono.
 7. **Colori dal film del cuore** (25 dicembre, provati sul telefono): si applicano subito, sia accendendo l'interruttore sia scegliendo il film nel benvenuto (dove compare l'interruttore, già acceso). Prima la locandina del film appena scelto si scaricava solo al riavvio, per questo serviva chiudere e riaprire l'app. Nelle Impostazioni ci sono un'anteprima, le pastiglie dei colori della locandina e "Rimescola colori". Una locandina in bianco e nero fa l'app in bianco e nero (nera di giorno, bianca di notte).
 8. **Benvenuto più corto** (25 dicembre, da provare sul telefono): 5 passaggi invece di 8 (6 con la versione completa). La conferma della versione sta con la scelta delle schede; il backup è una riga del saluto finale, che dice anche cosa è stato importato. L'importazione chiede prima da dove e mostra solo i passaggi di quel servizio; da Letterboxd, dopo la watchlist, propone diario e voti dallo stesso `.zip`. La prima schermata dice cosa fa l'app; il ✓ della tastiera chiude la tastiera in "Chi sei?"; Indietro dal primo passaggio manda l'app in sottofondo. Dettagli in PIANO.md, §4.
+9. **Importazione da IMDb rifatta** (25 dicembre, provata nel browser con i file veri dell'utente, da provare sul telefono): i file di IMDb (voti, liste di film visti, watchlist) si scelgono tutti insieme e l'app capisce quale è quale; dopo la watchlist propone i voti. IMDb dà il giorno del voto, non della visione: la finestra mostra i giorni in cui hai votato tanti titoli e fa scegliere quali date tenere. I film senza data stanno in fondo al diario ("Senza data") e contano solo nelle statistiche di sempre. Il completamento delle schede da OMDb si ferma a 800 richieste al giorno, lasciando 200 per le schede aperte a mano. Dettagli in PIANO.md, §9 "Diario e voti" e §5. I file veri dell'utente non vanno nel repository: i test usano dati inventati.
 
 ## Cosa è stato provato
 

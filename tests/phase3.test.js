@@ -10,7 +10,7 @@ import { backupFileName, buildBackup, describeBackup, parseBackup } from '../www
 import { backupReminderDue, renderBackupBody } from '../www/assets/js/backup-ui.js';
 import { isZip, readZipEntry, zipEntries } from '../www/assets/js/zip.js';
 import { createJob, entriesFromCsv, jobSummary, matchEntry, moviesToImport, normalizeTitle, parseCsv, readWatchlistFile, resolveDoubt, runMatching } from '../www/assets/js/watchlist-import.js';
-import { renderImportBody } from '../www/assets/js/import-ui.js';
+import { renderImportBody, timeLeft } from '../www/assets/js/import-ui.js';
 import { compareVersions, createUpdateChecker, describeResult, isSnoozed, parseRelease } from '../www/assets/js/updates.js';
 import { APP_VERSION } from '../www/assets/js/app-info.js';
 import { readVersions, versionCode } from '../tools/version.js';
@@ -71,7 +71,8 @@ test('recognises Letterboxd and IMDb watchlists from the columns, and refuses ot
 	assert.equal(imdb.source, 'imdb');
 	assert.deepEqual(imdb.entries.map(entry => [entry.imdbId, entry.type]), [['tt0078748', 'movie'], ['tt11280740', 'series']]);
 	assert.throws(() => entriesFromCsv('Const,Your Rating,Date Rated,Title\ntt1,8,2024-01-01,X'), /file dei voti di IMDb/);
-	assert.throws(() => entriesFromCsv('Date,Name,Year,Letterboxd URI,Rating\n2024-01-01,X,2000,u,4'), /voti o diario/);
+	assert.throws(() => entriesFromCsv('Date,Name,Year,Letterboxd URI,Rating\n2024-01-01,X,2000,u,4'), /voti, diario o film visti/);
+	assert.throws(() => entriesFromCsv('Date,Name,Year,Letterboxd URI\n2024-01-01,X,2000,u', 'watched.csv'), /voti, diario o film visti/);
 	assert.throws(() => entriesFromCsv('nome,cognome\nDario,Erste'), /non sembra una watchlist/);
 	assert.throws(() => entriesFromCsv('Date,Name,Year,Letterboxd URI\n'), /vuota/);
 });
@@ -123,7 +124,7 @@ test('matches a whole file slowly, can stop and resume, and imports with the ori
 	assert.equal(jobSummary(job).pending, 2, 'interrotta dopo il primo');
 	assert.ok(saves.length >= 1, 'salvata anche quando si interrompe');
 	await runMatching(job, { search, wait: async () => {}, watchlistIds: new Set(['tt0190332']) });
-	assert.deepEqual(jobSummary(job), { total: 3, pending: 0, matched: 1, doubts: 1, duplicates: 1, skipped: 0 });
+	assert.deepEqual(jobSummary(job), { total: 3, pending: 0, matched: 1, doubts: 1, duplicates: 1, skipped: 0, seen: 0 });
 	assert.ok(queries.includes('Solaris') && queries.includes('Solaris 1972'), 'senza risultato certo riprova con il solo titolo');
 	assert.ok(waits.every(ms => ms === 500));
 	// Riepilogo e scelta del titolo giusto.
@@ -149,7 +150,10 @@ test('matches a whole file slowly, can stop and resume, and imports with the ori
 	// Titoli ripetuti nel file e già nella watchlist (IMDb, per id) non si cercano nemmeno.
 	const imdbJob = createJob(entriesFromCsv(IMDB + '3,tt0078748,2023-07-01,,,Alien,,,Movie,,,1979,,,,,,\n'), { watchlistIds: new Set(['tt11280740']) });
 	assert.deepEqual(imdbJob.items.map(item => item.status), ['pending', 'duplicate', 'skipped']);
-	assert.match(renderImportBody({ job: imdbJob, phase: 'matching', progress: { done: 2, total: 3 } }), /Abbinamento 2\/3[\s\S]*data-import-stop/);
+	assert.match(renderImportBody({ job: imdbJob, phase: 'matching', progress: { done: 2, total: 3 } }), /Abbinamento 2\/3<[\s\S]*data-import-stop/);
+	// Con il passo misurato, quanto manca.
+	assert.match(renderImportBody({ job: imdbJob, phase: 'matching', progress: { done: 2, total: 3, secondsLeft: 250 } }), /Abbinamento 2\/3 · ancora circa 4 minuti</);
+	assert.deepEqual([timeLeft(null), timeLeft(40), timeLeft(80), timeLeft(600)], ['', 'ancora meno di un minuto', 'ancora circa 1 minuto', 'ancora circa 10 minuti']);
 	assert.match(renderImportBody({ job: null }), /accept="\.csv,\.zip/);
 });
 

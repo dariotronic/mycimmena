@@ -46,7 +46,7 @@ export const formatAverage = value => (value === null || value === undefined
 	: Number(value).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
 const hasRating = viewing => viewing.rating !== null && viewing.rating !== undefined && viewing.rating !== '';
-const byDate = (first, second) => second.date.localeCompare(first.date);
+const byDate = (first, second) => String(second.date || '').localeCompare(String(first.date || ''));
 
 // Classifica di nomi (generi o registi) per numero di titoli visti, con la media dei voti dati. Le voci con
 // `seen: false` (titoli in watchlist) contano solo in `total`: serve almeno un titolo visto, e `minimum` vale sul totale.
@@ -113,11 +113,12 @@ export const ofKind = (viewings, kind) => (viewings || []).filter(viewing => (ki
 
 // year: '' per tutto il diario, oppure '2026'. today: 'AAAA-MM-GG' (per gli ultimi 12 mesi). kind: 'movies' | 'series'.
 // Per le serie le visioni per mese contano gli episodi (una visione può averne più d'uno, dalle versioni fino alla 0.5).
+// I film visti senza data (importati, store.js) contano solo per tutto il diario: non hanno un anno né un mese.
 export function computeStats(data, { year = '', today, kind = 'movies' }) {
-	const all = ofKind(data?.viewings, kind).filter(viewing => viewing.movie && /^\d{4}-\d{2}-\d{2}$/.test(String(viewing.date || '')));
+	const all = ofKind(data?.viewings, kind).filter(viewing => viewing.movie && (!viewing.date || /^\d{4}-\d{2}-\d{2}$/.test(String(viewing.date))));
 	const units = viewing => (kind === 'series' ? (viewing.episodes || []).length : 1);
 	const sumUnits = list => list.reduce((sum, viewing) => sum + units(viewing), 0);
-	const inPeriod = year ? all.filter(viewing => viewing.date.startsWith(year)) : all;
+	const inPeriod = year ? all.filter(viewing => String(viewing.date || '').startsWith(year)) : all;
 	const watches = inPeriod.filter(isWatch);
 	const films = watches.filter(viewing => viewing.movie.type !== 'series');
 	const sessions = watches.filter(viewing => viewing.movie.type === 'series');
@@ -136,7 +137,7 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 		timedUnits += units(viewing);
 	}
 
-	const watchedAll = all.filter(isWatch);
+	const watchedAll = all.filter(viewing => isWatch(viewing) && viewing.date);
 	const firstDate = watchedAll.reduce((first, viewing) => (!first || viewing.date < first ? viewing.date : first), '');
 	const perMonth = monthKeys(year, today, firstDate).map(key => {
 		const inMonth = watchedAll.filter(viewing => viewing.date.startsWith(key));

@@ -9,19 +9,22 @@
 // - watched.csv  i film segnati come visti senza diario: una visione con la data in cui li hai segnati
 // Le stelle diventano spipe raddoppiandole (3,5 stelle → 7 spipe).
 //
-// IMDb: il CSV dei voti ("Your Ratings" → ⋯ → Export): Const, Your Rating (1–10), Date Rated, Title, Title Type, Year…
-// Ogni voto diventa una visione con la data del voto; per le serie è il voto alla serie.
-import { normalizeTitle, parseCsv } from './watchlist-import.js';
+// IMDb (i nomi dei file sono a caso: si riconoscono dalle colonne, watchlist-import.js imdbFileKind):
+// - il file dei voti ("Your Ratings" → ⋯ → Export): Const, Your Rating (1–10), Date Rated, Title, Title Type, Year…
+// - una lista di film visti (stesse colonne della watchlist, quasi tutti con il tuo voto): aggiunge i titoli che non
+//   hanno un voto, con la data in cui li hai messi nella lista
+// Ogni voto diventa una visione; per le serie è il voto alla serie.
+//
+// Date "segnate" (`marked`): quella del voto o di quando hai segnato il film come visto, non per forza quella della
+// visione. Su IMDb capita di votare in un giorno solo decine di film visti negli anni. Prima di salvare si sceglie
+// (datePolicy) se tenerle tutte, nessuna (visti senza data, store.js) o solo quelle dei giorni con pochi voti.
+import { csvRecords as records, imdbFileKind, imdbTitleType, letterboxdKind, normalizeTitle } from './watchlist-import.js';
 import { isZip, readZipEntry, zipEntries } from './zip.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_TITLES = 5000;
-
-function records(text) {
-	const [header = [], ...rows] = parseCsv(text);
-	const columns = header.map(name => name.trim());
-	return { columns, rows: rows.map(cells => Object.fromEntries(columns.map((name, index) => [name, String(cells[index] ?? '').trim()]))) };
-}
+// Oltre questi titoli segnati nello stesso giorno, quel giorno è di recupero: le date non sono di visione.
+export const BUSY_DAY = 3;
 
 const stars = value => {
 	const number = Number(value);
@@ -39,16 +42,6 @@ export function reviewToHtml(text) {
 	if (/<(p|br|i|em|b|strong|blockquote)\b/i.test(value)) return value;
 	const escape = part => part.replace(/[&<>"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character]);
 	return value.split(/\n{2,}/).map(paragraph => `<p>${escape(paragraph).replace(/\n/g, '<br>')}</p>`).join('');
-}
-
-// Che file di Letterboxd è, dalle colonne.
-function letterboxdKind(columns, fileName = '') {
-	if (!columns.includes('Name') || !columns.includes('Letterboxd URI')) return null;
-	if (columns.includes('Review')) return 'reviews';
-	if (columns.includes('Watched Date')) return 'diary';
-	if (columns.includes('Rating')) return 'ratings';
-	if (/watchlist/i.test(fileName)) return 'watchlist';
-	return 'watched';
 }
 
 // Dai file di Letterboxd (per nome: diary, reviews, ratings, watched) alle voci da abbinare, una per film,
@@ -80,28 +73,33 @@ export function letterboxdHistory(files) {
 		const entry = film(row);
 		const unrated = [...entry.viewings].sort((a, b) => b.date.localeCompare(a.date)).find(viewing => viewing.rating === null);
 		if (unrated) unrated.rating = rating;
-		else if (!entry.viewings.length && DATE.test(row.Date || '')) entry.viewings.push({ date: row.Date, rating, notes: '' });
+		else if (!entry.viewings.length && DATE.test(row.Date || '')) entry.viewings.push({ date: row.Date, rating, notes: '', marked: true });
 	}
 	for (const row of files.watched || []) {
 		if (!row.Name || !DATE.test(row.Date || '')) continue;
 		const entry = film(row);
-		if (!entry.viewings.length) entry.viewings.push({ date: row.Date, rating: null, notes: '' });
+		if (!entry.viewings.length) entry.viewings.push({ date: row.Date, rating: null, notes: '', marked: true });
 	}
 	return [...films.values()].filter(entry => entry.viewings.length);
 }
 
-export function imdbHistory(rows) {
-	const typeOf = value => (/episode/i.test(value) ? 'episode' : /series/i.test(value) ? 'series' : 'movie');
-	return rows
-		.map(row => ({
-			imdbId: /^tt\d{1,20}$/.test(row.Const || '') ? row.Const : '',
-			title: row.Title,
-			year: String(row.Year || '').slice(0, 4),
-			type: typeOf(row['Title Type']),
-			addedAt: null,
-			viewings: DATE.test(row['Date Rated'] || '') && tenScale(row['Your Rating']) !== null ? [{ date: row['Date Rated'], rating: tenScale(row['Your Rating']), notes: '' }] : []
-		}))
-		.filter(entry => entry.imdbId && entry.title && entry.type !== 'episode' && entry.viewings.length);
+// Dai voti e dalle liste di film visti di IMDb alle voci da abbinare, una per titolo: prima i voti, poi dalle liste i
+// titoli che nei voti non ci sono (con il voto della lista, se c'è, e la data in cui li hai votati o messi nella lista).
+export function imdbHistory(ratings = [], lists = []) {
+	const titles = new Map();
+	const title = row => {
+		if (!titles.has(row.Const)) titles.set(row.Const, { imdbId: /^tt\d{1,20}$/.test(row.Const || '') ? row.Const : '', title: row.Title, year: String(row.Year || '').slice(0, 4), type: imdbTitleType(row['Title Type']), addedAt: null, viewings: [] });
+		return titles.get(row.Const);
+	};
+	for (const row of ratings) {
+		const rating = tenScale(row['Your Rating']);
+		if (rating !== null && DATE.test(row['Date Rated'] || '') && !title(row).viewings.length) title(row).viewings.push({ date: row['Date Rated'], rating, notes: '', marked: true });
+	}
+	for (const row of lists) {
+		const date = [row['Date Rated'], row.Created].find(value => DATE.test(value || ''));
+		if (date && !title(row).viewings.length) title(row).viewings.push({ date, rating: tenScale(row['Your Rating']), notes: '', marked: true });
+	}
+	return [...titles.values()].filter(entry => entry.imdbId && entry.title && !['episode', 'other'].includes(entry.type) && entry.viewings.length);
 }
 
 const finish = (source, entries) => {
@@ -110,39 +108,113 @@ const finish = (source, entries) => {
 	return { source, entries };
 };
 
-// Da un file di testo (un CSV qualsiasi dei due servizi).
-export function historyFromCsv(text, fileName = '') {
-	const { columns, rows } = records(text);
-	if (columns.includes('Const') && columns.includes('Your Rating')) {
-		if (columns.includes('Position')) throw new Error('Questa è la watchlist di IMDb: per il diario scegli il file dei voti (pagina "Your Ratings" → ⋯ → Export).');
-		return finish('imdb', imdbHistory(rows));
+const WRONG_FILE = {
+	imdbWatchlist: 'Questa è una watchlist di IMDb: per il diario scegli il file dei voti (pagina "Your Ratings" → ⋯ → Export), o una lista dei film che hai visto.',
+	letterboxdWatchlist: 'Questa è la watchlist di Letterboxd: per il diario scegli lo zip intero, oppure diary.csv.',
+	unknown: 'Il file non sembra un diario o dei voti di Letterboxd o di IMDb: controlla di aver scelto il file giusto.'
+};
+
+// Da uno o più CSV, anche di tutti e due i servizi: [{ text, name }]. Con più file, quelli che non portano visioni (una
+// watchlist scelta insieme ai voti) si lasciano stare; con uno solo si dice perché non va.
+export function historyFromCsvs(files) {
+	const letterboxd = {};
+	const imdb = { ratings: [], lists: [] };
+	const sources = [];
+	const refuse = message => {
+		if (files.length === 1) throw new Error(message);
+	};
+	for (const { text, name = '' } of files) {
+		const { columns, rows } = records(text);
+		const imdbKind = imdbFileKind(columns, rows);
+		if (imdbKind === 'watchlist' || (!imdbKind && columns.includes('Const'))) {
+			refuse(WRONG_FILE.imdbWatchlist);
+			continue;
+		}
+		if (imdbKind) {
+			(imdbKind === 'ratings' ? imdb.ratings : imdb.lists).push(...rows);
+			sources.push('imdb');
+			continue;
+		}
+		const kind = letterboxdKind(columns, name, 'watched');
+		if (kind === 'watchlist' || !kind) {
+			refuse(kind ? WRONG_FILE.letterboxdWatchlist : WRONG_FILE.unknown);
+			continue;
+		}
+		(letterboxd[kind] ||= []).push(...rows);
+		sources.push('letterboxd');
 	}
-	if (columns.includes('Const')) throw new Error('Questa è la watchlist di IMDb: per il diario scegli il file dei voti (pagina "Your Ratings" → ⋯ → Export).');
-	const kind = letterboxdKind(columns, fileName);
-	if (kind === 'watchlist') throw new Error('Questa è la watchlist di Letterboxd: per il diario scegli lo zip intero, oppure diary.csv.');
-	if (!kind) throw new Error('Il file non sembra un diario o dei voti di Letterboxd o di IMDb: controlla di aver scelto il file giusto.');
-	return finish('letterboxd', letterboxdHistory({ [kind]: rows }));
+	if (!sources.length) throw new Error(WRONG_FILE.unknown);
+	return finish(sources[0], [...letterboxdHistory(letterboxd), ...imdbHistory(imdb.ratings, imdb.lists)]);
 }
 
-export async function readHistoryFile(file) {
+// Da un file di testo (un CSV qualsiasi dei due servizi).
+export const historyFromCsv = (text, fileName = '') => historyFromCsvs([{ text, name: fileName }]);
+
+// I CSV dentro un file scelto: lo zip di Letterboxd (solo diario, recensioni, voti e film visti) o il CSV stesso.
+async function csvTexts(file) {
 	const bytes = new Uint8Array(await file.arrayBuffer());
-	if (!isZip(bytes)) return historyFromCsv(new TextDecoder().decode(bytes), file.name);
+	if (!isZip(bytes)) return [{ text: new TextDecoder().decode(bytes), name: file.name || '' }];
 	const entries = zipEntries(bytes);
-	const files = {};
+	const texts = [];
 	for (const kind of ['diary', 'reviews', 'ratings', 'watched']) {
 		const entry = entries.find(item => item.name === `${kind}.csv`);
-		if (entry) files[kind] = records(new TextDecoder().decode(await readZipEntry(bytes, entry))).rows;
+		if (entry) texts.push({ text: new TextDecoder().decode(await readZipEntry(bytes, entry)), name: entry.name });
 	}
-	if (!Object.keys(files).length) throw new Error('Nello zip non ci sono diary.csv, ratings.csv o watched.csv: è l’esportazione di Letterboxd?');
-	return finish('letterboxd', letterboxdHistory(files));
+	if (!texts.length) throw new Error('Nello zip non ci sono diary.csv, ratings.csv o watched.csv: è l’esportazione di Letterboxd?');
+	return texts;
 }
 
-// Visioni da salvare: per ogni titolo abbinato, le sue visioni. Le serie di IMDb hanno il voto alla serie.
-export const viewingsToImport = job => job.items
-	.filter(item => item.status === 'matched')
-	.map(item => ({
-		movie: item.movie,
-		viewings: item.viewings.map(viewing => ({ ...viewing, ...((item.movie.type || item.type) === 'series' ? { scope: 'series', round: 1 } : {}) }))
-	}));
+export const readHistoryFile = file => readHistoryFiles([file]);
+
+// Più file insieme: lo zip di Letterboxd, oppure i voti e le liste di film visti di IMDb.
+export async function readHistoryFiles(files) {
+	const texts = [];
+	for (const file of files) texts.push(...await csvTexts(file));
+	return historyFromCsvs(texts);
+}
+
+// Giorni con più di BUSY_DAY titoli segnati (votati o messi tra i visti), dal più affollato: { date, count }.
+export function busyDays(job) {
+	const counts = new Map();
+	for (const item of job.items) {
+		for (const viewing of item.viewings || []) if (viewing.marked) counts.set(viewing.date, (counts.get(viewing.date) || 0) + 1);
+	}
+	return [...counts]
+		.filter(([, count]) => count > BUSY_DAY)
+		.map(([date, count]) => ({ date, count }))
+		.sort((first, second) => second.count - first.count || second.date.localeCompare(first.date));
+}
+
+export const markedCount = job => job.items.reduce((sum, item) => sum + (item.viewings || []).filter(viewing => viewing.marked).length, 0);
+
+// Cosa fare delle date segnate: 'busy' (via quelle dei giorni affollati: è la scelta di partenza, se ce ne sono),
+// 'all' (sono tutte date di visione) o 'none' (tutti visti senza data). Senza giorni affollati 'busy' è come 'all'.
+export const DATE_POLICIES = ['busy', 'all', 'none'];
+export function datePolicy(job) {
+	const busy = busyDays(job).length > 0;
+	const chosen = DATE_POLICIES.includes(job.datePolicy) ? job.datePolicy : 'busy';
+	return chosen === 'busy' && !busy ? 'all' : chosen;
+}
+
+// Visioni da salvare: per ogni titolo abbinato, le sue visioni, con le date segnate tenute o tolte secondo datePolicy
+// (null = visto senza data). Le serie di IMDb hanno il voto alla serie.
+export function viewingsToImport(job) {
+	const policy = datePolicy(job);
+	const busy = new Set(busyDays(job).map(day => day.date));
+	const keepsDate = viewing => !viewing.marked || policy === 'all' || (policy === 'busy' && !busy.has(viewing.date));
+	return job.items
+		.filter(item => item.status === 'matched')
+		.map(item => ({
+			movie: item.movie,
+			viewings: item.viewings.map(({ marked, ...viewing }) => ({
+				...viewing,
+				date: keepsDate({ ...viewing, marked }) ? viewing.date : null,
+				...((item.movie.type || item.type) === 'series' ? { scope: 'series', round: 1 } : {})
+			}))
+		}));
+}
+
+// Quante visioni dell'importazione restano senza data, con la scelta fatta.
+export const undatedCount = job => viewingsToImport(job).reduce((sum, item) => sum + item.viewings.filter(viewing => !viewing.date).length, 0);
 
 export const viewingCount = job => job.items.filter(item => item.status === 'matched').reduce((sum, item) => sum + (item.viewings?.length || 0), 0);

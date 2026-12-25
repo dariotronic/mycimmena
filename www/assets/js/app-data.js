@@ -42,7 +42,7 @@ export function seriesProgress(state, movieId) {
 	const watched = watchedEpisodes(own, movieId);
 	// Il voto più recente, se per una stagione (o la serie) ce n'è più d'uno (i giri delle versioni fino alla 1.0).
 	const latestVotes = scope => [...own.filter(viewing => viewing.scope === scope && viewing.rating !== null && viewing.rating !== undefined)]
-		.sort((first, second) => String(first.date).localeCompare(String(second.date)) || String(first.updatedAt || '').localeCompare(String(second.updatedAt || '')));
+		.sort((first, second) => String(first.date || '').localeCompare(String(second.date || '')) || String(first.updatedAt || '').localeCompare(String(second.updatedAt || '')));
 	const seasons = movie?.seasons || null;
 	const next = seasons ? nextEpisode(seasons, watched) : null;
 	return {

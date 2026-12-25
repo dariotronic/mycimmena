@@ -129,8 +129,8 @@ test('renders the viewing form with optional rating, notes and the watchlist swi
 	const views = makeViews(data);
 	const fresh = views.renderViewingForm({ movie: data.movies[0], inWatchlist: true });
 	assert.match(fresh, /data-review-form="tt1" data-viewing-form data-draft-key="new:tt1" novalidate/);
-	// Il calendario dell'app: da oggi all'indietro, senza "Nessuna data".
-	assert.match(fresh, /data-date-picker data-min="" data-max="2026-11-22" data-clearable="false" data-today="2026-11-22"/);
+	// Il calendario dell'app: da oggi all'indietro; con "Nessuna data" il film è visto senza data.
+	assert.match(fresh, /data-date-picker data-min="" data-max="2026-11-22" data-clearable="true" data-today="2026-11-22" data-placeholder="Senza data: non ricordo quando"/);
 	assert.match(fresh, /type="hidden" name="date" value="2026-11-22"/);
 	assert.match(fresh, /<span class="date-picker-value">Domenica 22 novembre 2026<\/span>/);
 	assert.match(fresh, /<input type="hidden" name="rating" value="">/);

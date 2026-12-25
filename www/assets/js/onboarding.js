@@ -8,8 +8,8 @@ import { showErrorToast } from './toasts.js';
 import { bindKeySetup, renderKeySetup } from './key-setup.js';
 import { bindMoviePicker, renderMoviePicker } from './movie-picker.js';
 import { birthdayFields, profileValues } from './profile.js';
-import { FILE_ACCEPT, importHowTo } from './import-ui.js';
-import { IMPORT_SOURCES } from './watchlist-import.js';
+import { fileInput, IMDB_RATINGS_HOW_TO, importHowTo } from './import-ui.js';
+import { IMPORT_SOURCES, sortImportFiles } from './watchlist-import.js';
 
 export const STEPS = ['welcome', 'who', 'cards', 'key', 'import', 'end'];
 // Passaggi che non ci sono più: chi si era fermato lì riparte dal più vicino. "Due chiacchiere" (fino alla 1.1) è finito
@@ -54,8 +54,8 @@ const PLANS = {
 export function createOnboarding({ store, details, getData, refresh, onFinish, openBackup = () => {}, openImport = () => {}, onProfileSaved = () => {} }) {
 	const root = document.getElementById('onboarding');
 	let unbindKey = () => {};
-	// Il file della watchlist di Letterboxd appena importato: lo stesso .zip ha anche diario e voti.
-	let lastFile = null;
+	// I file con diario e voti scelti insieme alla watchlist: lo .zip di Letterboxd (ha tutto), o i voti di IMDb.
+	let lastFiles = [];
 
 	const state = () => getData().onboarding || {};
 	const profile = () => getData().profile || {};
@@ -225,7 +225,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 					<p class="onboarding-lead">Se tieni i film da vedere su Letterboxd o IMDb, puoi portarli in myCimmena.</p>
 					<div class="onboarding-sources">
 						<button class="onboarding-source" type="button" data-ob-source="letterboxd"><strong>Sì, su Letterboxd</strong><span>Con la watchlist arrivano anche diario e voti</span></button>
-						<button class="onboarding-source" type="button" data-ob-source="imdb"><strong>Sì, su IMDb</strong><span>La tua Watchlist di IMDb</span></button>
+						<button class="onboarding-source" type="button" data-ob-source="imdb"><strong>Sì, su IMDb</strong><span>La Watchlist, e se vuoi anche i voti</span></button>
 						<button class="onboarding-source" type="button" data-ob-next><strong>No, parto da zero</strong><span>Si può importare anche dopo, dalle Impostazioni</span></button>
 					</div>
 					<p class="onboarding-restore-link">Hai un backup di myCimmena? <button class="text-button" type="button" data-ob-restore>Ripristinalo</button></p>
@@ -237,7 +237,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 				${importHowTo(source)}
 				<p class="help-text">Non hai il file adesso? Puoi importare quando vuoi da Impostazioni → Importa da Letterboxd o IMDb.</p>
 			`, {
-				main: `<label class="button file-button">Scegli il file ${source === 'letterboxd' ? '.zip' : '.csv'}<input type="file" accept="${FILE_ACCEPT}" data-ob-import-file></label>`,
+				main: fileInput('data-ob-import-file', source === 'letterboxd' ? 'Scegli il file .zip' : 'Scegli i file .csv'),
 				extra: '<button class="button secondary" type="button" data-ob-next>Non ho il file adesso</button><button class="button secondary" type="button" data-ob-source="">Indietro</button>',
 				showBack: false
 			});
@@ -261,34 +261,42 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		}
 	};
 
-	// Dopo la watchlist di Letterboxd: nello stesso .zip ci sono anche diario e voti. Se l'app si è chiusa nel frattempo
-	// il file non c'è più in memoria e lo si sceglie di nuovo.
+	// Dopo la watchlist, diario e voti. Da Letterboxd sono nello stesso .zip; se l'app si è chiusa nel frattempo il file
+	// non c'è più in memoria e lo si sceglie di nuovo. Da IMDb i voti sono un file a parte: se non è stato scelto insieme
+	// alla watchlist, ecco come scaricarlo.
 	function diaryOffer() {
 		const count = state().imported?.watchlist || 0;
+		const arrived = count ? `${count === 1 ? 'Un titolo è arrivato' : `${count} titoli sono arrivati`} nella tua watchlist. ` : '';
+		const imdb = state().importSource === 'imdb';
+		const ready = lastFiles.length > 0;
+		const lead = imdb
+			? (ready ? 'Tra i file che hai scelto ci sono anche i tuoi voti: li porto nel diario?' : 'Hai dato dei voti su IMDb? Esportali anche quelli e li porto nel diario.')
+			: 'Nello stesso file di Letterboxd ci sono anche il tuo diario e i voti: li porto in myCimmena?';
 		return frame(`
 			<h1 tabindex="-1">Watchlist importata ✓</h1>
-			<p class="onboarding-lead">${count ? `${count === 1 ? 'Un titolo è arrivato' : `${count} titoli sono arrivati`} nella tua watchlist. ` : ''}Nello stesso file di Letterboxd ci sono anche il tuo diario e i voti: li porto in myCimmena?</p>
-			<p class="help-text">Ogni visione entra nel diario con la sua data e il suo voto (le stelle di Letterboxd raddoppiate: 3½ stelle = 7 spipe).</p>
+			<p class="onboarding-lead">${arrived}${lead}</p>
+			${imdb && !ready ? `<div class="onboarding-import">${IMDB_RATINGS_HOW_TO.replace('<h2>IMDb</h2>', '<h2>Come scaricare i voti</h2>')}</div>` : ''}
+			<p class="help-text">${imdb
+				? 'Ogni voto entra nel diario. IMDb però dà il giorno del voto, non della visione: prima di importare scegli tu quali date tenere.'
+				: 'Ogni visione entra nel diario con la sua data e il suo voto (le stelle di Letterboxd raddoppiate: 3½ stelle = 7 spipe).'}</p>
 		`, {
-			main: lastFile
+			main: ready
 				? '<button class="button" type="button" data-ob-import-diary>Importa diario e voti</button>'
-				: `<label class="button file-button">Scegli di nuovo il file .zip<input type="file" accept="${FILE_ACCEPT}" data-ob-diary-file></label>`,
+				: fileInput('data-ob-diary-file', imdb ? 'Scegli i file dei voti .csv' : 'Scegli di nuovo il file .zip'),
 			extra: '<button class="button secondary" type="button" data-ob-next>No, grazie</button>',
 			showBack: false
 		});
 	}
 
 	// Fine di un'importazione partita dal benvenuto: si contano i titoli e le visioni arrivati, per il saluto.
-	async function watchlistImported(file, result) {
+	// Poi diario e voti: sempre da IMDb, da Letterboxd se c'erano nel file (lo .zip).
+	async function watchlistImported(result) {
 		const imported = { ...state().imported, watchlist: (state().imported?.watchlist || 0) + (result?.count || 0) };
-		if (state().importSource === 'letterboxd' && /\.zip$/i.test(file.name)) {
-			lastFile = file;
-			return goTo('import', { imported, offerDiary: true });
-		}
+		if (lastFiles.length || state().importSource === 'imdb') return goTo('import', { imported, offerDiary: true });
 		return next({ imported });
 	}
 	const diaryImported = result => next({ imported: { ...state().imported, diary: (state().imported?.diary || 0) + (result?.added || 0) }, offerDiary: false });
-	const importDiary = file => openImport({ file, kind: 'diary', afterImport: diaryImported });
+	const importDiary = files => openImport({ files, kind: 'diary', afterImport: diaryImported, offerRest: false });
 
 	// Risposte del modulo del passaggio corrente (nome, compleanno e film del cuore).
 	function formValues() {
@@ -357,7 +365,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 			if (plan) return void await goTo('cards', { choice: plan.dataset.obPlan });
 			const source = event.target.closest('[data-ob-source]');
 			if (source) return void await goTo('import', { importSource: source.dataset.obSource || null });
-			if (event.target.closest('[data-ob-import-diary]') && lastFile) return void importDiary(lastFile);
+			if (event.target.closest('[data-ob-import-diary]') && lastFiles.length) return void importDiary(lastFiles);
 			if (event.target.closest('[data-ob-skip]')) return void await next();
 			if (event.target.closest('[data-ob-restore]')) return void openBackup({ onResult: saveRestoreResult });
 			if (event.target.closest('[data-ob-dismiss]')) return void await goTo(step(), { restore: null });
@@ -391,18 +399,26 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		}
 	});
 
-	// Il file della watchlist scelto direttamente dal pulsante: la finestra dell'importazione parte già con quello.
-	// Il .zip di Letterboxd scelto di nuovo per diario e voti (se l'app si era chiusa dopo la watchlist).
-	root.addEventListener('change', event => {
+	// I file scelti dal pulsante: si smistano (IMDb ne fa uno per lista, con nomi a caso) e la finestra dell'importazione
+	// parte con quelli della watchlist; diario e voti aspettano la fine (diaryOffer). Senza una watchlist tra i file si
+	// passa subito al diario. Dalla proposta del diario: i voti di IMDb, o di nuovo lo .zip di Letterboxd.
+	root.addEventListener('change', async event => {
 		const input = event.target.closest('[data-ob-import-file], [data-ob-diary-file]');
-		const file = input?.files?.[0];
-		if (!file) return;
+		const files = [...(input?.files || [])];
+		if (!files.length) return;
 		input.value = '';
-		if (input.matches('[data-ob-diary-file]')) {
-			lastFile = file;
-			importDiary(file);
-		} else {
-			openImport({ file, afterImport: result => watchlistImported(file, result).catch(showErrorToast) });
+		try {
+			if (input.matches('[data-ob-diary-file]')) {
+				lastFiles = files;
+				return void importDiary(files);
+			}
+			const sorted = await sortImportFiles(files);
+			lastFiles = sorted.diary;
+			if (!sorted.watchlist.length && sorted.diary.length) return void importDiary(sorted.diary);
+			// Tutti i file: la finestra prende quelli della watchlist e dagli altri sa quali titoli hai già visto.
+			openImport({ files, offerRest: false, afterImport: result => watchlistImported(result).catch(showErrorToast) });
+		} catch (error) {
+			showErrorToast(error);
 		}
 	});
 

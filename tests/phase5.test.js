@@ -132,8 +132,9 @@ test('turns the Letterboxd export into viewings: diary, reviews, ratings and wat
 	assert.deepEqual(Object.keys(byTitle).sort(), ['Alien', 'Persona', 'Solaris', 'The Thing'], 'la watchlist resta fuori');
 	assert.deepEqual(byTitle['The Thing'], [{ date: '2024-10-31', rating: 9, notes: '' }, { date: '2025-10-31', rating: 10, notes: '' }], 'il voto di ratings.csv va sulla visione più recente senza voto');
 	assert.deepEqual(byTitle.Alien, [{ date: '2024-02-01', rating: 7, notes: '<p>Nello spazio</p><p>nessuno &lt;ti&gt; sente</p>' }]);
-	assert.deepEqual(byTitle.Solaris, [{ date: '2023-05-05', rating: 8, notes: '' }]);
-	assert.deepEqual(byTitle.Persona, [{ date: '2023-01-01', rating: null, notes: '' }]);
+	// Solo voto o solo "visto": la data è quella in cui l'ha segnato, che può non essere quella della visione.
+	assert.deepEqual(byTitle.Solaris, [{ date: '2023-05-05', rating: 8, notes: '', marked: true }]);
+	assert.deepEqual(byTitle.Persona, [{ date: '2023-01-01', rating: null, notes: '', marked: true }]);
 	assert.equal(reviewToHtml('<i>già</i> HTML'), '<i>già</i> HTML');
 	assert.throws(() => historyFromCsv('Date,Name,Year,Letterboxd URI\n2023-01-01,X,2000,u\n', 'watchlist.csv'), /watchlist di Letterboxd/);
 	assert.throws(() => historyFromCsv('Position,Const,Created,Title,Your Rating\n1,tt1,2024-01-01,X,\n'), /watchlist di IMDb/);

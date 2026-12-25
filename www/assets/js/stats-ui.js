@@ -137,7 +137,7 @@ export const WORST_MARKS = ['💩', '🍅', '🥱', '😴', '🙈'];
 
 // Il voto grande con "/10" piccolo: nei podi e negli elenchi che si aprono dalle barre.
 const scoreContent = (item, className) => `<span class="${className}" aria-label="${escapeHtml(`${item.count > 1 ? 'Media' : 'Voto'} ${scoreText(item.average)} su 10`)}">${escapeHtml(scoreText(item.average))}<small aria-hidden="true">/10</small></span>`;
-const seenLine = item => [`Visto il ${shortDate(item.date)}`, item.times > 1 ? `${item.times} volte` : ''].filter(Boolean).join(' · ');
+const seenLine = item => [item.date ? `Visto il ${shortDate(item.date)}` : 'Visto, senza data', item.times > 1 ? `${item.times} volte` : ''].filter(Boolean).join(' · ');
 
 // Classifica dei più o meno amati (`tone`: 'best' o 'worst'): locandina con la medaglia sull'angolo, titolo e data, e a
 // destra il voto. Il primo posto è in evidenza. Toccando la riga si apre la scheda (movie-info.js).

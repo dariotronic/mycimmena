@@ -94,6 +94,11 @@ export function createDiaryViews(context) {
 	const currentFilters = () => ({ ...DEFAULT_DIARY_FILTERS, ...getDiaryFilters() });
 
 	const labelHtml = label => (label ? ` <span class="diary-label">· ${escapeHtml(label)}</span>` : '');
+	// Data di una visione: quella vera, oppure "Senza data" per i film visti chissà quando (importati da IMDb o
+	// Letterboxd con la data del voto, non della visione: store.js, `date` null). `ofViewingDay` va dentro le frasi:
+	// "la visione del 3 novembre 2026", "la visione senza data".
+	const viewingDay = date => (date ? formatDate(date) : 'Senza data');
+	const ofViewingDay = date => (date ? `del ${formatDate(date)}` : 'senza data');
 
 	function dayTitle(date) {
 		const yesterday = new Date(`${today()}T12:00:00`);
@@ -248,14 +253,18 @@ export function createDiaryViews(context) {
 		if (!viewings.length) return pills + emptyState(filtering ? 'Nessuna visione con questi filtri.' : 'Nessuna visione con questo titolo o regista.');
 		if (sort.sort !== 'date') return pills + renderRanking(viewings, sort, ascending, neverRated, filtering);
 		const days = [];
-		viewings.forEach(viewing => {
+		viewings.filter(viewing => viewing.date).forEach(viewing => {
 			const last = days[days.length - 1];
 			if (last && last.date === viewing.date) last.items.push(viewing);
 			else days.push({ date: viewing.date, items: [viewing] });
 		});
 		const groups = days.map(day => ({ date: day.date, entries: groupEpisodes(day.items) }));
-		const found = groups.reduce((sum, day) => sum + day.entries.length, 0);
-		const summary = filtering ? `<p class="archive-result-count">${found} ${found === 1 ? 'visione' : 'visioni'} in ${groups.length} ${groups.length === 1 ? 'giorno' : 'giorni'}</p>` : '';
+		// I film visti senza data (importati con la data del voto) stanno in fondo, in un gruppo a parte, in tutti e due i
+		// versi, in ordine alfabetico: possono essere centinaia.
+		const undated = viewings.filter(viewing => !viewing.date)
+			.sort((first, second) => String(first.movie?.title || '').localeCompare(String(second.movie?.title || ''), 'it', { sensitivity: 'base' }));
+		const found = groups.reduce((sum, day) => sum + day.entries.length, 0) + undated.length;
+		const summary = filtering ? `<p class="archive-result-count">${found} ${found === 1 ? 'visione' : 'visioni'}${groups.length ? ` in ${groups.length} ${groups.length === 1 ? 'giorno' : 'giorni'}` : ''}${groups.length && undated.length ? ` e ${undated.length} senza data` : ''}</p>` : '';
 		return pills + summary + (ascending ? [...groups].reverse() : groups).map(day => `
 			<article class="archive-entry" data-archive-entry="${escapeHtml(day.date)}-${day.entries.length}" style="--films: ${day.entries.length}">
 				<header class="archive-entry-head">
@@ -263,7 +272,15 @@ export function createDiaryViews(context) {
 				</header>
 				<div class="archive-films">${day.entries.map(entry => (Array.isArray(entry) ? episodeDayRow(day.date, entry) : diaryRow(entry))).join('')}</div>
 			</article>
-		`).join('');
+		`).join('') + (undated.length ? `
+			<article class="archive-entry archive-undated" data-archive-entry="senza-data-${undated.length}" style="--films: ${undated.length}">
+				<header class="archive-entry-head">
+					<h2 class="archive-date">Senza data</h2>
+					<p class="archive-ranking-note">Visti, ma non si sa quando: la data, se te la ricordi, si aggiunge con la matita.</p>
+				</header>
+				<div class="archive-films">${undated.map(viewing => diaryRow(viewing)).join('')}</div>
+			</article>
+		` : '');
 	}
 
 	// Nello stesso giorno gli episodi di una serie stanno in una riga sola, al posto della prima visione. Il resto non
@@ -328,7 +345,7 @@ export function createDiaryViews(context) {
 	function rankingLine({ viewing, value }, sort, position) {
 		const parts = [];
 		if (position) parts.push(`<span class="archive-rank">${position}°</span>`);
-		parts.push(`<span>${escapeHtml(formatDate(viewing.date) || 'Data non indicata')}</span>`);
+		parts.push(`<span>${escapeHtml(viewingDay(viewing.date))}</span>`);
 		const line = `<p class="archive-ranking-line">${parts.join('<span class="archive-ranking-dot" aria-hidden="true">·</span>')}</p>`;
 		if (sort.sort !== 'gap' || value === null) return line;
 		const gap = Math.abs(value) >= 0.05
@@ -343,7 +360,7 @@ export function createDiaryViews(context) {
 		const { movie } = viewing;
 		// Della nota solo il testo, con gli a capo diventati spazi: nel diario se ne vede una riga.
 		const notes = sanitizeNotes(viewing.notes).text.replace(/\s+/g, ' ').trim();
-		const what = `la visione di ${movie.title} del ${formatDate(viewing.date)}`;
+		const what = `la visione di ${movie.title} ${ofViewingDay(viewing.date)}`;
 		return `
 			<article class="archive-film-row diary-row" data-movie-row="${escapeHtml(movie.id)}">
 				${moviePosterButton(movie, 'archive-film-poster')}
@@ -364,11 +381,11 @@ export function createDiaryViews(context) {
 		const { movie } = viewing;
 		// Una serie vista "come un film": prima di tutto, quali episodi (episode-picker.js).
 		if (viewing.needsEpisodes) {
-			return `<button class="icon-button small resolve-episodes" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${escapeHtml(`Quali episodi di ${movie.title} hai visto il ${formatDate(viewing.date)}?`)}" title="Quali episodi?">${icon('playlist_add_check')}</button>`;
+			return `<button class="icon-button small resolve-episodes" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${escapeHtml(`Quali episodi di ${movie.title} hai visto${viewing.date ? ` il ${formatDate(viewing.date)}` : ''}?`)}" title="Quali episodi?">${icon('playlist_add_check')}</button>`;
 		}
 		const draft = hasViewingDraft(viewing.id);
 		const rated = hasRating(viewing);
-		const label = `${rated ? 'Modifica la visione' : 'Vota la visione'} di ${movie.title} del ${formatDate(viewing.date)}${draft ? ' (bozza non salvata)' : ''}`;
+		const label = `${rated ? 'Modifica la visione' : 'Vota la visione'} di ${movie.title} ${ofViewingDay(viewing.date)}${draft ? ' (bozza non salvata)' : ''}`;
 		return `<button class="icon-button small review-toggle viewing-edit${draft ? ' has-review-draft' : ''}" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${escapeHtml(label)}" title="${rated ? 'Modifica' : 'Vota'}${draft ? ' (bozza non salvata)' : ''}">${icon(rated ? 'edit' : 'add_comment')}</button>`;
 	}
 
@@ -393,12 +410,14 @@ export function createDiaryViews(context) {
 		`;
 	}
 
-	// Il campo in comune dei due moduli: la data (mai nel futuro, sempre presente).
-	const dateField = ({ id, date }) => `
+	// Il campo in comune dei due moduli: la data, mai nel futuro.
+	// `clearable`: la data si può togliere ("Nessuna data" nel calendario) per un film visto chissà quando; non per gli
+	// episodi, che hanno sempre il loro giorno.
+	const dateField = ({ id, date, clearable = false }) => `
 		<div class="form-grid">
 			<div class="field full date-field">
 				<label for="${id}-date-button">Data</label>
-				${datePickerField({ id: `${id}-date`, name: 'date', value: date, max: today(), today: today(), clearable: false })}
+				${datePickerField({ id: `${id}-date`, name: 'date', value: date, max: today(), today: today(), clearable, placeholder: clearable ? 'Senza data: non ricordo quando' : 'Scegli il giorno' })}
 			</div>
 		</div>
 	`;
@@ -437,7 +456,7 @@ export function createDiaryViews(context) {
 					${poster(movie, 'movie-poster')}
 					<div>
 						<p class="viewing-form-title">${escapeHtml(movieName(movie))}${labelHtml(viewing.label)}</p>
-						<p class="viewing-summary-date">${escapeHtml(formatDate(viewing.date))}</p>
+						<p class="viewing-summary-date">${escapeHtml(viewingDay(viewing.date))}</p>
 					</div>
 				</div>
 				<div class="viewing-summary-rating">${viewing.rating
@@ -471,8 +490,8 @@ export function createDiaryViews(context) {
 		const notes = sanitizeNotes(viewing.notes).text;
 		return `
 			<li class="my-viewing-item">
-				<button class="my-viewing viewing-read" type="button" data-viewing-id="${escapeHtml(viewing.id)}" aria-label="Leggi la visione del ${escapeHtml(formatDate(viewing.date))}${viewing.rating ? `: ${escapeHtml(formatSpipe(viewing.rating))}` : ''}">
-					<span class="my-viewing-date">${escapeHtml(formatDate(viewing.date))}</span>
+				<button class="my-viewing viewing-read" type="button" data-viewing-id="${escapeHtml(viewing.id)}" aria-label="Leggi la visione ${escapeHtml(ofViewingDay(viewing.date))}${viewing.rating ? `: ${escapeHtml(formatSpipe(viewing.rating))}` : ''}">
+					<span class="my-viewing-date">${escapeHtml(viewingDay(viewing.date))}</span>
 					<span class="review-summary">${ratingSummary(viewing.rating)}</span>
 					${notes ? `<span class="my-viewing-notes">${escapeHtml(notes.length > 140 ? `${notes.slice(0, 140).trim()}…` : notes)}</span>` : ''}
 				</button>
@@ -504,7 +523,7 @@ export function createDiaryViews(context) {
 						<button class="text-button viewing-clear-rating" type="button"${rating ? '' : ' hidden'}>Togli il voto</button>
 					</div>
 				</fieldset>
-				${dateField({ id: `viewing-${id}`, date: fields.date || viewing?.date || today() })}
+				${dateField({ id: `viewing-${id}`, date: 'date' in fields ? fields.date : viewing ? viewing.date || '' : today(), clearable: true })}
 				${richEditor({ label: 'Note <span>(facoltative)</span>', toolbarLabel: 'Formattazione delle note', textLabel: 'Note sulla visione', content })}
 				${!viewing && inWatchlist ? `
 					<label class="viewing-remove-watchlist">
@@ -521,10 +540,10 @@ export function createDiaryViews(context) {
 	// "Elimina" cancella tutta la visione, non solo la nota: sta in fondo, separato da Salva e Annulla, e dice
 	// esattamente cosa toglie dal diario.
 	function deleteZone(viewing) {
-		const date = formatDate(viewing.date);
+		const date = ofViewingDay(viewing.date);
 		const [label, help, question] = viewing.scope === 'season' || viewing.scope === 'series'
 			? ['Elimina questo voto', 'Toglie dal diario il voto con la sua nota.', 'Eliminare questo voto dal diario, con la sua nota?']
-			: ['Elimina questa visione dal diario', `Toglie dal diario tutta la visione del ${date}, con voto e note.`, `Eliminare dal diario la visione del ${date}, con voto e note?`];
+			: ['Elimina questa visione dal diario', `Toglie dal diario tutta la visione ${date}, con voto e note.`, `Eliminare dal diario la visione ${date}, con voto e note?`];
 		return `
 			<div class="viewing-delete-zone">
 				<button class="text-button viewing-delete" type="button" data-confirm="${escapeHtml(question)}">${icon('delete')}<span>${escapeHtml(label)}</span></button>

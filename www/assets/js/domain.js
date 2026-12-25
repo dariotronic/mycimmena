@@ -6,7 +6,7 @@ export const movieName = movie => `${movie.title}${movie.year ? ` (${movie.year}
 
 export const contentType = movie => {
 	if (['movie', 'series', 'episode'].includes(movie.type)) return movie.type;
-	return ({ tvSeries: 'series', tvMiniSeries: 'series', tvEpisode: 'episode', movie: 'movie', feature: 'movie', tvMovie: 'movie', short: 'movie', tvShort: 'movie', video: 'movie' })[movie.qid] || '';
+	return ({ tvSeries: 'series', tvMiniSeries: 'series', tvEpisode: 'episode', movie: 'movie', feature: 'movie', tvMovie: 'movie', short: 'movie', tvShort: 'movie', tvSpecial: 'movie', video: 'movie' })[movie.qid] || '';
 };
 
 export const meetingMovies =meeting => Array.isArray(meeting?.movies) ? meeting.movies : [];
