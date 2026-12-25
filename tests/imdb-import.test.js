@@ -265,6 +265,9 @@ test('counts and lists the series that have only a vote, as the IMDb ratings bri
 	assert.match(renderStats({ viewings, movies: [] }, { today: '2026-12-25', kind: 'series' }), /<span class="stat-value">2<\/span><span class="stat-label">serie diverse<\/span>/);
 	assert.match(renderStats({ viewings, movies: [] }, { today: '2026-12-25', kind: 'series' }), /1 serie solo votata, senza episodi/);
 	assert.equal(computeStats({ viewings, movies: [] }, { today: '2026-12-25' }).series, 0, 'tra i film le serie non contano');
+	const onlyVotes = viewings.filter(viewing => viewing.id === 's');
+	assert.doesNotMatch(renderStats({ viewings: onlyVotes, movies: [] }, { today: '2026-12-25', kind: 'series' }), /stats-months|stats-years/, 'niente colonne tutte vuote');
+	assert.match(renderStats({ viewings, movies: [] }, { today: '2026-12-25', kind: 'series' }), /stats-months/);
 	// Diario per giorno: c'è il voto della serie che ha solo quello (e la ricerca la trova); quello della serie con gli
 	// episodi resta nella scheda.
 	let query = '';

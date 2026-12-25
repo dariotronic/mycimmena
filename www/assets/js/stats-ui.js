@@ -502,7 +502,9 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 			${stats.average !== null ? tile(formatAverage(stats.average), 'voto medio, in spipe') : ''}
 		</div>
 		${arrangeCards([
-			{ wide: true, html: columns({
+			// Le colonne per mese e per anno solo se c'è qualcosa: con le sole serie votate (dai voti di IMDb, senza
+			// episodi) o i soli visti senza data sarebbero tutte vuote.
+			{ wide: true, html: stats.perMonth.some(item => item.count) ? columns({
 				id: 'stats-months',
 				title: `${units} per mese${year ? `, ${year}` : ''}`,
 				subtitle: year ? '' : 'Dalla prima visione, al massimo gli ultimi 12 mesi.',
@@ -510,7 +512,7 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 				describe: item => `${item.tableLabel}: ${unit(item.count)}`,
 				head: ['', units],
 				detail: 'months'
-			}) },
+			}) : '' },
 			{ wide: true, html: stats.rated ? columns({
 				id: 'stats-ratings',
 				title: 'I tuoi voti',
@@ -526,7 +528,7 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 			{ wide: true, html: stats.imdb.length >= SCATTER_MINIMUM ? imdbCard(stats) : '' },
 			{ group: 'films', html: rankingBars('stats-genres', 'Generi più visti', stats.genres, 'Servono le schede complete (con la chiave OMDb) per sapere i generi.', stats.genres.length ? `Un titolo può avere più generi.${stats.pending ? ' Sbiaditi quelli ancora in watchlist.' : ''}${detailsNote}` : '', 'genres', titleCount) },
 			{ group: 'films', html: series ? '' : rankingBars('stats-directors', 'Registi più visti', stats.directors, stats.detailsShare ? 'Ancora nessun regista con almeno due film.' : 'Servono le schede complete (con la chiave OMDb) per sapere i registi.', stats.directors.length ? `${stats.pending ? 'Chi hai visto almeno una volta e ha almeno due film tra visti e watchlist.' : 'Solo chi hai visto almeno due volte.'}${detailsNote}` : '', 'directors') },
-			{ group: 'films', html: !year && stats.perYear.length > 1 ? columns({
+			{ group: 'films', html: !year && stats.perYear.length > 1 && stats.perYear.some(item => item.count) ? columns({
 				id: 'stats-years',
 				title: `${units} per anno`,
 				items: stats.perYear,
