@@ -64,12 +64,16 @@ initKeyboard();
 initBackButton({ onBack: () => onboarding.handleBack() || (route() === 'home' && meetingActions.stopEditing()) });
 const { askConfirmation, openImageLightbox } = createDialogs();
 // Colori dal film del cuore: si riallineano dopo ogni lettura dei dati e quando arriva la sua locandina. Se la locandina
-// non c'è ancora (film appena scelto) si scarica subito; quando i colori sono pronti l'anteprima delle Impostazioni si ridisegna.
+// non c'è ancora (film appena scelto) si scarica subito; quando i colori sono pronti l'anteprima delle Impostazioni si
+// ridisegna, e quella del benvenuto si aggiorna sul posto.
 const posterTheme = createPosterTheme({
 	store,
 	getData,
 	ensurePoster: movieId => state?.movies.has(movieId) && posters.ensure([state.movies.get(movieId)], { first: true }),
-	onChange: () => route() === 'impostazioni' && renderWhenIdle()
+	onChange: () => {
+		if (route() === 'impostazioni') renderWhenIdle();
+		onboarding.updateColors();
+	}
 });
 // Le locandine scaricate in sottofondo compaiono al ridisegno successivo, senza interrompere chi sta scrivendo.
 const posters = createPosters({ store, onSaved: () => { rebuildData(); renderWhenIdle(); posterTheme.sync(); } });
@@ -232,6 +236,7 @@ const onboarding = createOnboarding({
 	openBackup: options => backup.open(options),
 	openImport: options => importer.open(options),
 	onProfileSaved: askNotifications,
+	posterTheme,
 	onFinish: () => {
 		location.hash = '#lista';
 		render();
@@ -437,11 +442,12 @@ function bindViewEvents() {
 		renderWhenIdle();
 		document.querySelector(focusSelector)?.focus({ preventScroll: true });
 	};
-	document.querySelectorAll('[data-poster-choice]').forEach(swatch => swatch.addEventListener('click', () => {
+	// Solo quelli della pagina: il benvenuto ha i suoi (onboarding.js).
+	app.querySelectorAll('[data-poster-choice]').forEach(swatch => swatch.addEventListener('click', () => {
 		const index = swatch.dataset.posterChoice;
 		choosePosterColor(() => posterTheme.choose(Number(index)), `[data-poster-choice="${index}"]`).catch(showErrorToast);
 	}));
-	document.querySelector('[data-poster-shuffle]')?.addEventListener('click', () => {
+	app.querySelector('[data-poster-shuffle]')?.addEventListener('click', () => {
 		choosePosterColor(() => posterTheme.shuffle(), '[data-poster-shuffle]').catch(showErrorToast);
 	});
 	document.querySelector('[data-backup-reminder]')?.addEventListener('click', async event => {

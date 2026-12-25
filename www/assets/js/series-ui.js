@@ -150,7 +150,7 @@ export function renderSeriesSection(movie, info, { mode }) {
 			<div class="series-head">${statusSelect(movie, status)}</div>
 			${loading ? '<p class="help-text" role="status">Caricamento delle stagioni da OMDb…</p>' : ''}
 			<div class="series-quick-structure">
-				<p class="help-text">${mode === 'full' && !loading ? 'OMDb non conosce le stagioni di questa serie.' : 'Per tenere il segno degli episodi, indica le stagioni della serie.'}</p>
+				<p class="help-text">${mode === 'full' && !loading ? 'OMDb non conosce le stagioni di questa serie.' : `Per tenere il segno degli episodi, indica le stagioni della serie.${mode === 'full' ? '' : ' Con la versione completa (la chiave gratuita di OMDb, da Impostazioni → Schede dei film) stagioni ed episodi arrivano da soli.'}`}</p>
 				<button class="button secondary" type="button" data-series-structure>Indica stagioni ed episodi</button>
 			</div>
 			${verdict}

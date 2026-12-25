@@ -166,6 +166,14 @@ const candidateButton = (item, candidate) => `
 	</button>
 `;
 
+// Dai voti di IMDb una serie arriva solo con il voto: quali episodi hai visto, il file non lo dice.
+function seriesNote(job, matched) {
+	if (job.kind !== 'diary' || job.source !== 'imdb') return '';
+	const series = matched.filter(item => (item.movie?.type || item.type) === 'series').length;
+	if (!series) return '';
+	return `<p class="help-text">${series === 1 ? 'Di una serie' : `Di ${series} serie`} IMDb dà solo il tuo voto, non quali episodi hai visto: nel diario entra il voto alla serie, e gli episodi li segni dalla scheda della serie.</p>`;
+}
+
 export function renderImportBody({ job, phase, progress = null, error = '', kind = 'watchlist', offer = null }) {
 	if (!job && offer) return renderOffer(offer);
 	if (!job && kind === 'diary') {
@@ -229,6 +237,7 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 			</section>
 		` : ''}
 		${diary && matched.length ? renderDateChoices(job) : ''}
+		${seriesNote(job, matched)}
 		${matched.length ? `
 			<details class="import-found">
 				<summary>Titoli trovati (${matched.length})</summary>
@@ -269,7 +278,8 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	}
 
 	// afterImport: per l'onboarding, che passa al passaggio successivo quando l'importazione è finita; riceve quanto è
-	// arrivato: { kind: 'watchlist', count } oppure { kind: 'diary', added, skipped }.
+	// arrivato: { kind: 'watchlist', count } oppure { kind: 'diary', added, skipped }. Si aspetta prima di chiudere la
+	// finestra, così sotto c'è già il passaggio nuovo (senza, per un attimo si rivedeva quello vecchio).
 	// Un'importazione lasciata a metà si riprende, qualunque sia il suo tipo. Con `files` (già scelti, dall'onboarding)
 	// si parte subito con quelli; `offerRest: false` se dei file per l'altra importazione si occupa chi chiama.
 	async function open({ afterImport = () => {}, kind: wanted = 'watchlist', file = null, files = file ? [file] : [], offerRest: rest = true } = {}) {
@@ -277,11 +287,21 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		offerRest = rest;
 		error = '';
 		offer = null;
-		if (phase !== 'matching') job = files.length ? null : await store.getImportJob();
+		// File già scelti: si leggono prima di aprire la finestra, che si apre già sull'abbinamento. Prima mostrava per
+		// un attimo la scelta del file, con le istruzioni di Letterboxd e IMDb.
+		if (files.length && phase !== 'matching') {
+			kind = wanted;
+			const ready = await prepare(files);
+			if (ready) phase = 'matching';
+			draw();
+			if (!dialog.open) dialog.showModal();
+			if (ready) await match();
+			return;
+		}
+		if (phase !== 'matching') job = await store.getImportJob();
 		kind = job?.kind || wanted;
 		draw();
 		if (!dialog.open) dialog.showModal();
-		if (files.length && phase !== 'matching') await chooseFiles(files);
 	}
 
 	async function match() {
@@ -345,6 +365,12 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	// I file scelti si smistano: quelli per l'importazione aperta si importano, gli altri si propongono alla fine. Se
 	// sono tutti per l'altra (il file dei voti scelto da "Importa watchlist"), si importano per quella.
 	async function chooseFiles(files) {
+		if (await prepare(files)) await match();
+		else draw();
+	}
+
+	// Il lavoro nuovo dai file, salvato; false (con l'errore da mostrare) se i file non vanno.
+	async function prepare(files) {
 		error = '';
 		offer = null;
 		try {
@@ -362,10 +388,9 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		} catch (problem) {
 			job = null;
 			error = problem.message;
-			draw();
-			return;
+			return false;
 		}
-		await match();
+		return true;
 	}
 
 	// Dopo il salvataggio la finestra si chiude, a meno che nei file non ci sia altro da proporre (renderOffer).
@@ -385,10 +410,10 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 			await store.clearImportJob();
 			job = null;
 			await refresh();
-			finish(`Diario importato: ${plural(result.added, 'visione', 'visioni')}.`);
 			showToast('diaryImported', result);
 			onImported(ids);
-			onDone({ kind: 'diary', ...result });
+			await Promise.resolve(onDone({ kind: 'diary', ...result })).catch(showErrorToast);
+			finish(`Diario importato: ${plural(result.added, 'visione', 'visioni')}.`);
 			return;
 		}
 		const movies = moviesToImport(job);
@@ -396,10 +421,10 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		await store.clearImportJob();
 		job = null;
 		await refresh();
-		finish(`Watchlist importata: ${plural(added.length, 'titolo', 'titoli')}.`);
 		showToast('watchlistImported', { count: added.length });
 		onImported(added);
-		onDone({ kind: 'watchlist', count: added.length });
+		await Promise.resolve(onDone({ kind: 'watchlist', count: added.length })).catch(showErrorToast);
+		finish(`Watchlist importata: ${plural(added.length, 'titolo', 'titoli')}.`);
 	}
 
 	function showDatesStatus() {

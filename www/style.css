@@ -1941,8 +1941,10 @@ html[data-onboarding="true"] .site-shell { flex: none; min-height: 0; margin: 0;
 .poster-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--swatch); }
 .poster-swatch:active { transform: scale(.94); }
 .poster-shuffle { padding: 0 16px 0 12px; }
-.onboarding-colors { margin-top: 10px; }
+.onboarding-colors { display: grid; gap: 14px; margin-top: 10px; }
 .onboarding-colors[hidden] { display: none; }
+.onboarding-colors-panel { display: grid; gap: 14px; }
+.onboarding-colors-panel:empty { display: none; }
 .update-available { margin: 0; color: var(--rust); font-weight: 700; }
 a.has-update { position: relative; }
 a.has-update::after { content: ''; position: absolute; top: 5px; left: calc(50% + 9px); width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }

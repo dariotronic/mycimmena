@@ -6,6 +6,7 @@ import { APP_VERSION, CREDIT_HANDLE, CREDIT_URL, REPO_URL } from './app-info.js'
 import { birthdayFields, birthdayMonthDay } from './profile.js';
 import { renderMoviePicker } from './movie-picker.js';
 import { IMPORT_SOURCES } from './watchlist-import.js';
+import { posterColorsPanel } from './poster-theme-ui.js';
 
 // Gruppi aperti in questa visita: sopravvivono ai ridisegni della pagina (salvataggi, aggiornamenti in sottofondo).
 const openGroups = new Set();
@@ -47,41 +48,6 @@ export function createSettingsViews(context) {
 			<button class="setting-switch" type="button" role="switch" aria-checked="${on}" aria-labelledby="${id}-label"${help ? ` aria-describedby="${id}-help"` : ''} ${attributes}${disabled ? ' disabled' : ''}><span class="setting-switch-thumb" aria-hidden="true"></span></button>
 		</div>
 	`;
-
-	// Anteprima dei colori della locandina: un palco della serata e i pezzi d'accento sulla carta (pulsante, etichetta,
-	// barra di avanzamento), con le pastiglie dei colori adatti e "Rimescola colori". A colori spenti mostra come
-	// sarebbe l'app.
-	function posterColorsPanel(favorite, on) {
-		const theme = getPosterTheme();
-		const name = escapeHtml(movieName(favorite));
-		if (theme.status !== 'ready') {
-			return `<p class="help-text poster-colors-note" role="status">${theme.status === 'waiting' ? `Scarico la locandina di ${name} per leggerne i colori (serve la connessione)…` : `Leggo i colori della locandina di ${name}…`}</p>`;
-		}
-		const vars = Object.entries(theme.vars).map(([variable, value]) => `${variable}: ${value}`).join('; ');
-		return `
-			<div class="poster-preview" data-poster-preview style="${escapeHtml(vars)}" aria-hidden="true">
-				<div class="poster-preview-stage">
-					<span class="poster-preview-eyebrow">${icon('event')}Prossima serata</span>
-					<strong class="poster-preview-title">${name}</strong>
-					<span class="poster-preview-cta">Com’è andata?</span>
-				</div>
-				<div class="poster-preview-paper">
-					<span class="poster-preview-button">${icon('add')}Aggiungi</span>
-					<span class="poster-preview-chip">Da vedere</span>
-					<span class="poster-preview-progress"><span class="poster-preview-track"><span class="poster-preview-bar"></span></span><span class="poster-preview-label">S1 · E6</span></span>
-				</div>
-			</div>
-			<p class="help-text poster-colors-note">${on ? 'L’app adesso è così.' : 'Così sarebbe l’app: accendi l’interruttore per usare questi colori.'}</p>
-			${theme.mono ? `<p class="help-text poster-colors-note">La locandina di ${name} è in bianco e nero, e così l’app: nera di giorno, bianca di notte.</p>` : `
-			<div class="poster-choices">
-				<div class="poster-swatches" role="group" aria-label="Colori della locandina adatti come accento">
-					${theme.swatches.map((swatch, index) => `<button class="poster-swatch" type="button" data-poster-choice="${index}" style="--swatch: ${escapeHtml(swatch)}" aria-pressed="${index === theme.pick}" aria-label="Colore ${index + 1} di ${theme.count}${index === 0 ? ', quello proposto' : ''}" title="Colore ${index + 1}"></button>`).join('')}
-				</div>
-				<button class="button secondary poster-shuffle" type="button" data-poster-shuffle${theme.count < 2 ? ' disabled' : ''}>${icon('shuffle')}Rimescola colori</button>
-			</div>
-			${theme.count < 2 ? '<p class="help-text poster-colors-note">La locandina ha un solo colore adatto come accento.</p>' : ''}`}
-		`;
-	}
 
 	function renderSettings() {
 		const data = getData();
@@ -147,7 +113,7 @@ export function createSettingsViews(context) {
 						on: posterThemeOn,
 						attributes: 'data-poster-theme-switch'
 					})}
-					${data.favorite ? posterColorsPanel(data.favorite, posterThemeOn) : ''}
+					${data.favorite ? posterColorsPanel(data.favorite, posterThemeOn, getPosterTheme()) : ''}
 				`)}
 				${group('mode', 'Schede dei film', escapeHtml(modeTitle.split(',')[0]), `
 					<p class="field-label">${escapeHtml(modeTitle)}</p>

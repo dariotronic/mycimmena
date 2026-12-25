@@ -199,3 +199,25 @@ test('binds the settings switch to the button only, never to the page that carri
 		assert.doesNotMatch(read(file), /dataset\.posterTheme\b(?!Movie)/, file);
 	}
 });
+
+test('shows the colours of the favourite poster in the welcome too, with the swatches and the shuffle', async () => {
+	const { posterColorsPanel } = await import('../www/assets/js/poster-theme-ui.js');
+	const favorite = { id: 'tt0078748', title: 'Alien', year: '1979' };
+	const ready = { status: 'ready', pick: 1, count: 3, mono: false, vars: { '--accent': '#123456' }, swatches: ['#111111', '#222222', '#333333'] };
+	const panel = posterColorsPanel(favorite, true, ready);
+	assert.match(panel, /class="poster-preview" data-poster-preview style="--accent: #123456"/);
+	assert.match(panel, /data-poster-choice="1"[^>]*aria-pressed="true"/);
+	assert.match(panel, /data-poster-shuffle>/);
+	assert.match(posterColorsPanel(favorite, false, ready), /Così sarebbe l’app/);
+	assert.match(posterColorsPanel(favorite, true, { status: 'waiting' }), /Scarico la locandina di Alien/);
+	const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+	const onboarding = read('../www/assets/js/onboarding.js');
+	assert.match(onboarding, /<div class="onboarding-colors-panel" data-ob-colors-panel>\$\{colorsPanel\(\)\}<\/div>/);
+	assert.match(onboarding, /await \(swatch \? posterTheme\.choose\(Number\(swatch\.dataset\.posterChoice\)\) : posterTheme\.shuffle\(\)\);/);
+	assert.match(read('../www/assets/js/settings-view.js'), /posterColorsPanel\(data\.favorite, posterThemeOn, getPosterTheme\(\)\)/);
+	const script = read('../www/script.js');
+	assert.match(script, /onboarding\.updateColors\(\);/, 'colori letti dalla locandina: l’anteprima del benvenuto si aggiorna');
+	assert.match(script, /app\.querySelectorAll\('\[data-poster-choice\]'\)/, 'le pastiglie del benvenuto non scattano due volte');
+	// Il benvenuto non si ridisegna se non è cambiato niente (le locandine che arrivano dopo un'importazione).
+	assert.match(onboarding, /if \(root\.dataset\.obStep === step\(\) && html === lastHtml\) return;/);
+});

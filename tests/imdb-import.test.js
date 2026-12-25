@@ -1,6 +1,7 @@
 // Importazione da IMDb (voti, liste di film visti, watchlist scelti insieme) e film visti senza data.
 // Dati inventati: i file veri di chi usa l'app non entrano nel repository.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
@@ -9,6 +10,7 @@ import { createJob, entriesFromCsv, imdbFileKind, imdbTitleType, jobSummary, csv
 import { datesStatus, renderDateChoices, renderImportBody } from '../www/assets/js/import-ui.js';
 import { createStore } from '../www/assets/js/store.js';
 import { computeStats, statsYears } from '../www/assets/js/stats.js';
+import { renderStats } from '../www/assets/js/stats-ui.js';
 import { contentType, escapeHtml, meetingMovies, movieName } from '../www/assets/js/domain.js';
 import { createViews } from '../www/assets/js/views.js';
 
@@ -245,4 +247,80 @@ test('lists the films seen without a date at the bottom of the diary, and lets t
 	const form = views.renderViewingForm({ movie: alien, viewing: data.viewings[2] });
 	assert.match(form, /data-clearable="true"[^>]*data-placeholder="Senza data: non ricordo quando"[\s\S]*name="date" value=""/);
 	assert.match(views.renderViewingSummary(data.viewings[2]), /Senza data/);
+});
+
+test('counts and lists the series that have only a vote, as the IMDb ratings bring them', () => {
+	const show = { id: 'tt9', title: 'Una serie', year: '2010', type: 'series' };
+	const other = { id: 'tt8', title: 'Altra serie', year: '2012', type: 'series' };
+	const film = { id: 'tt7', title: 'Un film', year: '2001', type: 'movie' };
+	const viewings = [
+		{ id: 's', movieId: 'tt9', movie: show, date: null, scope: 'series', round: 1, rating: 9, notes: '', label: 'Voto alla serie', createdAt: '2026-12-25T10:00:00.001Z' },
+		{ id: 'e', movieId: 'tt8', movie: other, date: '2026-11-10', scope: 'episodes', episodes: [{ s: 1, e: 1 }], rating: null, notes: '' },
+		{ id: 'v', movieId: 'tt8', movie: other, date: '2026-11-12', scope: 'series', round: 1, rating: 7, notes: '', label: 'Voto alla serie' },
+		{ id: 'f', movieId: 'tt7', movie: film, date: '2026-11-20', rating: 8, notes: '' }
+	];
+	// Statistiche: la serie votata conta tra le serie, anche senza episodi, e il riquadro degli episodi lo dice.
+	const series = computeStats({ viewings, movies: [] }, { today: '2026-12-25', kind: 'series' });
+	assert.deepEqual([series.series, series.episodes, series.votedOnly], [2, 1, 1]);
+	assert.match(renderStats({ viewings, movies: [] }, { today: '2026-12-25', kind: 'series' }), /<span class="stat-value">2<\/span><span class="stat-label">serie diverse<\/span>/);
+	assert.match(renderStats({ viewings, movies: [] }, { today: '2026-12-25', kind: 'series' }), /1 serie solo votata, senza episodi/);
+	assert.equal(computeStats({ viewings, movies: [] }, { today: '2026-12-25' }).series, 0, 'tra i film le serie non contano');
+	// Diario per giorno: c'è il voto della serie che ha solo quello (e la ricerca la trova); quello della serie con gli
+	// episodi resta nella scheda.
+	let query = '';
+	const views = createViews({
+		getData: () => ({ movies: [], viewings }),
+		getDiaryQuery: () => query,
+		getMovieSearchMode: () => 'watchlist', getMovieSort: () => 'title-asc', getOmdbQuery: () => '', getSelectedMovieId: () => null,
+		getWatchlistQuery: () => '', getWatchlistType: () => '',
+		contentType, escapeHtml, meetingMovies, movieName,
+		emptyState: message => `<div class="empty-state">${message}</div>`,
+		formatDate: value => `il ${value}`, infoButton: movie => `<button class="movie-info-trigger" data-movie-id="${movie.id}"></button>`,
+		movieDetails: () => '', poster: () => '<img>', selectableMovies: () => [], titleWithInfo: (_movie, title) => title,
+		today: () => '2026-11-22'
+	});
+	const html = views.renderDiaryRows();
+	assert.match(html, /<h2 class="archive-date">Senza data<\/h2>[\s\S]*data-viewing-id="s"/);
+	assert.doesNotMatch(html, /data-viewing-id="v"/);
+	query = 'una serie';
+	assert.match(views.renderDiaryRows(), /data-viewing-id="s"/);
+});
+
+test('opens the import window on the matching when the files are already chosen, and moves on before closing it', async () => {
+	// Una pagina finta, quanto basta alla finestra: si segna cosa mostra la prima volta che compare.
+	const shown = [];
+	const element = () => ({ innerHTML: '', textContent: '', querySelector: () => null, querySelectorAll: () => [], addEventListener() {} });
+	const body = element();
+	const dialog = { open: false, showModal() { this.open = true; shown.push(body.innerHTML); }, close() { this.open = false; shown.push('chiusa'); } };
+	const elements = { 'import-dialog': dialog, 'import-body': body, 'import-title': element(), 'import-close': element() };
+	const saved = { document: globalThis.document, Element: globalThis.Element };
+	globalThis.document = { getElementById: id => elements[id], visibilityState: 'visible' };
+	globalThis.Element = class {};
+	try {
+		let jobSaved = null;
+		const store = {
+			getImportJob: async () => jobSaved,
+			saveImportJob: async value => { jobSaved = value; },
+			clearImportJob: async () => { jobSaved = null; },
+			importViewings: async list => ({ added: list.length, skipped: 0 })
+		};
+		const { createImportUi } = await import('../www/assets/js/import-ui.js');
+		const ui = createImportUi({
+			store, getData: () => ({ movies: [] }), refresh: async () => {}, askConfirmation: async () => true,
+			search: async id => [{ id, title: id, year: '1990', poster: '', stars: '' }], wait: async () => {}
+		});
+		await ui.open({ files: [fileOf('a1f2.csv', RATINGS)], kind: 'diary', offerRest: false });
+		assert.match(shown[0], /class="import-progress"/, 'si apre sull’abbinamento');
+		assert.doesNotMatch(shown[0], /Scegli i file|<h2>Letterboxd<\/h2>/, 'senza la scelta del file');
+		assert.match(body.innerHTML, /data-import-commit/, 'finito l’abbinamento, il riepilogo');
+		// Il riepilogo dice che delle serie arriva solo il voto.
+		assert.match(body.innerHTML, /Di 2 serie IMDb dà solo il tuo voto/);
+		// A importazione salvata, prima il passaggio dopo (sotto la finestra ancora aperta), poi la finestra si chiude.
+		const source = readFileSync(new URL('../www/assets/js/import-ui.js', import.meta.url), 'utf8');
+		assert.match(source, /await Promise\.resolve\(onDone\(\{ kind: 'diary', \.\.\.result \}\)\)\.catch\(showErrorToast\);\s+finish\(/);
+		assert.match(source, /await Promise\.resolve\(onDone\(\{ kind: 'watchlist', count: added\.length \}\)\)\.catch\(showErrorToast\);\s+finish\(/);
+	} finally {
+		globalThis.document = saved.document;
+		globalThis.Element = saved.Element;
+	}
 });

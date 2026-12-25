@@ -494,7 +494,7 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 		${filter}
 		<div class="stat-tiles">
 			${series
-				? `${tile(stats.episodes, `${stats.episodes === 1 ? 'episodio' : 'episodi'} ${period}`)}${tile(stats.series, stats.series === 1 ? 'serie' : 'serie diverse', stats.completed ? plural(stats.completed, 'completata', 'completate') : '')}`
+				? `${tile(stats.episodes, `${stats.episodes === 1 ? 'episodio' : 'episodi'} ${period}`, stats.votedOnly ? `${plural(stats.votedOnly, 'serie solo votata', 'serie solo votate')}, senza episodi` : '')}${tile(stats.series, stats.series === 1 ? 'serie' : 'serie diverse', stats.completed ? plural(stats.completed, 'completata', 'completate') : '')}`
 				: `${tile(stats.watches, `${stats.watches === 1 ? 'visione' : 'visioni'} ${period}`, stats.rewatches ? plural(stats.rewatches, 'film rivisto', 'film rivisti') : '')}${tile(stats.films, stats.films === 1 ? 'film diverso' : 'film diversi')}`}
 			${stats.hours ? tile(`${stats.hours} h`, 'davanti allo schermo', stats.timedUnits < stats.units ? `${series ? `contati ${stats.timedUnits} episodi su ${stats.units}, quelli` : `contate ${stats.timedUnits} visioni su ${stats.units}, quelle`} con la durata` : '') : ''}
 			${stats.pending ? tile(stats.pending, 'in watchlist', stats.pendingHours ? `ti aspettano altre ${stats.pendingHours} ore` : '') : ''}

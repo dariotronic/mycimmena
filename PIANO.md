@@ -111,7 +111,7 @@ Store IndexedDB (schema versione 2, in `www/assets/js/store.js`). `profile`, `se
 Ogni passaggio ha "Indietro". Alla fine niente è definitivo: tutto si cambia dalle Impostazioni. Nella 2.0 i passaggi sono scesi da 8 a 5 (6 con la versione completa): la conferma della versione è passata nella scelta delle schede e "I tuoi dati stanno qui" nel saluto finale. Chi si era fermato su un passaggio tolto riparte dal più vicino. La barra in alto ha un trattino per passaggio; la chiave sta sul trattino delle schede, così la barra non si allunga scegliendo la versione completa.
 
 1. **Benvenuto:** logo, "Ti do il benvenuto in myCimmena" (neutro: l'app non sa ancora chi sei), una riga su cos'è e tre righe su cosa fa, con le icone della barra in basso (watchlist e Hypometro, serate e Randomizer, diario). Pulsanti "Iniziamo" e "Ho un backup: ripristinalo". Il tasto Indietro di Android qui manda l'app in sottofondo, come dalla Home.
-2. **Chi sei:** nome (con cui l'app ti saluta), compleanno facoltativo ("per farti gli auguri") e film del cuore facoltativo. Scelto il film, compare "Colora l'app con la sua locandina", già acceso (§18). Il ✓ della tastiera chiude la tastiera, che altrimenti copre "Avanti".
+2. **Chi sei:** nome (con cui l'app ti saluta), compleanno facoltativo ("per farti gli auguri") e film del cuore facoltativo. Scelto il film, compare "Colora l'app con la sua locandina", già acceso (§18), con sotto la stessa anteprima delle Impostazioni: le pastiglie dei colori adatti e "Rimescola colori" (§13). Si aggiorna sul posto, senza ridisegnare il modulo. Il ✓ della tastiera chiude la tastiera, che altrimenti copre "Avanti".
 3. ~~Due chiacchiere~~: tolto nella 2.0 (vedi §18). Il film del cuore è passato in "Chi sei"; chi si era fermato qui riparte da lì.
 4. **Quanto dettagliate vuoi le schede?** L'interruttore Light / Completa e sotto la scheda d'esempio dello **stesso film vero** nella versione scelta, con i suoi pro e contro:
    - **Light:** locandina, titolo, anno, tipo, attori principali. Funziona subito, senza registrazione; niente trama, regista, durata e genere, e gli episodi delle serie li indichi tu.
@@ -262,6 +262,8 @@ Film e serie stanno nella stessa app ma si guardano in modo diverso: un film si 
 ### Diario
 - Una sessione di serie appare nel diario come "Severance · S2·E4–E6" con data, voto e note.
 - Sessioni dello stesso giorno sulla stessa serie si uniscono in una sola voce.
+- **Serie con il solo voto** (2.0): una serie votata senza episodi segnati (quelle importate dai voti di IMDb, che non dicono quali episodi hai visto) nel diario per giorno compare con la riga "Voto alla serie", nel suo giorno o tra i "Senza data", e la ricerca la trova. Se gli episodi ci sono, il voto resta nella scheda come prima. Nelle statistiche delle serie conta tra le "serie diverse"; il riquadro degli episodi dice quante hanno solo il voto.
+- Nella versione light la scheda di una serie senza stagioni dice che con la chiave OMDb stagioni ed episodi arrivano da soli; il passaggio della chiave nel benvenuto lo dice prima.
 
 ---
 
@@ -301,6 +303,7 @@ Si raggiunge dall'onboarding (§4, passaggio 8) e da Impostazioni → "Importa w
 - **Riepilogo prima di salvare:** "118 trovati, 2 da controllare, 5 già nella tua watchlist". I titoli dubbi (più risultati o nessuno) si sistemano uno per uno scegliendo tra i candidati, oppure si saltano.
 - La data di aggiunta originale diventa `addedAt`; l'hype resta vuoto. I doppioni non si importano due volte.
 - L'importazione si può interrompere: quello già abbinato resta e si può riprendere.
+- **File già scelti** (benvenuto, "Importa diario e voti" dopo la watchlist): la finestra li legge prima di aprirsi e si apre già sull'abbinamento. Fino alla 2.0 di prova mostrava per un attimo la scelta del file, con le istruzioni di Letterboxd e IMDb. A importazione salvata il benvenuto passa al passaggio dopo prima che la finestra si chiuda, e non si ridisegna per le locandine che arrivano se non cambia niente.
 - **In sottofondo** (2.0): durante l'abbinamento un servizio Android in primo piano (`BackgroundTaskService`, tipo "dataSync") tiene viva l'app anche quando si passa a un'altra, e la sua notifica mostra a che punto è ("Abbinamento 120/478"); a lavoro finito, se l'app non è sullo schermo, resta una notifica "Apri myCimmena per salvare". **Con lo schermo spento la pagina si ferma** comunque (un minuto dopo i suoi timer non scattano più, anche con un wake lock: provato su un Honor con Android 17), e riparte con lo schermo acceso. Per questo, finché l'app è davanti, durante l'abbinamento lo schermo non si spegne da solo, e il testo chiede di tenerlo acceso. Nel browser non c'è niente di tutto questo.
 
 ### Diario e voti (Fase 5)
@@ -313,6 +316,7 @@ Si raggiunge dall'onboarding (§4, passaggio 8) e da Impostazioni → "Importa w
   - sotto, una riga dice cosa succede: "Così 183 visioni hanno la data e 295 restano senza".
 - **Visti senza data** (`date: null`): nel diario stanno in fondo, nel gruppo "Senza data", nell'ordine del file importato; la data si aggiunge con la matita (nel calendario della visione "Nessuna data" la toglie). Contano nelle statistiche di sempre (film visti, voti, generi, i più amati) ma non in quelle di un anno né nelle colonne dei mesi e degli anni; la Home non li propone tra "Visti di recente" e "Da votare".
 - Le visioni già nel diario non si importano due volte: con la data, stesso titolo e giorno; senza, basta lo stesso titolo.
+- **Serie dai voti di IMDb:** il file dice solo il voto, non quali episodi: entrano come "Voto alla serie" (§7, Diario), e il riepilogo prima di salvare lo dice.
 
 ---
 
@@ -403,7 +407,7 @@ Dalla 2.0 l'app ha la grafica della versione mobile del sito: stesso foglio di s
 
 - I nomi delle variabili sono quelli del sito, così i due fogli di stile si confrontano e le correzioni si riportano facilmente. I valori veri stanno in cima a `www/style.css`.
 - I palchi scuri (la serata in Home, la slot del Randomizer) restano scuri anche di giorno e hanno il loro accento (`--stage-*`).
-- **Colori dal film del cuore** (Impostazioni): sostituiscono solo l'accento, con contrasto di almeno 4,5:1; i neutri non cambiano. Spenti finché non li si accende; nel benvenuto, scegliendo il film del cuore, compare l'interruttore già acceso. Si applicano subito: se la locandina del film appena scelto non è ancora sul telefono si scarica per prima. Nelle Impostazioni c'è un'anteprima (un palco della serata, un pulsante, un'etichetta, una barra di avanzamento), che a colori spenti mostra come sarebbe l'app, con le pastiglie dei colori della locandina adatti come accento (fino a sei, lontani fra loro almeno 30° sulla ruota) e "Rimescola colori", che passa al successivo. La scelta si ricorda nelle impostazioni come tinta (`posterAccent`), così vale anche dopo un backup. Una locandina in bianco e nero fa l'app in bianco e nero: accento nero di giorno e bianco di notte, con la scritta del colore opposto; sui palchi scuri è bianco anche di giorno. Gli interruttori accesi hanno il pallino del colore della scritta sull'accento, che sul bianco della notte è scuro.
+- **Colori dal film del cuore** (Impostazioni): sostituiscono solo l'accento, con contrasto di almeno 4,5:1; i neutri non cambiano. Spenti finché non li si accende; nel benvenuto, scegliendo il film del cuore, compare l'interruttore già acceso. Si applicano subito: se la locandina del film appena scelto non è ancora sul telefono si scarica per prima. Nelle Impostazioni (e nel benvenuto, sotto il film del cuore) c'è un'anteprima (un palco della serata, un pulsante, un'etichetta, una barra di avanzamento), che a colori spenti mostra come sarebbe l'app, con le pastiglie dei colori della locandina adatti come accento (fino a sei, lontani fra loro almeno 30° sulla ruota) e "Rimescola colori", che passa al successivo. La scelta si ricorda nelle impostazioni come tinta (`posterAccent`), così vale anche dopo un backup. Una locandina in bianco e nero fa l'app in bianco e nero: accento nero di giorno e bianco di notte, con la scritta del colore opposto; sui palchi scuri è bianco anche di giorno. Gli interruttori accesi hanno il pallino del colore della scritta sull'accento, che sul bianco della notte è scuro.
 - Barra di stato e schermata di avvio di Android seguono il tema attivo.
 - **Icona:** il rapace a colori del sito sul blu `#2a4dff`. `node tools/icons.js` rigenera da `www/assets/logo.svg` icona adattiva, icone classiche e tonde, schermate di avvio e favicon. Di notte il logo usa i colori di `www/assets/logo-scuro.svg`.
 

@@ -9,6 +9,7 @@ import { bindKeySetup, renderKeySetup } from './key-setup.js';
 import { bindMoviePicker, renderMoviePicker } from './movie-picker.js';
 import { birthdayFields, profileValues } from './profile.js';
 import { fileInput, IMDB_RATINGS_HOW_TO, importHowTo } from './import-ui.js';
+import { posterColorsPanel } from './poster-theme-ui.js';
 import { IMPORT_SOURCES, sortImportFiles } from './watchlist-import.js';
 
 export const STEPS = ['welcome', 'who', 'cards', 'key', 'import', 'end'];
@@ -39,7 +40,7 @@ const PLANS = {
 	light: {
 		title: 'Light',
 		pros: ['Funziona subito, non serve nient’altro', 'Nessuna registrazione'],
-		cons: ['Niente trama, regista, durata e genere', 'Gli episodi delle serie li indichi tu']
+		cons: ['Niente trama, regista, durata e genere', 'Stagioni ed episodi delle serie li indichi tu']
 	},
 	full: {
 		title: 'Completa',
@@ -51,9 +52,13 @@ const PLANS = {
 // openBackup: ripristino di un backup (telefono nuovo), con `onResult` per l'esito; openImport: importazione della
 // watchlist, con il file già scelto.
 // onProfileSaved: dopo "Chi sei?" con il compleanno, per chiedere il permesso delle notifiche.
-export function createOnboarding({ store, details, getData, refresh, onFinish, openBackup = () => {}, openImport = () => {}, onProfileSaved = () => {} }) {
+// posterTheme: i colori dal film del cuore (createPosterTheme in poster-theme-ui.js), per l'anteprima sotto il film.
+const NO_POSTER_THEME = { info: () => ({ status: 'empty' }), choose: async () => {}, shuffle: async () => {} };
+export function createOnboarding({ store, details, getData, refresh, onFinish, openBackup = () => {}, openImport = () => {}, onProfileSaved = () => {}, posterTheme = NO_POSTER_THEME }) {
 	const root = document.getElementById('onboarding');
 	let unbindKey = () => {};
+	// L'ultimo passaggio disegnato: un ridisegno in sottofondo che non cambia niente non lo rifà (render).
+	let lastHtml = '';
 	// I file con diario e voti scelti insieme alla watchlist: lo .zip di Letterboxd (ha tutto), o i voti di IMDb.
 	let lastFiles = [];
 
@@ -155,23 +160,38 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		</article>
 	`;
 
-	// Sotto il film del cuore scelto: i colori dalla sua locandina, accesi (si vedono subito, su questa schermata).
+	// Sotto il film del cuore scelto: i colori dalla sua locandina, accesi (si vedono subito, su questa schermata), con
+	// la stessa anteprima delle Impostazioni: le pastiglie dei colori adatti e "Rimescola colori".
+	const colorsOn = () => getData().settings?.posterTheme === true;
+	const colorsPanel = () => (getData().favorite ? posterColorsPanel(getData().favorite, colorsOn(), posterTheme.info()) : '');
 	const colorsRow = () => `
-		<div class="setting-switch-row onboarding-colors" data-ob-colors${getData().favorite ? '' : ' hidden'}>
-			<span><span id="ob-colors-label">Colora l’app con la sua locandina</span><span id="ob-colors-help" class="help-text">Si cambia quando vuoi dalle Impostazioni.</span></span>
-			<button class="setting-switch" type="button" role="switch" aria-checked="${getData().settings?.posterTheme === true}" aria-labelledby="ob-colors-label" aria-describedby="ob-colors-help" data-ob-colors-switch><span class="setting-switch-thumb" aria-hidden="true"></span></button>
+		<div class="onboarding-colors" data-ob-colors${getData().favorite ? '' : ' hidden'}>
+			<div class="setting-switch-row">
+				<span><span id="ob-colors-label">Colora l’app con la sua locandina</span><span id="ob-colors-help" class="help-text">Si cambia quando vuoi dalle Impostazioni.</span></span>
+				<button class="setting-switch" type="button" role="switch" aria-checked="${colorsOn()}" aria-labelledby="ob-colors-label" aria-describedby="ob-colors-help" data-ob-colors-switch><span class="setting-switch-thumb" aria-hidden="true"></span></button>
+			</div>
+			<div class="onboarding-colors-panel" data-ob-colors-panel>${colorsPanel()}</div>
 		</div>
 	`;
+
+	// Film, interruttore o colori cambiati, o colori appena letti dalla locandina (updateColors da script.js): la riga si
+	// aggiorna sul posto, perché "Chi sei?" non si ridisegna (si perderebbe quello che si sta scrivendo).
+	function updateColors() {
+		const row = root.querySelector('[data-ob-colors]');
+		if (!row) return;
+		row.hidden = !getData().favorite;
+		row.querySelector('[data-ob-colors-switch]').setAttribute('aria-checked', String(colorsOn()));
+		const panel = row.querySelector('[data-ob-colors-panel]');
+		panel.innerHTML = colorsPanel();
+		hydrateIcons(panel);
+	}
 
 	// Film del cuore scelto o tolto: va subito nel profilo, e la prima volta accende i colori dalla locandina.
 	async function saveFavorite(movieId) {
 		await store.updateKv('profile', { favoriteMovieId: movieId });
 		if (movieId && getData().settings?.posterTheme === undefined) await store.updateKv('settings', { posterTheme: true });
 		await refresh();
-		const row = root.querySelector('[data-ob-colors]');
-		if (!row) return;
-		row.hidden = !movieId;
-		row.querySelector('[data-ob-colors-switch]').setAttribute('aria-checked', String(getData().settings?.posterTheme === true));
+		updateColors();
 	}
 
 	const VIEWS = {
@@ -209,7 +229,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		},
 		key: () => frame(`
 			<h1 tabindex="-1">La chiave di OMDb</h1>
-			<p class="onboarding-lead">È gratuita e personale: con questa l'app scarica i dettagli dei titoli direttamente da OMDb, senza passare da altri server.</p>
+			<p class="onboarding-lead">È gratuita e personale: con questa l'app scarica da OMDb trama, regista, durata e genere dei titoli, e le stagioni con gli episodi delle serie, senza passare da altri server. Finché non c'è, le schede restano light e gli episodi delle serie li indichi tu.</p>
 			${renderKeySetup({ later: false, verified: getData().mode === 'full' })}
 		`, getData().mode === 'full'
 			? {}
@@ -314,17 +334,24 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		const active = isActive();
 		document.documentElement.dataset.onboarding = String(active);
 		root.hidden = !active;
-		unbindKey();
 		if (!active) {
+			unbindKey();
 			root.innerHTML = '';
+			lastHtml = '';
 			delete root.dataset.obStep;
 			return;
 		}
 		// "Chi sei?" non si ridisegna per i ridisegni in sottofondo (una locandina appena scaricata, i dettagli di OMDb):
 		// si perderebbe quello che si sta scrivendo.
 		if (step() === 'who' && root.dataset.obStep === 'who' && root.querySelector('[data-ob-form]')) return;
+		// Gli altri passaggi neanche, se non è cambiato niente: dopo un'importazione arrivano centinaia di locandine, e
+		// a ogni ridisegno la pagina lampeggiava e un tocco a metà andava perso.
+		const html = VIEWS[step()]();
+		if (root.dataset.obStep === step() && html === lastHtml) return;
+		unbindKey();
+		lastHtml = html;
 		root.dataset.obStep = step();
-		root.innerHTML = VIEWS[step()]();
+		root.innerHTML = html;
 		hydrateIcons(root);
 		if (step() === 'who') {
 			// Il film scelto entra nel catalogo e subito nel profilo (per i colori); nome e compleanno vanno con "Avanti".
@@ -358,7 +385,16 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 				const on = colors.getAttribute('aria-checked') !== 'true';
 				await store.updateKv('settings', { posterTheme: on });
 				await refresh();
-				colors.setAttribute('aria-checked', String(on));
+				updateColors();
+				return;
+			}
+			// Un altro colore della locandina (una pastiglia o "Rimescola colori"): cambia subito, la pagina resta lì.
+			const swatch = event.target.closest('[data-poster-choice]');
+			if (swatch || event.target.closest('[data-poster-shuffle]')) {
+				await (swatch ? posterTheme.choose(Number(swatch.dataset.posterChoice)) : posterTheme.shuffle());
+				await refresh();
+				updateColors();
+				root.querySelector(swatch ? `[data-poster-choice="${swatch.dataset.posterChoice}"]` : '[data-poster-shuffle]')?.focus({ preventScroll: true });
 				return;
 			}
 			const plan = event.target.closest('[data-ob-plan]');
@@ -438,5 +474,5 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		return true;
 	}
 
-	return { render, isActive, handleBack };
+	return { render, isActive, handleBack, updateColors };
 }

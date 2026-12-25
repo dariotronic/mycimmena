@@ -247,8 +247,13 @@ export function createDiaryViews(context) {
 		const sort = sortOf(filters);
 		const ascending = filters.order === 'asc';
 		const neverRated = new Set(unratedViewings(allViewings()).map(viewing => viewing.movieId));
-		// Per giorno: quello che si è visto. In classifica: i film e i voti alle serie intere.
-		const listed = sort.sort === 'date' ? isWatch : viewing => !viewing.scope || viewing.scope === 'series';
+		// Per giorno: quello che si è visto, e il voto delle serie che hanno solo quello (importate dai voti di IMDb, o
+		// votate senza segnare gli episodi), altrimenti dal diario mancherebbero. In classifica: i film e i voti alle
+		// serie intere.
+		const watched = new Set(allViewings().filter(isWatch).map(viewing => viewing.movieId));
+		const listed = sort.sort === 'date'
+			? viewing => isWatch(viewing) || (viewing.scope === 'series' && !watched.has(viewing.movieId))
+			: viewing => !viewing.scope || viewing.scope === 'series';
 		const viewings = allViewings().filter(viewing => listed(viewing) && matchesFilters(viewing, filters, query, neverRated));
 		const pills = activeFilterPills(filters, sort);
 		// Le righe arrivano a pezzi mentre si scorre (progressive.js); la chiave dice quando l'elenco è un altro.

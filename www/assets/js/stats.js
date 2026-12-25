@@ -3,7 +3,8 @@
 // del diario e della watchlist (app-data.js); la vista è in stats-ui.js.
 //
 // Cosa conta come "visione": una serata con un film o una sessione di episodi. I voti dati a una stagione o a
-// una serie intera (scope 'season' | 'series') sono voti, non visioni: entrano solo nella media dei voti.
+// una serie intera (scope 'season' | 'series') sono voti, non visioni: entrano solo nella media dei voti. Una serie
+// votata però l'hai vista: conta tra le serie, anche senza episodi (quelle importate dai voti di IMDb, per esempio).
 export const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 const TOP = 8;
 const BEST = 5;
@@ -203,6 +204,8 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 
 	// Serie completate fra quelle viste nel periodo (stato "Completata" nella scheda).
 	const seriesIds = [...new Set(sessions.map(viewing => viewing.movieId))];
+	// Le serie del periodo: con episodi visti, o solo con un voto (alla serie o a una stagione).
+	const allSeries = new Set(inPeriod.filter(viewing => viewing.movie.type === 'series').map(viewing => viewing.movieId));
 	const completed = seriesIds.filter(id => data?.seriesOf?.(id)?.status === 'finished').length;
 	return {
 		year,
@@ -212,7 +215,8 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 		films: new Set(films.map(viewing => viewing.movieId)).size,
 		filmViewings: films.length,
 		rewatches: films.length - new Set(films.map(viewing => viewing.movieId)).size,
-		series: new Set(sessions.map(viewing => viewing.movieId)).size,
+		series: allSeries.size,
+		votedOnly: allSeries.size - seriesIds.length,
 		episodes: sessions.reduce((sum, viewing) => sum + (viewing.episodes || []).length, 0),
 		hours: Math.round(minutes / 60),
 		timedWatches,
