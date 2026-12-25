@@ -1897,6 +1897,33 @@ html[data-onboarding="true"] .site-shell { flex: none; min-height: 0; margin: 0;
 .setting-switch:disabled { cursor: not-allowed; opacity: .4; }
 .birthday-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; }
 .settings-notifications [data-notify-status]:empty { display: none; }
+/* Colori dal film del cuore: anteprima (un palco della serata e i pezzi d'accento sulla carta), pastiglie dei colori
+   della locandina e "Rimescola colori". L'anteprima porta le variabili del tema sull'elemento: a colori spenti mostra
+   come sarebbe l'app, accesi è uguale al resto della pagina. */
+.poster-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+.poster-colors-note { margin: -6px 0 0; }
+.poster-preview { display: grid; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); pointer-events: none; user-select: none; }
+.poster-preview-stage { display: grid; justify-items: start; gap: 6px; padding: 16px 18px 18px; background: radial-gradient(ellipse 80% 90% at 100% 0%, var(--stage-glow), transparent 70%), var(--hero-bg); color: #f6f3ee; }
+.poster-preview-eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--stage-rust); font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.poster-preview-eyebrow .material-icons-outlined { color: currentColor; font-size: 16px; }
+.poster-preview-title { max-width: 100%; overflow: hidden; font-family: var(--font-display); font-size: 1.2rem; letter-spacing: -.02em; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.poster-preview-cta { display: inline-flex; min-height: 34px; align-items: center; margin-top: 6px; padding: 0 16px; border-radius: 999px; background: var(--stage-accent); color: var(--stage-on-accent); font-size: .84rem; font-weight: 600; }
+.poster-preview-paper { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 18px; }
+.poster-preview-button { display: inline-flex; min-height: 34px; align-items: center; gap: 6px; padding: 0 14px 0 10px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .84rem; font-weight: 600; }
+.poster-preview-button .material-icons-outlined { color: currentColor; font-size: 18px; }
+.poster-preview-chip { display: inline-flex; min-height: 28px; align-items: center; padding: 0 12px; border: 1px solid var(--accent-border); border-radius: 999px; background: var(--accent-wash-strong); color: var(--rust); font-size: .8rem; font-weight: 600; }
+.poster-preview-progress { display: flex; flex: 1 1 110px; align-items: center; gap: 8px; min-width: 110px; }
+.poster-preview-track { flex: 1; height: 6px; overflow: hidden; border-radius: 999px; background: var(--accent-wash-strong); }
+.poster-preview-bar { display: block; width: 62%; height: 100%; border-radius: inherit; background: var(--accent); }
+.poster-preview-label { color: var(--rust); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.poster-choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.poster-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.poster-swatch { --swatch: var(--accent); width: 34px; height: 34px; padding: 0; border: 3px solid var(--surface); border-radius: 50%; background: var(--swatch); box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; transition: box-shadow .15s ease, transform .1s ease; }
+.poster-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--swatch); }
+.poster-swatch:active { transform: scale(.94); }
+.poster-shuffle { padding: 0 16px 0 12px; }
+.onboarding-colors { margin-top: 10px; }
+.onboarding-colors[hidden] { display: none; }
 .update-available { margin: 0; color: var(--rust); font-weight: 700; }
 a.has-update { position: relative; }
 a.has-update::after { content: ''; position: absolute; top: 5px; left: calc(50% + 9px); width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }

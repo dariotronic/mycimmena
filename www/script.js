@@ -62,8 +62,14 @@ initKeyboard();
 // Indietro, dopo le finestre: i passaggi dell'onboarding, poi in Home esce dalla modifica della serata.
 initBackButton({ onBack: () => onboarding.handleBack() || (route() === 'home' && meetingActions.stopEditing()) });
 const { askConfirmation, openImageLightbox } = createDialogs();
-// Colori dal film del cuore: si riallineano dopo ogni lettura dei dati e quando arriva la sua locandina.
-const posterTheme = createPosterTheme({ store, getData });
+// Colori dal film del cuore: si riallineano dopo ogni lettura dei dati e quando arriva la sua locandina. Se la locandina
+// non c'è ancora (film appena scelto) si scarica subito; quando i colori sono pronti l'anteprima delle Impostazioni si ridisegna.
+const posterTheme = createPosterTheme({
+	store,
+	getData,
+	ensurePoster: movieId => state?.movies.has(movieId) && posters.ensure([state.movies.get(movieId)], { first: true }),
+	onChange: () => route() === 'impostazioni' && renderWhenIdle()
+});
 // Le locandine scaricate in sottofondo compaiono al ridisegno successivo, senza interrompere chi sta scrivendo.
 const posters = createPosters({ store, onSaved: () => { rebuildData(); renderWhenIdle(); posterTheme.sync(); } });
 // Dettagli da OMDb (modalità completa): quando arrivano si rileggono i dati e si aggiornano vista e scheda aperta.
@@ -108,6 +114,7 @@ const { infoButton, titleWithInfo, refreshMovieInfo, openMovieInfo } = createMov
 // quando tutti i moduli qui sotto esistono già.
 const viewRenderer = createViews({
 	getColorMode: () => document.documentElement.dataset.theme,
+	getPosterTheme: () => posterTheme.info(),
 	getDiaryFilters: () => diary.getDiaryFilters(),
 	getDiaryQuery: () => diary.getDiaryQuery(),
 	hasViewingDraft: hasDraft,
@@ -416,6 +423,20 @@ function bindViewEvents() {
 		await store.updateKv('settings', { posterTheme: on });
 		await refresh();
 		showToast('posterThemeChanged', { on });
+	});
+	// Un altro colore della locandina (una pastiglia o "Rimescola colori"): i colori cambiano subito, la pagina resta lì.
+	const choosePosterColor = async (pick, focusSelector) => {
+		await pick();
+		await loadData();
+		renderWhenIdle();
+		document.querySelector(focusSelector)?.focus({ preventScroll: true });
+	};
+	document.querySelectorAll('[data-poster-choice]').forEach(swatch => swatch.addEventListener('click', () => {
+		const index = swatch.dataset.posterChoice;
+		choosePosterColor(() => posterTheme.choose(Number(index)), `[data-poster-choice="${index}"]`).catch(showErrorToast);
+	}));
+	document.querySelector('[data-poster-shuffle]')?.addEventListener('click', () => {
+		choosePosterColor(() => posterTheme.shuffle(), '[data-poster-shuffle]').catch(showErrorToast);
 	});
 	document.querySelector('[data-backup-reminder]')?.addEventListener('click', async event => {
 		const on = event.currentTarget.getAttribute('aria-checked') !== 'true';

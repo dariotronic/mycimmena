@@ -389,7 +389,7 @@ Dalla 2.0 l'app ha la grafica della versione mobile del sito: stesso foglio di s
 
 - I nomi delle variabili sono quelli del sito, così i due fogli di stile si confrontano e le correzioni si riportano facilmente. I valori veri stanno in cima a `www/style.css`.
 - I palchi scuri (la serata in Home, la slot del Randomizer) restano scuri anche di giorno e hanno il loro accento (`--stage-*`).
-- **Colori dal film del cuore** (Impostazioni): sostituiscono solo l'accento, con contrasto di almeno 4,5:1; i neutri non cambiano. Spenti finché non li si accende.
+- **Colori dal film del cuore** (Impostazioni): sostituiscono solo l'accento, con contrasto di almeno 4,5:1; i neutri non cambiano. Spenti finché non li si accende; nel benvenuto, scegliendo il film del cuore, compare l'interruttore già acceso. Si applicano subito: se la locandina del film appena scelto non è ancora sul telefono si scarica per prima. Nelle Impostazioni c'è un'anteprima (un palco della serata, un pulsante, un'etichetta, una barra di avanzamento), che a colori spenti mostra come sarebbe l'app, con le pastiglie dei colori della locandina adatti come accento (fino a sei, lontani fra loro almeno 30° sulla ruota) e "Rimescola colori", che passa al successivo. La scelta si ricorda nelle impostazioni come tinta (`posterAccent`), così vale anche dopo un backup.
 - Barra di stato e schermata di avvio di Android seguono il tema attivo.
 - **Icona:** il rapace a colori del sito sul blu `#2a4dff`. `node tools/icons.js` rigenera da `www/assets/logo.svg` icona adattiva, icone classiche e tonde, schermate di avvio e favicon. Di notte il logo usa i colori di `www/assets/logo-scuro.svg`.
 

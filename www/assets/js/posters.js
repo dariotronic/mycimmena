@@ -34,10 +34,16 @@ export function createPosters({ store, fetchImpl = globalThis.fetch, onSaved = (
 	}
 
 	// Mette in coda i titoli senza locandina salvata e li scarica uno alla volta, in sottofondo. Gli errori sono
-	// silenziosi: resta la locandina remota, e si riprova al prossimo avvio.
-	function ensure(movies) {
+	// silenziosi: resta la locandina remota, e si riprova al prossimo avvio. `first`: in testa alla coda (il film del
+	// cuore, per i colori dell'app, non aspetta le locandine di un'importazione).
+	function ensure(movies, { first = false } = {}) {
 		for (const movie of movies) {
-			if (movie.posterUrl && !objectUrls.has(movie.id) && !queue.some(item => item.id === movie.id)) queue.push(movie);
+			if (!movie.posterUrl || objectUrls.has(movie.id)) continue;
+			const queued = queue.findIndex(item => item.id === movie.id);
+			if (first) {
+				if (queued >= 0) queue.splice(queued, 1);
+				queue.unshift(movie);
+			} else if (queued < 0) queue.push(movie);
 		}
 		if (running || !queue.length) return;
 		running = true;

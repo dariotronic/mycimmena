@@ -49,6 +49,7 @@ const iconMap = Object.freeze({
 	send: 'send',
 	strikethrough_s: 'strikethrough_s',
 	share: 'share',
+	shuffle: 'shuffle',
 	task_alt: 'task_alt',
 	sort_added: 'sort_added',
 	sort_title: 'sort_title',

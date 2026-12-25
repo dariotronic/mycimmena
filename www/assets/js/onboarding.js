@@ -144,6 +144,25 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		</article>
 	`;
 
+	// Sotto il film del cuore scelto: i colori dalla sua locandina, accesi (si vedono subito, su questa schermata).
+	const colorsRow = () => `
+		<div class="setting-switch-row onboarding-colors" data-ob-colors${getData().favorite ? '' : ' hidden'}>
+			<span><span id="ob-colors-label">Colora l’app con la sua locandina</span><span id="ob-colors-help" class="help-text">Si cambia quando vuoi dalle Impostazioni.</span></span>
+			<button class="setting-switch" type="button" role="switch" aria-checked="${getData().settings?.posterTheme === true}" aria-labelledby="ob-colors-label" aria-describedby="ob-colors-help" data-ob-colors-switch><span class="setting-switch-thumb" aria-hidden="true"></span></button>
+		</div>
+	`;
+
+	// Film del cuore scelto o tolto: va subito nel profilo, e la prima volta accende i colori dalla locandina.
+	async function saveFavorite(movieId) {
+		await store.updateKv('profile', { favoriteMovieId: movieId });
+		if (movieId && getData().settings?.posterTheme === undefined) await store.updateKv('settings', { posterTheme: true });
+		await refresh();
+		const row = root.querySelector('[data-ob-colors]');
+		if (!row) return;
+		row.hidden = !movieId;
+		row.querySelector('[data-ob-colors-switch]').setAttribute('aria-checked', String(getData().settings?.posterTheme === true));
+	}
+
 	const VIEWS = {
 		welcome: () => frame(`
 			<img class="onboarding-logo" src="assets/logo.svg" alt="">
@@ -158,6 +177,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 				<div class="field full">
 					<span class="field-label">Il tuo film del cuore <span>(facoltativo)</span></span>
 					${renderMoviePicker(getData().favorite)}
+					${colorsRow()}
 				</div>
 			</form>
 		`),
@@ -235,13 +255,20 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		unbindKey();
 		if (!active) {
 			root.innerHTML = '';
+			delete root.dataset.obStep;
 			return;
 		}
+		// "Chi sei?" non si ridisegna per i ridisegni in sottofondo (una locandina appena scaricata, i dettagli di OMDb):
+		// si perderebbe quello che si sta scrivendo.
+		if (step() === 'who' && root.dataset.obStep === 'who' && root.querySelector('[data-ob-form]')) return;
+		root.dataset.obStep = step();
 		root.innerHTML = VIEWS[step()]();
 		hydrateIcons(root);
 		if (step() === 'who') {
-			// Il film scelto entra nel catalogo; nel profilo va con "Avanti", insieme a nome e compleanno.
+			// Il film scelto entra nel catalogo e subito nel profilo (per i colori); nome e compleanno vanno con "Avanti".
 			bindMoviePicker(root, { onPick: movie => store.saveMovie(movie) });
+			const favorite = root.querySelector('input[name="favoriteMovieId"]');
+			favorite?.addEventListener('change', () => saveFavorite(favorite.value).catch(showErrorToast));
 		}
 		if (step() === 'key') {
 			// Chiave valida: si resta qui con l'esito e il pulsante "Avanti"; si prosegue quando lo decide l'utente.
@@ -258,6 +285,14 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 	root.addEventListener('click', async event => {
 		try {
 			if (event.target.closest('[data-ob-back]')) return void await back();
+			const colors = event.target.closest('[data-ob-colors-switch]');
+			if (colors) {
+				const on = colors.getAttribute('aria-checked') !== 'true';
+				await store.updateKv('settings', { posterTheme: on });
+				await refresh();
+				colors.setAttribute('aria-checked', String(on));
+				return;
+			}
 			const plan = event.target.closest('[data-ob-plan]');
 			if (plan) return void await goTo('cards', { choice: plan.dataset.obPlan });
 			if (event.target.closest('[data-ob-cards-next]')) return void await goTo('confirm', { choice: choice() || 'light' });

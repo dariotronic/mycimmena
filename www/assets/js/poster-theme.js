@@ -69,6 +69,12 @@ const MIN_CHROMA = 0.03;
 const ACCENT_MIN_SHARE = 0.01;
 const SECONDARY_MIN_SHARE = 0.015;
 const SECONDARY_MIN_DISTANCE = 60;
+// Le alternative di "Rimescola colori" (Impostazioni): colori che si vedono sulla locandina (almeno lo 0,5%), abbastanza
+// colorati e lontani fra loro almeno 30° sulla ruota, fino a sei compreso l'accento scelto.
+const CHOICE_MIN_SHARE = 0.005;
+const CHOICE_MIN_MEDIAN = 0.05;
+const CHOICE_MIN_DISTANCE = 30;
+const MAX_CHOICES = 6;
 // Luminosità a cui l'accento si usa davvero nel tema chiaro (scuro, per stare sulla carta): "acceso" si misura lì.
 const ACCENT_LIGHTNESS = 0.5;
 const hueDistance = (first, second) => Math.min(Math.abs(first - second), 360 - Math.abs(first - second));
@@ -86,13 +92,24 @@ export function maxChroma(L, H) {
 	return low;
 }
 
+const plain = color => ({ H: Math.round(color.H * 10) / 10, C: Math.round(color.C * 1000) / 1000 });
+
+// Il secondario per un accento: fra i colori che spiccano (almeno 1,5%, abbastanza colorati) e sono lontani
+// dall'accento sulla ruota dei colori, il più acceso e presente; null se non c'è.
+function secondaryFor(ranked, accent) {
+	const secondary = ranked
+		.filter(bin => bin.share >= SECONDARY_MIN_SHARE && bin.median >= 0.05 && hueDistance(bin.H, accent.H) >= SECONDARY_MIN_DISTANCE)
+		.sort((first, second) => second.vivid * Math.sqrt(second.share) - first.vivid * Math.sqrt(first.share))[0];
+	return secondary ? plain(secondary) : null;
+}
+
 // `pixels`: [r, g, b, r, g, b, …] della locandina rimpicciolita. Raggruppa i pixel colorati per tinta (quasi neri,
 // quasi bianchi e grigi non contano) e sceglie:
 // - accento: il colore più acceso fra quelli presenti almeno per l'1%, misurato come resterebbe da accento (a parità,
 //   entro il 10%, il più presente);
-// - secondario: fra i colori che spiccano (almeno 1,5%, abbastanza colorati) e sono lontani dall'accento sulla ruota
-//   dei colori, il più acceso e presente. Se non c'è, il tema userà una tinta vicina all'accento.
-// { accent: { H, C } | null, secondary: { H, C } | null, bins: [{ H, C, share, vivid }] }
+// - secondario: vedi secondaryFor. Se non c'è, il tema userà una tinta vicina all'accento;
+// - choices: l'accento con il suo secondario e poi le alternative per "Rimescola colori", dalla più accesa e presente.
+// { accent: { H, C } | null, secondary: { H, C } | null, choices: [{ accent, secondary }], bins: [{ H, C, share, vivid }] }
 export function posterColors(pixels) {
 	const total = Math.max(1, Math.floor(pixels.length / 3));
 	const bins = Array.from({ length: HUE_BINS }, () => ({ count: 0, x: 0, y: 0, chromas: [] }));
@@ -114,13 +131,18 @@ export function posterColors(pixels) {
 	const colorful = ranked.reduce((sum, bin) => sum + bin.share, 0);
 	// Locandina in bianco e nero (o quasi): niente accento, resta il blu dell'app.
 	const candidates = ranked.filter(bin => bin.share >= ACCENT_MIN_SHARE && bin.median >= 0.04);
-	if (colorful < 0.03 || !candidates.length) return { accent: null, secondary: null, bins: ranked };
+	if (colorful < 0.03 || !candidates.length) return { accent: null, secondary: null, choices: [], bins: ranked };
 	const best = Math.max(...candidates.map(bin => bin.vivid));
 	const accent = candidates.filter(bin => bin.vivid >= best * 0.9).sort((first, second) => second.share - first.share)[0];
-	const secondary = ranked
-		.filter(bin => bin !== accent && bin.share >= SECONDARY_MIN_SHARE && bin.median >= 0.05 && hueDistance(bin.H, accent.H) >= SECONDARY_MIN_DISTANCE)
-		.sort((first, second) => second.vivid * Math.sqrt(second.share) - first.vivid * Math.sqrt(first.share))[0] || null;
-	return { accent: { H: accent.H, C: accent.C }, secondary: secondary ? { H: secondary.H, C: secondary.C } : null, bins: ranked };
+	const picked = [accent];
+	ranked
+		.filter(bin => bin !== accent && bin.share >= CHOICE_MIN_SHARE && bin.median >= CHOICE_MIN_MEDIAN)
+		.sort((first, second) => second.vivid * Math.sqrt(second.share) - first.vivid * Math.sqrt(first.share))
+		.forEach(bin => {
+			if (picked.length < MAX_CHOICES && picked.every(other => hueDistance(other.H, bin.H) >= CHOICE_MIN_DISTANCE)) picked.push(bin);
+		});
+	const choices = picked.map(bin => ({ accent: plain(bin), secondary: secondaryFor(ranked, bin) }));
+	return { ...choices[0], choices, bins: ranked };
 }
 
 // --- Palette ---------------------------------------------------------------------------------------------------
