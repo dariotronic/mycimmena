@@ -17,14 +17,16 @@
 //
 // Date "segnate" (`marked`): quella del voto o di quando hai segnato il film come visto, non per forza quella della
 // visione. Su IMDb capita di votare in un giorno solo decine di film visti negli anni. Prima di salvare si sceglie
-// (datePolicy) se tenerle tutte, nessuna (visti senza data, store.js) o solo quelle dei giorni con pochi voti.
+// giorno per giorno, per i giorni con almeno BUSY_DAY titoli, se tenere la data (di partenza no: visti senza data,
+// store.js); le date degli altri giorni si tengono, a meno di toglierle tutte insieme (keepsDate).
 import { csvRecords as records, imdbFileKind, imdbTitleType, letterboxdKind, normalizeTitle } from './watchlist-import.js';
 import { isZip, readZipEntry, zipEntries } from './zip.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_TITLES = 5000;
-// Oltre questi titoli segnati nello stesso giorno, quel giorno è di recupero: le date non sono di visione.
-export const BUSY_DAY = 3;
+// Da questi titoli segnati nello stesso giorno in su, quel giorno è probabilmente di recupero: la data si tiene solo
+// se lo dice chi importa.
+export const BUSY_DAY = 5;
 
 const stars = value => {
 	const number = Number(value);
@@ -173,42 +175,45 @@ export async function readHistoryFiles(files) {
 	return historyFromCsvs(texts);
 }
 
-// Giorni con più di BUSY_DAY titoli segnati (votati o messi tra i visti), dal più affollato: { date, count }.
+// Giorni con almeno BUSY_DAY titoli segnati (votati o messi tra i visti), dal più affollato: { date, count, titles }.
+// Contano i titoli abbinati, quelli che si importano.
 export function busyDays(job) {
-	const counts = new Map();
+	const days = new Map();
 	for (const item of job.items) {
-		for (const viewing of item.viewings || []) if (viewing.marked) counts.set(viewing.date, (counts.get(viewing.date) || 0) + 1);
+		if (item.status !== 'matched') continue;
+		for (const viewing of item.viewings || []) {
+			if (!viewing.marked) continue;
+			if (!days.has(viewing.date)) days.set(viewing.date, []);
+			days.get(viewing.date).push(item.title || item.movie?.title || '');
+		}
 	}
-	return [...counts]
-		.filter(([, count]) => count > BUSY_DAY)
-		.map(([date, count]) => ({ date, count }))
+	return [...days]
+		.filter(([, titles]) => titles.length >= BUSY_DAY)
+		.map(([date, titles]) => ({ date, count: titles.length, titles }))
 		.sort((first, second) => second.count - first.count || second.date.localeCompare(first.date));
 }
 
-export const markedCount = job => job.items.reduce((sum, item) => sum + (item.viewings || []).filter(viewing => viewing.marked).length, 0);
+// Le visioni con una data segnata, tra i titoli abbinati.
+export const markedCount = job => job.items.filter(item => item.status === 'matched').reduce((sum, item) => sum + (item.viewings || []).filter(viewing => viewing.marked).length, 0);
 
-// Cosa fare delle date segnate: 'busy' (via quelle dei giorni affollati: è la scelta di partenza, se ce ne sono),
-// 'all' (sono tutte date di visione) o 'none' (tutti visti senza data). Senza giorni affollati 'busy' è come 'all'.
-export const DATE_POLICIES = ['busy', 'all', 'none'];
-export function datePolicy(job) {
-	const busy = busyDays(job).length > 0;
-	const chosen = DATE_POLICIES.includes(job.datePolicy) ? job.datePolicy : 'busy';
-	return chosen === 'busy' && !busy ? 'all' : chosen;
+// Le scelte sulle date, salvate nel lavoro di importazione: `keepDays` { giorno: true } per i giorni affollati di cui
+// tenere la data (di partenza nessuno), `keepOtherDays` false per togliere anche quelle degli altri giorni.
+export function keepsDate(job, viewing, busy = new Set(busyDays(job).map(day => day.date))) {
+	if (!viewing.marked) return true;
+	return busy.has(viewing.date) ? job.keepDays?.[viewing.date] === true : job.keepOtherDays !== false;
 }
 
-// Visioni da salvare: per ogni titolo abbinato, le sue visioni, con le date segnate tenute o tolte secondo datePolicy
-// (null = visto senza data). Le serie di IMDb hanno il voto alla serie.
+// Visioni da salvare: per ogni titolo abbinato, le sue visioni, con le date segnate tenute o tolte (keepsDate;
+// null = visto senza data). Le serie di IMDb hanno il voto alla serie.
 export function viewingsToImport(job) {
-	const policy = datePolicy(job);
 	const busy = new Set(busyDays(job).map(day => day.date));
-	const keepsDate = viewing => !viewing.marked || policy === 'all' || (policy === 'busy' && !busy.has(viewing.date));
 	return job.items
 		.filter(item => item.status === 'matched')
 		.map(item => ({
 			movie: item.movie,
 			viewings: item.viewings.map(({ marked, ...viewing }) => ({
 				...viewing,
-				date: keepsDate({ ...viewing, marked }) ? viewing.date : null,
+				date: keepsDate(job, { ...viewing, marked }, busy) ? viewing.date : null,
 				...((item.movie.type || item.type) === 'series' ? { scope: 'series', round: 1 } : {})
 			}))
 		}));

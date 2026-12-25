@@ -34,6 +34,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Importazioni lunghe con il telefono bloccato: tiene sveglia l'app, con la notifica dell'avanzamento. -->
+        <service
+            android:name=".BackgroundTaskService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 
     <!-- Permissions -->
@@ -47,6 +53,9 @@
     <!-- Backup in Documenti: fino ad Android 10 serve il permesso della memoria, dopo no. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <!-- Servizio in primo piano per l'abbinamento di un'importazione (BackgroundTaskService). Permessi normali. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Le notifiche (compleanno, serata) non hanno bisogno dell'ora esatta: niente permesso delle sveglie esatte. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>

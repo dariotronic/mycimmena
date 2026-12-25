@@ -9,6 +9,7 @@ import { datePickerField } from './date-picker.js';
 import { sanitizeNotes } from './sanitize.js';
 import { viewingLabel, viewingsOf } from './app-data.js';
 import { episodesSummary, formatEpisodes } from './series.js';
+import { startList } from './progressive.js';
 
 // Filtri del diario: anni e mesi delle visioni (più d'uno insieme: '2026', '06'), tipo, voto ('todo' da votare, 'done'
 // votati) e il voto come minimo ("da 8 in su") o come massimo ("fino a 4", null = tutti). Gli elenchi non si cambiano
@@ -250,8 +251,10 @@ export function createDiaryViews(context) {
 		const listed = sort.sort === 'date' ? isWatch : viewing => !viewing.scope || viewing.scope === 'series';
 		const viewings = allViewings().filter(viewing => listed(viewing) && matchesFilters(viewing, filters, query, neverRated));
 		const pills = activeFilterPills(filters, sort);
-		if (!viewings.length) return pills + emptyState(filtering ? 'Nessuna visione con questi filtri.' : 'Nessuna visione con questo titolo o regista.');
-		if (sort.sort !== 'date') return pills + renderRanking(viewings, sort, ascending, neverRated, filtering);
+		// Le righe arrivano a pezzi mentre si scorre (progressive.js); la chiave dice quando l'elenco è un altro.
+		const key = JSON.stringify([filters, query]);
+		if (!viewings.length) return pills + startList('diary', { key, sections: [] }) + emptyState(filtering ? 'Nessuna visione con questi filtri.' : 'Nessuna visione con questo titolo o regista.');
+		if (sort.sort !== 'date') return pills + renderRanking(viewings, sort, ascending, neverRated, filtering, key);
 		const days = [];
 		viewings.filter(viewing => viewing.date).forEach(viewing => {
 			const last = days[days.length - 1];
@@ -265,22 +268,32 @@ export function createDiaryViews(context) {
 			.sort((first, second) => String(first.createdAt || '').localeCompare(String(second.createdAt || '')));
 		const found = groups.reduce((sum, day) => sum + day.entries.length, 0) + undated.length;
 		const summary = filtering ? `<p class="archive-result-count">${found} ${found === 1 ? 'visione' : 'visioni'}${groups.length ? ` in ${groups.length} ${groups.length === 1 ? 'giorno' : 'giorni'}` : ''}${groups.length && undated.length ? ` e ${undated.length} senza data` : ''}</p>` : '';
-		return pills + summary + (ascending ? [...groups].reverse() : groups).map(day => `
-			<article class="archive-entry" data-archive-entry="${escapeHtml(day.date)}-${day.entries.length}" style="--films: ${day.entries.length}">
-				<header class="archive-entry-head">
-					<h2 class="archive-date${day.date === today() ? ' archive-date-today' : ''}"><time datetime="${escapeHtml(day.date)}">${escapeHtml(dayTitle(day.date))}</time></h2>
-				</header>
-				<div class="archive-films">${day.entries.map(entry => (Array.isArray(entry) ? episodeDayRow(day.date, entry) : diaryRow(entry))).join('')}</div>
-			</article>
-		`).join('') + (undated.length ? `
-			<article class="archive-entry archive-undated" data-archive-entry="senza-data-${undated.length}" style="--films: ${undated.length}">
-				<header class="archive-entry-head">
-					<h2 class="archive-date">Senza data</h2>
-					<p class="archive-ranking-note">Visti, ma non si sa quando: la data, se te la ricordi, si aggiunge con la matita.</p>
-				</header>
-				<div class="archive-films">${undated.map(viewing => diaryRow(viewing)).join('')}</div>
-			</article>
-		` : '');
+		const sections = (ascending ? [...groups].reverse() : groups).map(day => ({
+			open: count => `
+				<article class="archive-entry" data-archive-entry="${escapeHtml(day.date)}-${day.entries.length}" style="--films: ${count}" data-list-section>
+					<header class="archive-entry-head">
+						<h2 class="archive-date${day.date === today() ? ' archive-date-today' : ''}"><time datetime="${escapeHtml(day.date)}">${escapeHtml(dayTitle(day.date))}</time></h2>
+					</header>
+					<div class="archive-films" data-rows>`,
+			close: '</div></article>',
+			items: day.entries,
+			row: entry => (Array.isArray(entry) ? episodeDayRow(day.date, entry) : diaryRow(entry))
+		}));
+		if (undated.length) {
+			sections.push({
+				open: count => `
+					<article class="archive-entry archive-undated" data-archive-entry="senza-data-${undated.length}" style="--films: ${count}" data-list-section>
+						<header class="archive-entry-head">
+							<h2 class="archive-date">Senza data</h2>
+							<p class="archive-ranking-note">Visti, ma non si sa quando: la data, se te la ricordi, si aggiunge con la matita.</p>
+						</header>
+						<div class="archive-films" data-rows>`,
+				close: '</div></article>',
+				items: undated,
+				row: viewing => diaryRow(viewing)
+			});
+		}
+		return pills + summary + startList('diary', { key, sections });
 	}
 
 	// Nello stesso giorno gli episodi di una serie stanno in una riga sola, al posto della prima visione. Il resto non
@@ -312,31 +325,38 @@ export function createDiaryViews(context) {
 
 	// Elenco unico ordinato per voto: in testa l'ordine, ogni riga con la posizione (a pari voto pari posizione) e il
 	// giorno; in fondo, a parte, i titoli senza quel voto, dalla visione più recente.
-	function renderRanking(viewings, sort, ascending, neverRated, filtering) {
+	// In classifica un elenco solo: i titoli con il voto, poi (dopo il loro titoletto) quelli senza.
+	function renderRanking(viewings, sort, ascending, neverRated, filtering, key) {
 		const byDate = (first, second) => String(second.viewing.date || '').localeCompare(String(first.viewing.date || ''));
 		const valued = viewings.map(viewing => ({ viewing, value: sortValue(viewing, sort.sort) }));
 		const ranked = valued.filter(item => item.value !== null).sort((first, second) => (ascending ? first.value - second.value : second.value - first.value) || byDate(first, second));
 		// Un film rivisto senza rivotarlo è già in classifica con il suo voto.
 		const rest = valued.filter(item => item.value === null && (hasRating(item.viewing) || neverRated.has(item.viewing.movieId))).sort(byDate);
 		let position = 0;
-		const rows = ranked.map((item, index) => {
+		ranked.forEach((item, index) => {
 			if (!index || Math.abs(item.value - ranked[index - 1].value) > 1e-9) position = index + 1;
-			return diaryRow(item.viewing, rankingLine(item, sort, position));
+			item.position = position;
 		});
 		const found = ranked.length + rest.length;
+		// Il titoletto dei titoli senza voto è una riga anche lui, così arriva al suo posto quando si scorre.
+		const items = [...ranked, ...(rest.length ? [{ heading: sort.empty }] : []), ...rest.map(item => ({ ...item, position: 0 }))];
 		return `
 			${filtering ? `<p class="archive-result-count">${found} ${found === 1 ? 'visione' : 'visioni'}</p>` : ''}
-			<article class="archive-entry archive-ranking">
-				<header class="archive-entry-head">
-					<h2 class="archive-date">${escapeHtml(sort.label)}</h2>
-					<p class="archive-ranking-note">${escapeHtml(sort[ascending ? 'asc' : 'desc'])}</p>
-				</header>
-				${rows.length ? `<div class="archive-films">${rows.join('')}</div>` : ''}
-				${rest.length ? `
-					<h3 class="archive-ranking-rest">${escapeHtml(sort.empty)}</h3>
-					<div class="archive-films">${rest.map(item => diaryRow(item.viewing, rankingLine(item, sort, 0))).join('')}</div>
-				` : ''}
-			</article>
+			${startList('diary', {
+				key,
+				sections: [{
+					open: `
+						<article class="archive-entry archive-ranking">
+							<header class="archive-entry-head">
+								<h2 class="archive-date">${escapeHtml(sort.label)}</h2>
+								<p class="archive-ranking-note">${escapeHtml(sort[ascending ? 'asc' : 'desc'])}</p>
+							</header>
+							<div class="archive-films" data-rows>`,
+					close: '</div></article>',
+					items,
+					row: item => (item.heading ? `<h3 class="archive-ranking-rest">${escapeHtml(item.heading)}</h3>` : diaryRow(item.viewing, rankingLine(item, sort, item.position)))
+				}]
+			})}
 		`;
 	}
 

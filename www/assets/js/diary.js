@@ -5,6 +5,7 @@ import { bindDatePickers } from './date-picker.js';
 import { DEFAULT_DIARY_FILTERS, diaryFiltered, diaryRatingLabel, diaryRatingSliderValue, diaryVotedLabel } from './diary-view.js';
 import { hydrateIcons } from './icons.js';
 import { redrawKeepingHeights } from './kept-heights.js';
+import { attachList } from './progressive.js';
 import { morphDialog } from './modals.js';
 import { clearDraft, flushDrafts, getDraft, inheritForm, queueDraft, rememberForm } from './review-drafts.js';
 import { showErrorToast, showToast } from './toasts.js';
@@ -295,6 +296,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 		if (!list) return;
 		redrawKeepingHeights(() => { list.innerHTML = viewRenderer.renderDiaryRows(); });
 		hydrateIcons(list);
+		attachList('diary', list, hydrateIcons);
 	}
 
 	// "Segna come visto" (scheda e menu ⋮), il voto e la penna (diario, Home, "I miei voti"): un solo ascoltatore per
@@ -420,6 +422,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 			const clear = event.target.closest('[data-diary-clear]');
 			if (clear) clearFilter(clear.dataset.diaryClear);
 		});
+		attachList('diary', document.getElementById('diary-rows'), hydrateIcons);
 		bindFilterDialog();
 	}
 

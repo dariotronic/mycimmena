@@ -42,6 +42,7 @@ import { createPosterTheme } from './assets/js/poster-theme-ui.js';
 import { createStatsPage } from './assets/js/stats-ui.js';
 import { initCustomSelects } from './assets/js/custom-select.js';
 import { hasDraft } from './assets/js/review-drafts.js';
+import { forgetLists } from './assets/js/progressive.js';
 
 // Finestre animate e fogli trascinabili: prima di tutto, perché cambiano showModal() e close() per tutti i moduli.
 enableModals();
@@ -315,11 +316,16 @@ const PARENT_ROUTES = { statistiche: 'diario', informazioni: 'impostazioni' };
 // Nomi delle pagine sul sito (e la vecchia pagina Serata, ora in Home): un link salvato porta comunque alla pagina giusta.
 const OLD_ROUTES = { profilo: 'impostazioni', archivio: 'diario', calendario: 'home' };
 
+// La pagina disegnata per ultima: tornando su un elenco lungo da un'altra pagina si riparte dalle prime righe
+// (progressive.js); ridisegnando la stessa pagina restano quelle già mostrate.
+let renderedRoute = null;
 function render() {
 	if (OLD_ROUTES[route()]) {
 		location.replace(`#${OLD_ROUTES[route()]}`);
 		return;
 	}
+	if (route() !== renderedRoute) forgetLists();
+	renderedRoute = route();
 	updateDocumentTitle();
 	const views = {
 		home: viewRenderer.renderHome,

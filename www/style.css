@@ -924,6 +924,11 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .archive-rating-filter input { flex: 1; min-width: 0; margin: 0; }
 .archive-film-row { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr) 34px; align-items: center; gap: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .archive-films .archive-film-row:first-child { padding-top: 0; border-top: 0; }
+/* In classifica il titoletto dei titoli senza voto sta tra le righe (progressive.js): stessi stacchi di prima. */
+.archive-films > .archive-ranking-rest { margin-block: 14px 2px; }
+.archive-films > .archive-ranking-rest + .archive-film-row { padding-top: 0; border-top: 0; }
+/* Il segnaposto in fondo agli elenchi lunghi: quando si avvicina arrivano le righe dopo (progressive.js). */
+.list-more { grid-column: 1 / -1; height: 1px; margin-top: -14px; }
 .archive-film-poster { display: block; width: 72px; height: auto; min-height: 104px; align-self: stretch; border-radius: var(--radius-sm); object-fit: cover; background: var(--clay-wash); }
 .archive-film-copy { container: film-copy / inline-size; }
 .archive-film-title { margin: 0; font-size: 1.02rem; font-weight: 600; letter-spacing: -.011em; line-height: 1.3; overflow-wrap: anywhere; }
@@ -1024,6 +1029,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
   .archive-entry-head .archive-date { font-size: 1.02rem; letter-spacing: -.02em; }
   /* Come l'intestazione della card: una fascia a tutta larghezza, con lo stesso stacco dai film. */
   .archive-ranking-rest { margin: 18px -16px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .archive-films > .archive-ranking-rest { margin-block: 4px -2px; }
   .archive-film-row { grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; padding-top: 12px; }
   .archive-film-poster { width: 60px; min-height: 90px; }
   .archive-film-title { font-size: .98rem; }
@@ -2004,6 +2010,12 @@ dialog .onboarding-import > section { background: var(--surface-2); }
 .import-date-option span { display: grid; gap: 2px; }
 .import-date-option small { color: var(--muted); font-size: .8rem; line-height: 1.4; }
 .import-date-option:has(input:checked) { box-shadow: inset 0 0 0 2px var(--accent); }
+.import-days { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.import-day { display: grid; gap: 4px; }
+.import-days-all { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.import-day-titles { padding: 0 10px; }
+.import-day-titles summary { color: var(--accent); font-size: .82rem; font-weight: 600; cursor: pointer; }
+.import-day-titles p { margin: 6px 0 4px; color: var(--muted); font-size: .82rem; line-height: 1.5; }
 .import-found summary, .feedback-tech summary { color: var(--rust); cursor: pointer; font-size: .88rem; font-weight: 600; }
 .import-found ul { margin: 8px 0 0; padding-left: 20px; font-size: .9rem; line-height: 1.6; }
 .update-notes { max-height: 40vh; margin: 8px 0; overflow: auto; font-size: .92rem; line-height: 1.55; white-space: pre-wrap; }

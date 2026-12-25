@@ -12,6 +12,7 @@ import { isBirthday } from './profile.js';
 import { renderWatchingRow } from './series-ui.js';
 import { episodesSummary, formatEpisode } from './series.js';
 import { soundEnabled } from './slot-sounds.js';
+import { startList } from './progressive.js';
 
 export { catCell, catCells };
 
@@ -713,7 +714,8 @@ export function createViews(context) {
 			}
 			if (sortDirection === 'desc') comparison *= -1;
 			return comparison || first.title.localeCompare(second.title, 'it', { sensitivity: 'base' });
-		}).map(movie => `
+		});
+		const row = movie => `
 			<article class="movie-row${cards ? ' movie-card' : ''}" data-movie-id="${escapeHtml(movie.id)}">
 				${cards ? `
 					<div class="movie-card-poster-wrap">
@@ -745,8 +747,11 @@ export function createViews(context) {
 					</button>
 				</div>
 			</article>
-		`).join('');
-		return movies || emptyState(data.movies.length && (getWatchlistQuery().trim() || watchlistFiltered())
+		`;
+		// Le righe arrivano a pezzi mentre si scorre (progressive.js); la chiave dice quando l'elenco è un altro.
+		const key = JSON.stringify([getMovieSort(), getWatchlistView(), getWatchlistType(), getWatchlistVotesFilter(), getWatchlistMyVote(), getWatchlistQuery().trim()]);
+		const rows = startList('watchlist', { key, sections: [{ open: '', close: '', items: movies, row }] });
+		return rows || emptyState(data.movies.length && (getWatchlistQuery().trim() || watchlistFiltered())
 			? 'Nessun titolo corrisponde alla ricerca o ai filtri.'
 			: 'La watchlist è vuota. Cerca un titolo per aggiungere il primo film.');
 	}

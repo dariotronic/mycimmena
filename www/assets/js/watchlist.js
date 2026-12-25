@@ -4,6 +4,7 @@ import { contentType } from './domain.js';
 import { HYPE_TITLE, watchlistVotes } from './hype.js';
 import { hydrateIcons, icon, setIcon } from './icons.js';
 import { redrawKeepingHeights } from './kept-heights.js';
+import { attachList, showItem } from './progressive.js';
 
 const WATCHLIST_VIEW_KEY = 'mycimmena-watchlist-view';
 const WATCHLIST_MOBILE_CARDS_PER_ROW_KEY = 'mycimmena-watchlist-mobile-cards-per-row';
@@ -322,12 +323,23 @@ export function createWatchlist({ getData, viewRenderer, scheduleMovie, clearSel
 		list.style.setProperty('--mobile-cards-per-row', watchlistMobileCardsPerRow);
 		hydrateIcons(list);
 		bindMovieActionEvents(list);
+		attachList('watchlist', list, prepareRows);
+	}
+
+	// Le righe che arrivano scorrendo (progressive.js): icone e menu ⋮ prima di entrare nella pagina.
+	function prepareRows(fragment) {
+		hydrateIcons(fragment);
+		bindMovieActionEvents(fragment);
 	}
 
 	// Porta a un titolo della lista (da "In watchlist" nella ricerca) e lo evidenzia per un attimo. Se lo nasconde
 	// un filtro, si tolgono quelli che non valgono per la ricerca: il tipo di contenuto vale anche lì, quindi va già bene.
 	function revealMovie(id) {
-		const findRow = () => [...document.querySelectorAll('#movie-list-rows .movie-row')].find(row => row.dataset.movieId === id);
+		const findRow = () => {
+			// Il titolo può essere più in basso delle righe già scritte: si scrivono fino a lui.
+			showItem('watchlist', movie => movie.id === id);
+			return [...document.querySelectorAll('#movie-list-rows .movie-row')].find(row => row.dataset.movieId === id);
+		};
 		if (!findRow() && (votesFiltered() || watchlistMyVote)) {
 			votesFilter = { ...votesFilter, minVotes: 0, maxVotes: null };
 			watchlistMyVote = '';
@@ -400,6 +412,7 @@ export function createWatchlist({ getData, viewRenderer, scheduleMovie, clearSel
 			updateWatchlistViewControls();
 		});
 		bindMovieActionEvents();
+		attachList('watchlist', document.getElementById('movie-list-rows'), prepareRows);
 		if (document.querySelector('.sort-switch')) updateSortIndicator(false);
 		document.querySelectorAll('.list-toolbar .sort-tab').forEach(tab => tab.addEventListener('click', () => {
 			const [, direction] = movieSort.split('-');
