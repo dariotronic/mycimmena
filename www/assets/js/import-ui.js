@@ -79,9 +79,9 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 export function datesStatus(job) {
 	const undated = undatedCount(job);
 	const dated = viewingCount(job) - undated;
-	return undated
-		? `Così ${plural(dated, 'visione ha', 'visioni hanno')} la data e ${plural(undated, 'resta', 'restano')} senza: quelle stanno in fondo al diario e contano solo nelle statistiche di sempre.`
-		: 'Così tutte le visioni hanno la loro data.';
+	if (!undated) return 'Così tutte le visioni hanno la loro data.';
+	if (!dated) return 'Così tutte le visioni restano senza data: stanno in fondo al diario e contano solo nelle statistiche di sempre.';
+	return `Così ${plural(dated, 'visione ha', 'visioni hanno')} la data e ${plural(undated, 'resta', 'restano')} senza: quelle stanno in fondo al diario e contano solo nelle statistiche di sempre.`;
 }
 
 // Le date segnate (del voto, o di quando un film è stato segnato come visto): quali tenere, prima di salvare.

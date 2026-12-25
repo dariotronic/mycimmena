@@ -146,6 +146,7 @@ test('finds the catch-up days and lets the user keep the dates day by day', asyn
 	job.keepOtherDays = false;
 	assert.ok(dates().every(([, date]) => date === null));
 	assert.equal(undatedCount(job), 7);
+	assert.equal(datesStatus(job), 'Così tutte le visioni restano senza data: stanno in fondo al diario e contano solo nelle statistiche di sempre.');
 	assert.match(renderImportBody({ job, phase: 'idle' }), /class="import-dates"[\s\S]*Importa 7 visioni/);
 	// Senza giorni affollati: una spunta sola, già messa.
 	const calm = await matchedJob(historyFromCsvs([{ text: [RATINGS_HEAD, rated('tt0000001', 8, '2017-06-11', 'Primo'), rated('tt0000006', 10, '2021-03-05', 'Sesto')].join('\n') }]));

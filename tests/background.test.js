@@ -42,6 +42,10 @@ test('declares the foreground service and keeps the import page awake while matc
 	const service = read('../android/app/src/main/java/it/mycimmena/app/BackgroundTaskService.java');
 	assert.match(service, /ServiceCompat\.startForeground\(this, ONGOING_ID, notification, type\)/);
 	assert.match(service, /return START_NOT_STICKY;/);
+	assert.match(service, /power\.newWakeLock\(PowerManager\.PARTIAL_WAKE_LOCK, "mycimmena:import"\)/);
+	assert.match(service, /wakeLock\.acquire\(WAKE_LIMIT_MS\)/);
+	assert.match(service, /public void onDestroy\(\) \{\s+if \(wakeLock != null && wakeLock\.isHeld\(\)\) wakeLock\.release\(\);/);
+	assert.match(manifest, /android\.permission\.WAKE_LOCK"/);
 	assert.match(service, /public void onTimeout\(int startId, int fgsType\) \{\s+stopSelf\(\);/);
 	assert.match(read('../android/app/src/main/java/it/mycimmena/app/BackgroundTaskPlugin.java'), /@CapacitorPlugin\(name = "BackgroundTask"\)/);
 	const ui = read('../www/assets/js/import-ui.js');

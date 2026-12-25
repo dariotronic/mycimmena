@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.app.ServiceCompat;
@@ -20,6 +21,10 @@ import androidx.core.app.ServiceCompat;
  * congela e il JavaScript si ferma (provato su Android 17: un ciclo di ricerche fermo per 90 secondi, ripartito solo
  * riaprendo l'app). Il lavoro lo fa la pagina; il servizio tiene sveglia l'app e mostra nella notifica a che punto è.
  * Lo comanda BackgroundTaskPlugin.
+ *
+ * Con lo schermo spento il servizio da solo non basta: il telefono sospende il processore e dopo un minuto la pagina si
+ * ferma lo stesso (provato su un Honor con Android 17). Finché il servizio c'è, un wake lock parziale tiene sveglio il
+ * processore (lo schermo resta spento), al massimo per un'ora.
  *
  * Tipo "dataSync" (manifest): da Android 15 ha al massimo sei ore al giorno, e allo scadere si ferma (onTimeout).
  */
@@ -32,6 +37,8 @@ public class BackgroundTaskService extends Service {
     static final String EXTRA_PROGRESS = "progress";
     static final String EXTRA_MAX = "max";
     private static final int ACCENT = 0xFF2A4DFF;
+    private static final long WAKE_LIMIT_MS = 60L * 60L * 1000L;
+    private PowerManager.WakeLock wakeLock;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -50,6 +57,7 @@ public class BackgroundTaskService extends Service {
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC : 0;
         try {
             ServiceCompat.startForeground(this, ONGOING_ID, notification, type);
+            keepAwake();
         } catch (RuntimeException error) {
             // Android può rifiutarlo (per esempio se l'app non è più sullo schermo): il lavoro va avanti finché può.
             stopSelf();
@@ -61,6 +69,23 @@ public class BackgroundTaskService extends Service {
     @Override
     public void onTimeout(int startId, int fgsType) {
         stopSelf();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        wakeLock = null;
+        super.onDestroy();
+    }
+
+    private void keepAwake() {
+        if (wakeLock == null) {
+            PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (power == null) return;
+            wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mycimmena:import");
+            wakeLock.setReferenceCounted(false);
+        }
+        wakeLock.acquire(WAKE_LIMIT_MS);
     }
 
     static void ensureChannel(Context context) {
