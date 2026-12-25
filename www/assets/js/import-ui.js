@@ -32,26 +32,32 @@ export const historyHowTo = () => `
 	<p class="help-text">Ogni visione entra nel diario con la sua data e il suo voto (le stelle di Letterboxd raddoppiate: 3½ stelle = 7 spipe). Le visioni già nel diario con lo stesso titolo e la stessa data si saltano.</p>
 `;
 
-// Passaggi per scaricare il file, uguali nell'onboarding e qui.
-export const importHowTo = () => `
-	<div class="onboarding-import">
+// Passaggi per scaricare il file, uguali nell'onboarding e qui. `source` ('letterboxd' o 'imdb'): solo quel servizio
+// (l'onboarding chiede prima da dove, e il nome è già nel titolo della pagina).
+const WATCHLIST_HOW_TO = {
+	letterboxd: heading => `
 		<section>
-			<h2>Letterboxd</h2>
+			<h2>${heading || 'Letterboxd'}</h2>
 			<ol>
 				<li>Apri letterboxd.com dal browser (nell'app di Letterboxd l'esportazione non c'è).</li>
 				<li>Impostazioni → scheda <strong>Data</strong> → <strong>Export your data</strong>.</li>
 				<li>Si scarica un file <code>.zip</code>: myCimmena lo legge così com'è.</li>
 			</ol>
 		</section>
+	`,
+	imdb: heading => `
 		<section>
-			<h2>IMDb</h2>
+			<h2>${heading || 'IMDb'}</h2>
 			<ol>
 				<li>Apri imdb.com e la tua <strong>Watchlist</strong>.</li>
 				<li>Menu <strong>⋯</strong> → <strong>Export</strong>.</li>
 				<li>Dalla pagina <strong>Your exports</strong> scarica il file <code>.csv</code> quando è pronto.</li>
 			</ol>
 		</section>
-	</div>
+	`
+};
+export const importHowTo = (source = '') => `
+	<div class="onboarding-import">${WATCHLIST_HOW_TO[source] ? WATCHLIST_HOW_TO[source]('Come scaricare il file') : `${WATCHLIST_HOW_TO.letterboxd()}${WATCHLIST_HOW_TO.imdb()}`}</div>
 `;
 
 export const FILE_ACCEPT ='.csv,.zip,text/csv,text/comma-separated-values,application/zip,application/x-zip-compressed,application/octet-stream';
@@ -158,7 +164,8 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		hydrateIcons(body);
 	}
 
-	// afterImport: per l'onboarding, che passa al passaggio successivo quando l'importazione è finita.
+	// afterImport: per l'onboarding, che passa al passaggio successivo quando l'importazione è finita; riceve quanto è
+	// arrivato: { kind: 'watchlist', count } oppure { kind: 'diary', added, skipped }.
 	// Un'importazione lasciata a metà si riprende, qualunque sia il suo tipo. Con `file` (già scelto, dall'onboarding)
 	// si parte subito con quello.
 	async function open({ afterImport = () => {}, kind: wanted = 'watchlist', file = null } = {}) {
@@ -229,7 +236,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 			dialog.close();
 			showToast('diaryImported', result);
 			onImported(ids);
-			onDone();
+			onDone({ kind: 'diary', ...result });
 			return;
 		}
 		const movies = moviesToImport(job);
@@ -240,7 +247,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		dialog.close();
 		showToast('watchlistImported', { count: added.length });
 		onImported(added);
-		onDone();
+		onDone({ kind: 'watchlist', count: added.length });
 	}
 
 	async function discard() {

@@ -8,6 +8,7 @@ import { birthdayFromParts, birthdayMonthDay, isBirthday, profileValues } from '
 import { renderSeriesSection, renderWatchingRow } from '../www/assets/js/series-ui.js';
 import { customStructure } from '../www/assets/js/series.js';
 import { STEPS } from '../www/assets/js/onboarding.js';
+import { importHowTo } from '../www/assets/js/import-ui.js';
 import { createViews } from '../www/assets/js/views.js';
 
 const NOW = '2026-11-22T10:00:00.000Z';
@@ -44,6 +45,26 @@ function makeViews(data) {
 	});
 }
 
+test('the welcome asks where the watchlist is, shows only that service and offers diary and votes from the Letterboxd zip', () => {
+	const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+	assert.match(importHowTo('imdb'), /<h2>Come scaricare il file<\/h2>[\s\S]*Your exports/);
+	assert.doesNotMatch(importHowTo('imdb'), /Letterboxd/);
+	assert.match(importHowTo(), /<h2>Letterboxd<\/h2>[\s\S]*<h2>IMDb<\/h2>/, 'nella finestra dell’importazione restano tutti e due');
+	const onboarding = read('../www/assets/js/onboarding.js');
+	assert.match(onboarding, /data-ob-source="letterboxd"[\s\S]*data-ob-source="imdb"[\s\S]*data-ob-next><strong>No, parto da zero/);
+	// Lo stesso .zip della watchlist porta anche diario e voti; i numeri arrivano dalla finestra dell'importazione.
+	assert.match(onboarding, /importSource === 'letterboxd' && \/\\\.zip\$\/i\.test\(file\.name\)/);
+	assert.match(onboarding, /openImport\(\{ file, kind: 'diary', afterImport: diaryImported \}\)/);
+	const importUi = read('../www/assets/js/import-ui.js');
+	assert.match(importUi, /onDone\(\{ kind: 'watchlist', count: added\.length \}\)/);
+	assert.match(importUi, /onDone\(\{ kind: 'diary', \.\.\.result \}\)/);
+	// Il saluto dice cosa è arrivato e ricorda il backup (prima era un passaggio a sé).
+	assert.match(onboarding, /È tutto pronto: ho portato \$\{parts\.join\(' e '\)\}/);
+	assert.match(onboarding, /Dopo 30 giorni senza, te lo ricordo io\./);
+	// La barra in alto non cambia lunghezza scegliendo la versione completa: la chiave sta sul trattino delle schede.
+	assert.match(onboarding, /const PROGRESS = STEPS\.filter\(id => id !== 'key'\);/);
+});
+
 test('turns the birthday into wishes, and the onboarding asks only name, birthday and favourite film', () => {
 	assert.equal(isBirthday('1990-11-22', '2026-11-22'), true);
 	assert.equal(isBirthday('1990-11-21', '2026-11-22'), false);
@@ -56,12 +77,14 @@ test('turns the birthday into wishes, and the onboarding asks only name, birthda
 	assert.equal(birthdayMonthDay('1990-02-29'), '02-29');
 	assert.deepEqual(profileValues({ name: 'Dario', birthdayDay: '4', birthdayMonth: '5' }), { name: 'Dario', birthday: '05-04' });
 	assert.deepEqual(profileValues({ name: 'Dario', birthdayDay: '', birthdayMonth: '' }), { name: 'Dario', birthday: '' });
-	// "Due chiacchiere" non c'è più: il film del cuore è in "Chi sei?", con nome e compleanno.
-	assert.deepEqual(STEPS, ['welcome', 'who', 'cards', 'confirm', 'key', 'backup', 'import', 'end']);
+	// "Due chiacchiere" non c'è più: il film del cuore è in "Chi sei?", con nome e compleanno. Nella 2.0 anche la conferma
+	// della versione (sta con la scelta delle schede) e "I tuoi dati stanno qui" (è nel saluto finale).
+	assert.deepEqual(STEPS, ['welcome', 'who', 'cards', 'key', 'import', 'end']);
 	const onboarding = readFileSync(new URL('../www/assets/js/onboarding.js', import.meta.url), 'utf8');
 	assert.doesNotMatch(onboarding, /name="(popcorn|spectator|language|director)"|chips\(|Popcorn|Che spettatore|non sbaglia mai/);
 	assert.match(onboarding, /who: \(\) => frame\([\s\S]*?name="name"[\s\S]*?birthdayFields\('ob-birthday'[\s\S]*?renderMoviePicker\(getData\(\)\.favorite\)[\s\S]*?<\/form>/);
-	assert.match(onboarding, /state\(\)\.step === 'chat' \? 'who'/, 'chi si era fermato su "Due chiacchiere" riparte da "Chi sei?"');
+	assert.match(onboarding, /const OLD_STEPS = \{ chat: 'who', confirm: 'cards', backup: 'import' \};/, 'chi si era fermato su un passaggio tolto riparte dal più vicino');
+	assert.match(onboarding, /const savedStep = \(\) => OLD_STEPS\[state\(\)\.step\] \|\| state\(\)\.step;/);
 });
 
 test('shows the series card in four blocks: progress, seasons, verdict and the diary of the series', () => {
@@ -210,5 +233,5 @@ test('replaces every drop-down with a sheet in the app style, and Back closes it
 	assert.match(read('../www/style.css'), /\.select-sheet-option\.selected \{[^}]*color: var\(--rust\)/);
 	// Indietro: prima la finestra aperta (anche il pannello di un menù nel benvenuto), poi il passo dell'onboarding.
 	const back = read('../www/assets/js/back-button.js');
-	assert.ok(back.indexOf("querySelectorAll('dialog[open]')") < back.indexOf('if (onBack()) return;'));
+	assert.ok(back.indexOf("querySelectorAll('dialog[open]')") < back.indexOf('const handled = onBack();'));
 });

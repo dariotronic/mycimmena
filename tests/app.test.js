@@ -83,8 +83,12 @@ test('handles the Android back button: row menu, then the top sheet, then previo
 	// Durante l'onboarding il tasto torna al passaggio precedente; in Home prima esce dalla modifica della serata.
 	assert.match(read('../www/script.js'), /initBackButton\(\{ onBack: \(\) => onboarding\.handleBack\(\) \|\| \(route\(\) === 'home' && meetingActions\.stopEditing\(\)\) \}\)/);
 	assert.ok(JSON.parse(read('../package.json')).dependencies['@capacitor/app']);
-	const order = ["querySelector('.row-menu')", 'topDialog();', 'if (busy) return;', 'if (onBack()) return;', 'history.back()', 'app.minimizeApp()'].map(text => source.indexOf(text));
+	const order = ["querySelector('.row-menu')", 'topDialog();', 'if (busy) return;', 'const handled = onBack();', 'history.back()'].map(text => source.indexOf(text));
+	order.push(source.lastIndexOf('app.minimizeApp()'));
 	assert.ok(order.every(index => index >= 0) && order.every((index, i) => !i || index > order[i - 1]), String(order));
+	// Dal primo passaggio dell'onboarding l'app va in sottofondo, come dalla Home (prima il tasto non faceva niente).
+	assert.match(source, /if \(handled === 'minimize'\) return void app\.minimizeApp\(\);\n\tif \(handled\) return;/);
+	assert.match(read('../www/assets/js/onboarding.js'), /if \(step\(\) === 'welcome'\) return 'minimize';/);
 	// La chiusura passa dall'evento cancel, che i moduli annullano per non perdere un'operazione in corso.
 	assert.match(source, /new Event\('cancel', \{ cancelable: true \}\)[\s\S]*if \(dialog\.dispatchEvent\(cancel\) && dialog\.open\) dialog\.close\(\);/);
 });

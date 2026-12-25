@@ -1,7 +1,7 @@
 // Onboarding del primo avvio (PIANO.md, §4): benvenuto, chi sei (nome, compleanno e film del cuore), schede light o
-// complete, chiave OMDb,
-// backup, importazione e saluto. Ogni passaggio ha "Indietro"; il punto raggiunto e le risposte si salvano subito,
-// così se l'app si chiude a metà si riparte da lì. Alla fine niente è definitivo: tutto si cambia dalle Impostazioni.
+// complete, chiave OMDb (solo per la completa), importazione da Letterboxd o IMDb e saluto, con il promemoria del
+// backup. Ogni passaggio ha "Indietro"; il punto raggiunto e le risposte si salvano subito, così se l'app si chiude a
+// metà si riparte da lì. Alla fine niente è definitivo: tutto si cambia dalle Impostazioni.
 import { escapeHtml } from './domain.js';
 import { hydrateIcons, icon } from './icons.js';
 import { showErrorToast } from './toasts.js';
@@ -9,8 +9,15 @@ import { bindKeySetup, renderKeySetup } from './key-setup.js';
 import { bindMoviePicker, renderMoviePicker } from './movie-picker.js';
 import { birthdayFields, profileValues } from './profile.js';
 import { FILE_ACCEPT, importHowTo } from './import-ui.js';
+import { IMPORT_SOURCES } from './watchlist-import.js';
 
-export const STEPS = ['welcome', 'who', 'cards', 'confirm', 'key', 'backup', 'import', 'end'];
+export const STEPS = ['welcome', 'who', 'cards', 'key', 'import', 'end'];
+// Passaggi che non ci sono più: chi si era fermato lì riparte dal più vicino. "Due chiacchiere" (fino alla 1.1) è finito
+// in "Chi sei?"; nella 2.0 la conferma della versione sta con la scelta delle schede e il backup nel saluto finale.
+const OLD_STEPS = { chat: 'who', confirm: 'cards', backup: 'import' };
+// La barra in alto: la chiave fa parte della scelta delle schede (stesso trattino), così la barra non si allunga
+// scegliendo la versione completa.
+const PROGRESS = STEPS.filter(id => id !== 'key');
 
 // Scheda di esempio, uguale per le due versioni: Alien (1979). La trama è un riassunto nostro.
 const SAMPLE = {
@@ -47,11 +54,12 @@ const PLANS = {
 export function createOnboarding({ store, details, getData, refresh, onFinish, openBackup = () => {}, openImport = () => {}, onProfileSaved = () => {} }) {
 	const root = document.getElementById('onboarding');
 	let unbindKey = () => {};
+	// Il file della watchlist di Letterboxd appena importato: lo stesso .zip ha anche diario e voti.
+	let lastFile = null;
 
 	const state = () => getData().onboarding || {};
 	const profile = () => getData().profile || {};
-	// "Due chiacchiere" (fino alla 1.1) non c'è più: chi si era fermato lì riparte da "Chi sei?", dove ora sta il film del cuore.
-	const savedStep = () => (state().step === 'chat' ? 'who' : state().step);
+	const savedStep = () => OLD_STEPS[state().step] || state().step;
 	const step = () => (STEPS.includes(savedStep()) ? savedStep() : 'welcome');
 	const isActive = () => !state().done;
 	const choice = () => state().choice || (getData().settings?.detailMode === 'full' ? 'full' : null);
@@ -82,7 +90,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 	// già pronto, oppure il pulsante `nextLabel`), poi le altre (`extra`), per ultimo "Indietro".
 	const frame = (content, { showBack = true, nextLabel = 'Avanti', nextAttrs = 'data-ob-next', main = '', extra = '' } = {}) => `
 		<div class="onboarding-step" data-step="${step()}">
-			<div class="onboarding-progress" aria-hidden="true">${stepsFor(choice()).map(id => `<span${id === step() ? ' class="active"' : ''}></span>`).join('')}</div>
+			<div class="onboarding-progress" aria-hidden="true">${PROGRESS.map(id => `<span${id === (step() === 'key' ? 'cards' : step()) ? ' class="active"' : ''}></span>`).join('')}</div>
 			<div class="onboarding-content">
 				${content}
 				${restoreNotice()}
@@ -140,7 +148,10 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 					${plan === 'full' ? SAMPLE.full.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('') : ''}
 				</dl>
 			</div>
-			<p class="onboarding-sample-note">${plan === 'light' ? 'Funziona subito, non serve nient’altro.' : 'Serve una chiave gratuita di OMDb: ti registri solo con la mail, in 2–3 minuti.'}</p>
+			<div class="onboarding-sample-plan">
+				<ul class="pros">${PLANS[plan].pros.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>
+				<ul class="cons">${PLANS[plan].cons.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>
+			</div>
 		</article>
 	`;
 
@@ -166,13 +177,18 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 	const VIEWS = {
 		welcome: () => frame(`
 			<img class="onboarding-logo" src="assets/logo.svg" alt="">
-			<h1 tabindex="-1">Benvenuto in myCimmena</h1>
-			<p class="onboarding-lead">Tieni traccia dei film e delle serie che vuoi vedere e di quelli che hai visto, con i tuoi voti. Tutto resta sul tuo telefono.</p>
+			<h1 tabindex="-1">Ti do il benvenuto in myCimmena</h1>
+			<p class="onboarding-lead">Film e serie da vedere e già visti, con i tuoi voti. Tutto resta sul tuo telefono.</p>
+			<ul class="onboarding-features">
+				<li>${icon('movie')}<span><strong>La watchlist</strong> di film e serie, con l’Hypometro per i più attesi</span></li>
+				<li>${icon('casino')}<span><strong>Le serate</strong> in programma, e il Randomizer quando non sapete cosa guardare</span></li>
+				<li>${icon('inventory_2')}<span><strong>Il diario</strong> di quello che hai visto: voti, episodi e statistiche</span></li>
+			</ul>
 		`, { showBack: false, nextLabel: 'Iniziamo', extra: '<button class="button secondary" type="button" data-ob-restore>Ho un backup: ripristinalo</button>' }),
 		who: () => frame(`
 			<h1 tabindex="-1">Chi sei?</h1>
 			<form class="form-grid onboarding-form" data-ob-form>
-				<div class="field full"><label for="ob-name">Come ti chiami?</label><input id="ob-name" name="name" type="text" maxlength="60" autocomplete="given-name" value="${escapeHtml(profile().name || '')}" placeholder="Il nome con cui ti saluto"></div>
+				<div class="field full"><label for="ob-name">Come ti chiami?</label><input id="ob-name" name="name" type="text" maxlength="60" autocomplete="given-name" enterkeyhint="done" value="${escapeHtml(profile().name || '')}" placeholder="Il nome con cui ti saluto"></div>
 				<div class="field full"><label for="ob-birthday-day">Quando compi gli anni? <span>(facoltativo, per farti gli auguri)</span></label>${birthdayFields('ob-birthday', profile().birthday)}</div>
 				<div class="field full">
 					<span class="field-label">Il tuo film del cuore <span>(facoltativo)</span></span>
@@ -181,27 +197,15 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 				</div>
 			</form>
 		`),
-		cards: () => frame(`
-			<h1 tabindex="-1">Quanto dettagliate vuoi le schede?</h1>
-			<p class="onboarding-lead">Lo stesso film nelle due versioni: scegli quella che preferisci. Si cambia quando vuoi dalle Impostazioni.</p>
-			${planSwitch(choice() || 'light')}
-			${sampleCard(choice() || 'light')}
-		`, { nextAttrs: 'data-ob-cards-next' }),
-		confirm: () => {
-			const plan = PLANS[choice() || 'light'];
-			const other = PLANS[choice() === 'full' ? 'light' : 'full'];
+		// Scelta e conferma insieme: la scheda d'esempio della versione scelta, con i suoi pro e contro.
+		cards: () => {
+			const plan = choice() || 'light';
 			return frame(`
-				<h1 tabindex="-1">Versione ${plan.title}</h1>
-				<div class="onboarding-compare">
-					${[plan, other].map((item, index) => `
-						<section class="onboarding-plan${index === 0 ? ' chosen' : ''}">
-							<h2>${item.title}${index === 0 ? ' <small>la tua scelta</small>' : ''}</h2>
-							<ul class="pros">${item.pros.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>
-							<ul class="cons">${item.cons.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>
-						</section>
-					`).join('')}
-				</div>
-			`, { nextLabel: `Confermo ${plan.title}`, nextAttrs: 'data-ob-confirm', extra: '<button class="button secondary" type="button" data-ob-back>Torna al confronto</button>', showBack: false });
+				<h1 tabindex="-1">Quanto dettagliate vuoi le schede?</h1>
+				<p class="onboarding-lead">Lo stesso film nelle due versioni. Si cambia quando vuoi dalle Impostazioni.</p>
+				${planSwitch(plan)}
+				${sampleCard(plan)}
+			`, { nextLabel: `Scelgo ${PLANS[plan].title}`, nextAttrs: 'data-ob-confirm' });
 		},
 		key: () => frame(`
 			<h1 tabindex="-1">La chiave di OMDb</h1>
@@ -210,31 +214,81 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		`, getData().mode === 'full'
 			? {}
 			: { nextLabel: '', extra: '<button class="button secondary" type="button" data-ob-key-later>La inserisco più tardi</button>' }),
-		backup: () => frame(`
-			<h1 tabindex="-1">I tuoi dati stanno qui</h1>
-			<p class="onboarding-lead">Watchlist, diario e voti vivono solo su questo telefono: niente account, niente server.</p>
-			<p>Per questo, se disinstalli l'app o ne cancelli i dati, si perdono. Con <strong>Esporta backup</strong> nelle Impostazioni salvi tutto in un file da tenere su Drive, in una mail o dove preferisci: serve anche per cambiare telefono.</p>
-		`),
-		import: () => frame(`
-			<h1 tabindex="-1">Hai già una watchlist altrove?</h1>
-			<p class="onboarding-lead">Puoi portare in myCimmena i film da vedere salvati su Letterboxd o IMDb. Ecco come scaricare il file:</p>
-			${importHowTo()}
-			<section class="onboarding-import-backup">
-				<h2>Da un altro telefono con myCimmena</h2>
-				<p>Hai esportato un backup sul telefono vecchio? Ripristinalo: tornano watchlist, diario, voti e impostazioni.</p>
-				<button class="button secondary" type="button" data-ob-restore>Ripristina un backup</button>
-			</section>
-			<p class="help-text">Non hai il file adesso? Nessun problema: puoi importare quando vuoi da Impostazioni → Importa da Letterboxd o IMDb.</p>
-		`, {
-			main: `<label class="button file-button">Scegli il file (.zip o .csv)<input type="file" accept="${FILE_ACCEPT}" data-ob-import-file></label>`,
-			extra: '<button class="button secondary" type="button" data-ob-next>Salta</button>'
-		}),
-		end: () => frame(`
-			<img class="onboarding-logo" src="assets/logo.svg" alt="">
-			<h1 tabindex="-1">Ciao${profile().name ? `, ${escapeHtml(profile().name)}` : ''}!</h1>
-			<p class="onboarding-lead">È tutto pronto. Cerca il primo film da aggiungere alla watchlist con il ${icon('add')} in alto.</p>
-		`, { nextLabel: 'Entra', nextAttrs: 'data-ob-finish' })
+		// Prima da dove (Letterboxd, IMDb o da zero), poi i passaggi solo per quel servizio. Da Letterboxd, finita la
+		// watchlist, lo stesso file porta anche diario e voti (diaryOffer).
+		import: () => {
+			if (state().offerDiary) return diaryOffer();
+			const source = IMPORT_SOURCES[state().importSource] ? state().importSource : '';
+			if (!source) {
+				return frame(`
+					<h1 tabindex="-1">Hai già una watchlist altrove?</h1>
+					<p class="onboarding-lead">Se tieni i film da vedere su Letterboxd o IMDb, puoi portarli in myCimmena.</p>
+					<div class="onboarding-sources">
+						<button class="onboarding-source" type="button" data-ob-source="letterboxd"><strong>Sì, su Letterboxd</strong><span>Con la watchlist arrivano anche diario e voti</span></button>
+						<button class="onboarding-source" type="button" data-ob-source="imdb"><strong>Sì, su IMDb</strong><span>La tua Watchlist di IMDb</span></button>
+						<button class="onboarding-source" type="button" data-ob-next><strong>No, parto da zero</strong><span>Si può importare anche dopo, dalle Impostazioni</span></button>
+					</div>
+					<p class="onboarding-restore-link">Hai un backup di myCimmena? <button class="text-button" type="button" data-ob-restore>Ripristinalo</button></p>
+				`, { nextLabel: '' });
+			}
+			return frame(`
+				<h1 tabindex="-1">Da ${IMPORT_SOURCES[source]}</h1>
+				<p class="onboarding-lead">Scarica il file così, poi sceglilo qui sotto.</p>
+				${importHowTo(source)}
+				<p class="help-text">Non hai il file adesso? Puoi importare quando vuoi da Impostazioni → Importa da Letterboxd o IMDb.</p>
+			`, {
+				main: `<label class="button file-button">Scegli il file ${source === 'letterboxd' ? '.zip' : '.csv'}<input type="file" accept="${FILE_ACCEPT}" data-ob-import-file></label>`,
+				extra: '<button class="button secondary" type="button" data-ob-next>Non ho il file adesso</button><button class="button secondary" type="button" data-ob-source="">Indietro</button>',
+				showBack: false
+			});
+		},
+		// Il saluto, con quello che è arrivato dall'importazione e il promemoria del backup (i dati stanno solo qui).
+		end: () => {
+			const imported = state().imported || {};
+			const parts = [
+				imported.watchlist ? `${imported.watchlist === 1 ? 'un titolo' : `${imported.watchlist} titoli`} nella watchlist` : '',
+				imported.diary ? `${imported.diary === 1 ? 'una visione' : `${imported.diary} visioni`} nel diario` : ''
+			].filter(Boolean);
+			return frame(`
+				<img class="onboarding-logo" src="assets/logo.svg" alt="">
+				<h1 tabindex="-1">Ciao${profile().name ? `, ${escapeHtml(profile().name)}` : ''}!</h1>
+				<p class="onboarding-lead">${parts.length ? `È tutto pronto: ho portato ${parts.join(' e ')}.` : `È tutto pronto. Cerca il primo film da aggiungere alla watchlist con il ${icon('add')} in alto.`}</p>
+				<div class="onboarding-backup">
+					${icon('save')}
+					<p><strong>I tuoi dati stanno solo su questo telefono.</strong> Ogni tanto esporta un backup da Impostazioni → Backup: serve anche per cambiare telefono. Dopo 30 giorni senza, te lo ricordo io.</p>
+				</div>
+			`, { nextLabel: 'Entra', nextAttrs: 'data-ob-finish' });
+		}
 	};
+
+	// Dopo la watchlist di Letterboxd: nello stesso .zip ci sono anche diario e voti. Se l'app si è chiusa nel frattempo
+	// il file non c'è più in memoria e lo si sceglie di nuovo.
+	function diaryOffer() {
+		const count = state().imported?.watchlist || 0;
+		return frame(`
+			<h1 tabindex="-1">Watchlist importata ✓</h1>
+			<p class="onboarding-lead">${count ? `${count === 1 ? 'Un titolo è arrivato' : `${count} titoli sono arrivati`} nella tua watchlist. ` : ''}Nello stesso file di Letterboxd ci sono anche il tuo diario e i voti: li porto in myCimmena?</p>
+			<p class="help-text">Ogni visione entra nel diario con la sua data e il suo voto (le stelle di Letterboxd raddoppiate: 3½ stelle = 7 spipe).</p>
+		`, {
+			main: lastFile
+				? '<button class="button" type="button" data-ob-import-diary>Importa diario e voti</button>'
+				: `<label class="button file-button">Scegli di nuovo il file .zip<input type="file" accept="${FILE_ACCEPT}" data-ob-diary-file></label>`,
+			extra: '<button class="button secondary" type="button" data-ob-next>No, grazie</button>',
+			showBack: false
+		});
+	}
+
+	// Fine di un'importazione partita dal benvenuto: si contano i titoli e le visioni arrivati, per il saluto.
+	async function watchlistImported(file, result) {
+		const imported = { ...state().imported, watchlist: (state().imported?.watchlist || 0) + (result?.count || 0) };
+		if (state().importSource === 'letterboxd' && /\.zip$/i.test(file.name)) {
+			lastFile = file;
+			return goTo('import', { imported, offerDiary: true });
+		}
+		return next({ imported });
+	}
+	const diaryImported = result => next({ imported: { ...state().imported, diary: (state().imported?.diary || 0) + (result?.added || 0) }, offerDiary: false });
+	const importDiary = file => openImport({ file, kind: 'diary', afterImport: diaryImported });
 
 	// Risposte del modulo del passaggio corrente (nome, compleanno e film del cuore).
 	function formValues() {
@@ -269,6 +323,12 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 			bindMoviePicker(root, { onPick: movie => store.saveMovie(movie) });
 			const favorite = root.querySelector('input[name="favoriteMovieId"]');
 			favorite?.addEventListener('change', () => saveFavorite(favorite.value).catch(showErrorToast));
+			// Il ✓ della tastiera chiude la tastiera: aperta, copriva "Avanti".
+			root.querySelector('#ob-name')?.addEventListener('keydown', event => {
+				if (event.key !== 'Enter') return;
+				event.preventDefault();
+				event.currentTarget.blur();
+			});
 		}
 		if (step() === 'key') {
 			// Chiave valida: si resta qui con l'esito e il pulsante "Avanti"; si prosegue quando lo decide l'utente.
@@ -295,7 +355,9 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 			}
 			const plan = event.target.closest('[data-ob-plan]');
 			if (plan) return void await goTo('cards', { choice: plan.dataset.obPlan });
-			if (event.target.closest('[data-ob-cards-next]')) return void await goTo('confirm', { choice: choice() || 'light' });
+			const source = event.target.closest('[data-ob-source]');
+			if (source) return void await goTo('import', { importSource: source.dataset.obSource || null });
+			if (event.target.closest('[data-ob-import-diary]') && lastFile) return void importDiary(lastFile);
 			if (event.target.closest('[data-ob-skip]')) return void await next();
 			if (event.target.closest('[data-ob-restore]')) return void openBackup({ onResult: saveRestoreResult });
 			if (event.target.closest('[data-ob-dismiss]')) return void await goTo(step(), { restore: null });
@@ -309,7 +371,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 				await store.updateKv('settings', full
 					? { detailMode: 'full', omdbKeyStatus: settings.omdbKey && settings.omdbKeyStatus === 'valid' ? 'valid' : (settings.omdbKeyStatus || 'missing') }
 					: { detailMode: 'light' });
-				return void await next();
+				return void await next({ choice: full ? 'full' : 'light' });
 			}
 			if (event.target.closest('[data-ob-finish]')) {
 				await store.updateKv('onboarding', { done: true, restore: null, finishedAt: new Date().toISOString() });
@@ -330,12 +392,18 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 	});
 
 	// Il file della watchlist scelto direttamente dal pulsante: la finestra dell'importazione parte già con quello.
+	// Il .zip di Letterboxd scelto di nuovo per diario e voti (se l'app si era chiusa dopo la watchlist).
 	root.addEventListener('change', event => {
-		const input = event.target.closest('[data-ob-import-file]');
+		const input = event.target.closest('[data-ob-import-file], [data-ob-diary-file]');
 		const file = input?.files?.[0];
 		if (!file) return;
 		input.value = '';
-		openImport({ file, afterImport: () => next() });
+		if (input.matches('[data-ob-diary-file]')) {
+			lastFile = file;
+			importDiary(file);
+		} else {
+			openImport({ file, afterImport: result => watchlistImported(file, result).catch(showErrorToast) });
+		}
 	});
 
 	// Esito del ripristino (backup-ui.js), salvato prima che l'app si ridisegni. Il backup può contenere un onboarding
@@ -344,10 +412,13 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		await store.updateKv('onboarding', { done: false, step: step(), restore: result });
 	}
 
-	// Tasto Indietro di Android durante l'onboarding: passaggio precedente (dal primo non si fa niente).
+	// Tasto Indietro di Android durante l'onboarding: passaggio precedente; dai passaggi per un servizio si torna alla
+	// domanda "da dove?". Dal primo l'app va in sottofondo ('minimize', back-button.js), come dalla Home.
 	function handleBack() {
 		if (!isActive()) return false;
-		if (step() !== 'welcome') back();
+		if (step() === 'welcome') return 'minimize';
+		if (step() === 'import' && state().importSource && !state().offerDiary) goTo('import', { importSource: null });
+		else back();
 		return true;
 	}
 

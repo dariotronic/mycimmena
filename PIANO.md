@@ -108,16 +108,16 @@ Store IndexedDB (schema versione 2, in `www/assets/js/store.js`). `profile`, `se
 
 ## 4. Onboarding (primo avvio)
 
-Ogni passaggio ha "Indietro". Alla fine niente è definitivo: tutto si cambia dalle Impostazioni.
+Ogni passaggio ha "Indietro". Alla fine niente è definitivo: tutto si cambia dalle Impostazioni. Nella 2.0 i passaggi sono scesi da 8 a 5 (6 con la versione completa): la conferma della versione è passata nella scelta delle schede e "I tuoi dati stanno qui" nel saluto finale. Chi si era fermato su un passaggio tolto riparte dal più vicino. La barra in alto ha un trattino per passaggio; la chiave sta sul trattino delle schede, così la barra non si allunga scegliendo la versione completa.
 
-1. **Benvenuto:** logo, una riga su cos'è myCimmena, pulsante "Iniziamo".
-2. **Chi sei:** nome (con cui l'app ti saluta), compleanno facoltativo ("per farti gli auguri") e film del cuore facoltativo.
+1. **Benvenuto:** logo, "Ti do il benvenuto in myCimmena" (neutro: l'app non sa ancora chi sei), una riga su cos'è e tre righe su cosa fa, con le icone della barra in basso (watchlist e Hypometro, serate e Randomizer, diario). Pulsanti "Iniziamo" e "Ho un backup: ripristinalo". Il tasto Indietro di Android qui manda l'app in sottofondo, come dalla Home.
+2. **Chi sei:** nome (con cui l'app ti saluta), compleanno facoltativo ("per farti gli auguri") e film del cuore facoltativo. Scelto il film, compare "Colora l'app con la sua locandina", già acceso (§18). Il ✓ della tastiera chiude la tastiera, che altrimenti copre "Avanti".
 3. ~~Due chiacchiere~~: tolto nella 2.0 (vedi §18). Il film del cuore è passato in "Chi sei"; chi si era fermato qui riparte da lì.
-4. **Quanto dettagliate vuoi le schede?** Due schede di esempio dello **stesso film vero**, una accanto all'altra:
-   - **Light:** locandina, titolo, anno, tipo, attori principali. "Funziona subito, non serve nient'altro."
-   - **Completa:** in più trama, regista, cast, durata, genere, voto IMDb, premi, episodi delle serie. "Serve una chiave gratuita di OMDb: ti registri solo con la mail, senza altri dati personali, e ci vogliono 2–3 minuti."
-5. **Conferma:** riepilogo della scelta con i pro e i contro dei due piani affiancati. "Confermo Light" oppure "Confermo Completa", più "Torna al confronto".
-6. **Solo se ha scelto Completa: attivazione della chiave.**
+4. **Quanto dettagliate vuoi le schede?** L'interruttore Light / Completa e sotto la scheda d'esempio dello **stesso film vero** nella versione scelta, con i suoi pro e contro:
+   - **Light:** locandina, titolo, anno, tipo, attori principali. Funziona subito, senza registrazione; niente trama, regista, durata e genere, e gli episodi delle serie li indichi tu.
+   - **Completa:** in più trama, regista, cast, durata, genere, voto IMDb, premi, stagioni ed episodi caricati da soli. Serve una chiave gratuita di OMDb (solo la mail, 2–3 minuti), fino a 1000 schede al giorno.
+   - Il pulsante è "Scelgo Light" oppure "Scelgo Completa": la conferma, che prima era un passaggio a sé, è questa.
+5. **Solo se ha scelto Completa: attivazione della chiave.**
    1. Spiegazione breve: cos'è OMDb, che la chiave è gratuita e personale e che arriva per email (con Hotmail/Outlook può tardare fino a un'ora).
    2. "Apri la pagina di registrazione": apre `https://www.omdbapi.com/apikey.aspx` nel browser interno. L'utente sceglie FREE, scrive la mail e preme "Generate API Key". L'app **non** compila il modulo al suo posto.
    3. "Controlla la tua mail": la chiave arriva per email, insieme a un eventuale link di attivazione da cliccare.
@@ -127,12 +127,10 @@ Ogni passaggio ha "Indietro". Alla fine niente è definitivo: tutto si cambia da
       - chiave rifiutata → "Chiave non valida o non ancora attivata: hai cliccato il link nella mail?"
       - rete assente → riprova
    6. "La inserisco più tardi" è sempre disponibile e porta alla modalità completa **in attesa** (§5).
-7. **Il backup:** una schermata spiega che i dati vivono solo su questo telefono e dove trovare "Esporta backup".
-8. **Hai già una watchlist altrove?** Si possono portare in myCimmena i film da vedere salvati su Letterboxd o IMDb. Due schede, una per servizio, con i passaggi per scaricare il file (dettagli in §9):
-   - **Letterboxd:** dal sito (non dall'app), Impostazioni → Data → "Export your data". Si scarica un file `.zip`: myCimmena lo legge così com'è, non serve estrarlo.
-   - **IMDb:** dal sito, apri la tua Watchlist → menu "⋯" → "Export". Il file si prepara nella pagina "Your exports", da cui si scarica il `.csv`.
-   - Pulsanti: **"Ho il file, importa"** (apre la finestra dell'importazione di §9) e **"Più tardi"**, con la nota "Lo trovi sempre in Impostazioni → Importa watchlist".
-9. **Fine:** "Ciao, {nome}!" e si entra nella Watchlist (vuota, con un invito a cercare il primo film, oppure con i film importati).
+6. **Hai già una watchlist altrove?** Prima la domanda, con tre risposte: "Sì, su Letterboxd", "Sì, su IMDb", "No, parto da zero". Poi i passaggi per scaricare il file solo per il servizio scelto (dettagli in §9), con "Scegli il file", "Non ho il file adesso" e "Indietro" (che torna alla domanda, anche col tasto di Android). Il ripristino di un backup resta come link sotto la domanda.
+   - **Letterboxd:** dal sito (non dall'app), Impostazioni → Data → "Export your data". Si scarica un file `.zip`: myCimmena lo legge così com'è. Finita la watchlist, lo stesso `.zip` porta anche diario e voti: l'app lo propone ("Importa diario e voti" / "No, grazie"). Se l'app si è chiusa nel frattempo, il file si sceglie di nuovo.
+   - **IMDb:** dal sito, apri la tua Watchlist → menu "⋯" → "Export". Il file si prepara nella pagina "Your exports", da cui si scarica il `.csv`. I voti di IMDb sono un altro file: si importano dalle Impostazioni.
+7. **Fine:** "Ciao, {nome}!" con quello che è arrivato ("ho portato 42 titoli nella watchlist e 310 visioni nel diario"), oppure l'invito a cercare il primo film. Sotto, il promemoria del backup: i dati stanno solo sul telefono, si esportano da Impostazioni → Backup, e dopo 30 giorni senza l'app lo ricorda. Si entra nella Watchlist.
 
 Se l'app viene chiusa a metà, al riavvio riparte dal passaggio raggiunto.
 
@@ -389,7 +387,7 @@ Dalla 2.0 l'app ha la grafica della versione mobile del sito: stesso foglio di s
 
 - I nomi delle variabili sono quelli del sito, così i due fogli di stile si confrontano e le correzioni si riportano facilmente. I valori veri stanno in cima a `www/style.css`.
 - I palchi scuri (la serata in Home, la slot del Randomizer) restano scuri anche di giorno e hanno il loro accento (`--stage-*`).
-- **Colori dal film del cuore** (Impostazioni): sostituiscono solo l'accento, con contrasto di almeno 4,5:1; i neutri non cambiano. Spenti finché non li si accende; nel benvenuto, scegliendo il film del cuore, compare l'interruttore già acceso. Si applicano subito: se la locandina del film appena scelto non è ancora sul telefono si scarica per prima. Nelle Impostazioni c'è un'anteprima (un palco della serata, un pulsante, un'etichetta, una barra di avanzamento), che a colori spenti mostra come sarebbe l'app, con le pastiglie dei colori della locandina adatti come accento (fino a sei, lontani fra loro almeno 30° sulla ruota) e "Rimescola colori", che passa al successivo. La scelta si ricorda nelle impostazioni come tinta (`posterAccent`), così vale anche dopo un backup.
+- **Colori dal film del cuore** (Impostazioni): sostituiscono solo l'accento, con contrasto di almeno 4,5:1; i neutri non cambiano. Spenti finché non li si accende; nel benvenuto, scegliendo il film del cuore, compare l'interruttore già acceso. Si applicano subito: se la locandina del film appena scelto non è ancora sul telefono si scarica per prima. Nelle Impostazioni c'è un'anteprima (un palco della serata, un pulsante, un'etichetta, una barra di avanzamento), che a colori spenti mostra come sarebbe l'app, con le pastiglie dei colori della locandina adatti come accento (fino a sei, lontani fra loro almeno 30° sulla ruota) e "Rimescola colori", che passa al successivo. La scelta si ricorda nelle impostazioni come tinta (`posterAccent`), così vale anche dopo un backup. Una locandina in bianco e nero fa l'app in bianco e nero: accento nero di giorno e bianco di notte, con la scritta del colore opposto; sui palchi scuri è bianco anche di giorno. Gli interruttori accesi hanno il pallino del colore della scritta sull'accento, che sul bianco della notte è scuro.
 - Barra di stato e schermata di avvio di Android seguono il tema attivo.
 - **Icona:** il rapace a colori del sito sul blu `#2a4dff`. `node tools/icons.js` rigenera da `www/assets/logo.svg` icona adattiva, icone classiche e tonde, schermate di avvio e favicon. Di notte il logo usa i colori di `www/assets/logo-scuro.svg`.
 

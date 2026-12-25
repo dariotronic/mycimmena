@@ -56,7 +56,7 @@ myCimmena non è sul Play Store: si installa scaricando il file dell'app (un APK
 2. Quando il download è finito, tocca la notifica o apri il file dai *Download*.
 3. La prima volta Android ti chiede di **consentire l'installazione di app da questa origine** (il browser, per esempio Chrome): tocca *Impostazioni*, attiva *Consenti da questa origine* e torna indietro.
 4. Tocca **Installa**. Se compare *Play Protect* (“App non riconosciuta”), tocca *Altri dettagli* → *Installa comunque*: succede con tutte le app che non arrivano dal Play Store.
-5. Apri **myCimmena**: un breve benvenuto ti chiede nome, gusti e che schede preferisci. Tutto si può cambiare dopo dalle Impostazioni.
+5. Apri **myCimmena**: un breve benvenuto ti chiede nome, compleanno, film del cuore e che schede preferisci, e se vuoi porta la tua watchlist da Letterboxd o IMDb. Tutto si può cambiare dopo dalle Impostazioni.
 
 > Se l'app mostra “Serve un aggiornamento”, aggiorna **Android System WebView** (o Chrome) dal Play Store e riaprila.
 

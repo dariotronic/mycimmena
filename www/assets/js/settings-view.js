@@ -54,7 +54,6 @@ export function createSettingsViews(context) {
 	function posterColorsPanel(favorite, on) {
 		const theme = getPosterTheme();
 		const name = escapeHtml(movieName(favorite));
-		if (theme.status === 'none') return `<p class="help-text poster-colors-note">La locandina di ${name} è in bianco e nero: resta il blu di myCimmena.</p>`;
 		if (theme.status !== 'ready') {
 			return `<p class="help-text poster-colors-note" role="status">${theme.status === 'waiting' ? `Scarico la locandina di ${name} per leggerne i colori (serve la connessione)…` : `Leggo i colori della locandina di ${name}…`}</p>`;
 		}
@@ -73,13 +72,14 @@ export function createSettingsViews(context) {
 				</div>
 			</div>
 			<p class="help-text poster-colors-note">${on ? 'L’app adesso è così.' : 'Così sarebbe l’app: accendi l’interruttore per usare questi colori.'}</p>
+			${theme.mono ? `<p class="help-text poster-colors-note">La locandina di ${name} è in bianco e nero, e così l’app: nera di giorno, bianca di notte.</p>` : `
 			<div class="poster-choices">
 				<div class="poster-swatches" role="group" aria-label="Colori della locandina adatti come accento">
 					${theme.swatches.map((swatch, index) => `<button class="poster-swatch" type="button" data-poster-choice="${index}" style="--swatch: ${escapeHtml(swatch)}" aria-pressed="${index === theme.pick}" aria-label="Colore ${index + 1} di ${theme.count}${index === 0 ? ', quello proposto' : ''}" title="Colore ${index + 1}"></button>`).join('')}
 				</div>
 				<button class="button secondary poster-shuffle" type="button" data-poster-shuffle${theme.count < 2 ? ' disabled' : ''}>${icon('shuffle')}Rimescola colori</button>
 			</div>
-			${theme.count < 2 ? '<p class="help-text poster-colors-note">La locandina ha un solo colore adatto come accento.</p>' : ''}
+			${theme.count < 2 ? '<p class="help-text poster-colors-note">La locandina ha un solo colore adatto come accento.</p>' : ''}`}
 		`;
 	}
 

@@ -109,7 +109,8 @@ function secondaryFor(ranked, accent) {
 //   entro il 10%, il più presente);
 // - secondario: vedi secondaryFor. Se non c'è, il tema userà una tinta vicina all'accento;
 // - choices: l'accento con il suo secondario e poi le alternative per "Rimescola colori", dalla più accesa e presente.
-// { accent: { H, C } | null, secondary: { H, C } | null, choices: [{ accent, secondary }], bins: [{ H, C, share, vivid }] }
+//   Una locandina in bianco e nero ha una sola alternativa, { mono: true }: l'app in bianco e nero (monoPalette).
+// { accent: { H, C } | null, secondary: { H, C } | null, choices: [{ accent, secondary } | { mono: true }], bins: [{ H, C, share, vivid }] }
 export function posterColors(pixels) {
 	const total = Math.max(1, Math.floor(pixels.length / 3));
 	const bins = Array.from({ length: HUE_BINS }, () => ({ count: 0, x: 0, y: 0, chromas: [] }));
@@ -129,9 +130,9 @@ export function posterColors(pixels) {
 		return { H, C, median: percentile(sorted, 0.5), share: bin.count / total, vivid: Math.min(C, maxChroma(ACCENT_LIGHTNESS, H)) };
 	}).sort((first, second) => second.share - first.share);
 	const colorful = ranked.reduce((sum, bin) => sum + bin.share, 0);
-	// Locandina in bianco e nero (o quasi): niente accento, resta il blu dell'app.
+	// Locandina in bianco e nero (o quasi): niente accento colorato, l'app diventa in bianco e nero.
 	const candidates = ranked.filter(bin => bin.share >= ACCENT_MIN_SHARE && bin.median >= 0.04);
-	if (colorful < 0.03 || !candidates.length) return { accent: null, secondary: null, choices: [], bins: ranked };
+	if (colorful < 0.03 || !candidates.length) return { accent: null, secondary: null, choices: [{ mono: true }], bins: ranked };
 	const best = Math.max(...candidates.map(bin => bin.vivid));
 	const accent = candidates.filter(bin => bin.vivid >= best * 0.9).sort((first, second) => second.share - first.share)[0];
 	const picked = [accent];
@@ -167,10 +168,42 @@ function fill({ C, H }, dark) {
 	return { L: readableLightness({ C, H }, [WHITE], 4.6, 0.66, -0.005), on: WHITE };
 }
 
+// Bianco e nero, per le locandine senza colori: l'accento è il nero dell'inchiostro di giorno e il bianco della carta
+// di notte (con la scritta del colore opposto); sui palchi scuri, anche di giorno, è bianco. Tinte calde come i neutri
+// di style.css, non grigi freddi.
+export function monoPalette(mode = 'day') {
+	const night = mode === 'night';
+	const ink = night ? '#f3f0eb' : '#16130f';
+	const wash = night ? [243, 240, 235] : [22, 19, 15];
+	const alpha = value => `rgba(${wash.join(', ')}, ${value})`;
+	return {
+		'--accent': ink,
+		'--accent-hover': night ? '#ffffff' : '#2f2a25',
+		'--on-accent': night ? '#16130f' : '#ffffff',
+		'--rust': ink,
+		'--apricot': night ? '#d9d4cd' : '#4a443e',
+		'--on-ink-accent': night ? '#16130f' : '#e9e4dd',
+		'--accent-wash': alpha(night ? 0.1 : 0.06),
+		'--accent-wash-strong': alpha(night ? 0.16 : 0.1),
+		'--accent-wash-hover': alpha(night ? 0.13 : 0.08),
+		'--accent-focus': alpha(night ? 0.3 : 0.2),
+		'--accent-border': alpha(night ? 0.45 : 0.4),
+		'--rust-wash': alpha(night ? 0.1 : 0.05),
+		'--loader-fill': ink,
+		'--loader-accent': night ? '#6f685f' : '#9a938b',
+		'--stage-accent': '#f6f3ee',
+		'--stage-accent-hover': '#ffffff',
+		'--stage-on-accent': '#16130f',
+		'--stage-rust': '#d9d4cd',
+		'--stage-glow': 'rgba(246, 243, 238, 0.16)'
+	};
+}
+
 // Le variabili CSS del tema ("day" o "night") per un accento { H, C } e un secondario facoltativo (altrimenti una tinta
-// vicina all'accento). Cambia solo l'accento, con i suoi derivati e i palchi scuri (--stage-*); il secondario dà il
-// bagliore dei palchi e il dettaglio del caricamento.
-export function posterPalette({ accent, secondary = null }, mode = 'day') {
+// vicina all'accento), oppure per { mono: true } (monoPalette). Cambia solo l'accento, con i suoi derivati e i palchi
+// scuri (--stage-*); il secondario dà il bagliore dei palchi e il dettaglio del caricamento.
+export function posterPalette({ accent, secondary = null, mono = false }, mode = 'day') {
+	if (mono) return monoPalette(mode);
 	const night = mode === 'night';
 	const H = accent.H;
 	const C = Math.min(Math.max(accent.C, 0.1), 0.24);

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { contrast, maxChroma, oklchToHex, posterColors, posterPalette, rgbToOklch } from '../www/assets/js/poster-theme.js';
+import { contrast, maxChroma, monoPalette, oklchToHex, posterColors, posterPalette, rgbToOklch } from '../www/assets/js/poster-theme.js';
 import { POSTER_THEME_KEY, POSTER_THEME_VERSION, choiceIndex, createPosterTheme, themeForChoices, themeForPixels } from '../www/assets/js/poster-theme-ui.js';
 
 // Locandina finta: `parts` = [[r, g, b], quota] in ordine, su 48 × 72 pixel; il resto nero.
@@ -40,10 +40,33 @@ test('lets the most vivid color win over a larger dull one (Blade Runner)', () =
 	assert.ok(secondary && near(secondary.H, 110, 30), 'il giallo-verde resta come secondario');
 });
 
-test('keeps the app colors for a black and white poster (Get Out)', () => {
-	const getOut = poster([[[240, 240, 240], 0.5], [[120, 120, 120], 0.3]]);
-	assert.deepEqual([posterColors(getOut).accent, posterColors(getOut).secondary], [null, null]);
-	assert.deepEqual(themeForPixels('tt5052448', getOut), { v: POSTER_THEME_VERSION, movieId: 'tt5052448', none: true });
+test('turns the app black and white for a black and white poster: black by day, white by night', () => {
+	const bw = poster([[[240, 240, 240], 0.5], [[120, 120, 120], 0.3]]);
+	const colors = posterColors(bw);
+	assert.deepEqual([colors.accent, colors.secondary, colors.choices], [null, null, [{ mono: true }]]);
+	const theme = themeForPixels('tt0050083', bw);
+	assert.equal(theme.pick, 0);
+	assert.equal(theme.day['--accent'], '#16130f', 'di giorno l’accento è il nero dell’inchiostro');
+	assert.equal(theme.night['--accent'], '#f3f0eb', 'di notte il bianco della carta');
+	assert.deepEqual(theme.swatches, { day: ['#16130f'], night: ['#f3f0eb'] });
+	// Leggibile come gli accenti colorati: scritta sui pulsanti, testo d'accento sulla carta, palchi scuri.
+	const paper = { day: ['#f4f2ee', '#ffffff', '#ebe8e3'], night: ['#0e0d0c', '#181614', '#24211e'] };
+	for (const mode of ['day', 'night']) {
+		const palette = monoPalette(mode);
+		assert.deepEqual(posterPalette({ mono: true }, mode), palette);
+		assert.ok(contrast(palette['--accent'], palette['--on-accent']) >= 4.5, mode);
+		assert.ok(contrast(palette['--stage-accent'], palette['--stage-on-accent']) >= 4.5, mode);
+		for (const background of paper[mode]) assert.ok(contrast(palette['--rust'], background) >= 4.5, `${mode} su ${background}`);
+		assert.ok(contrast(palette['--stage-rust'], '#1f1b18') >= 4.5, mode);
+		// Stesse variabili degli accenti colorati: niente resta del blu di prima.
+		assert.deepEqual(Object.keys(palette).sort(), Object.keys(posterPalette({ accent: { H: 28, C: 0.18 } }, mode)).sort());
+	}
+	// "Rimescola" e le pastiglie non hanno niente da proporre; una tinta salvata non cambia niente.
+	assert.equal(choiceIndex(colors.choices, 30), 0);
+	// Gli interruttori accesi: il pallino prende il colore della scritta sull'accento (scuro sul bianco della notte).
+	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
+	assert.match(styles, /\.setting-switch\[aria-checked="true"\] \.setting-switch-thumb \{ background: var\(--on-accent\);/);
+	assert.match(styles, /\.switch:checked::before \{ background: var\(--on-accent\);/);
 });
 
 test('offers the other striking colors of the poster for "Rimescola colori", the proposed accent first', () => {

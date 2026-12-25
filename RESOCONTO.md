@@ -6,7 +6,7 @@ Stato al 24 dicembre 2026. Serve a riprendere il lavoro da un altro computer sen
 
 - `main` è alla **1.1.0**, l'ultima versione pubblicata.
 - La **2.0** è pronta sulla branch `allinea-sito` e non è ancora unita.
-- I 182 test automatici passano.
+- I 183 test automatici passano.
 - Il collaudo sul telefono è finito e i difetti trovati sono corretti.
 - **Si aspetta l'utente:** sta provando di persona l'app di prova, ripartita da zero (senza dati, dal benvenuto). Dopo le sue impressioni deciderà se unire e pubblicare. Finché prova, non cambiare i dati dell'app sul telefono.
 
@@ -40,7 +40,8 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
 4. **Via "dove" e "con chi"** (24 dicembre, da provare sul telefono): tolti da diario, serata (luogo, anche nell'immagine da condividere, nel calendario e nella notifica), benvenuto e profilo. I valori vecchi restano nei dati, nascosti. Le stagioni nella scheda di una serie si aprono una alla volta.
 5. **Profilo essenziale** (24 dicembre, da provare sul telefono): benvenuto e profilo chiedono solo nome, compleanno e film del cuore. "Due chiacchiere" non c'è più (il film del cuore è in "Chi sei?"), e nelle statistiche non c'è più la carta del regista. Le risposte vecchie restano nel profilo, nascoste.
 6. ~~Menu ⋮ della Watchlist~~: fatto il 24 dicembre (`www/assets/js/watchlist.js`, come il commit `994601c` del sito): dal menu aperto, il ⋮ di un altro titolo passa direttamente al suo menu. Da provare sul telefono.
-7. **Colori dal film del cuore** (25 dicembre, da provare sul telefono): si applicano subito, sia accendendo l'interruttore sia scegliendo il film nel benvenuto (dove compare l'interruttore, già acceso). Prima la locandina del film appena scelto si scaricava solo al riavvio, per questo serviva chiudere e riaprire l'app. Nelle Impostazioni ci sono un'anteprima, le pastiglie dei colori della locandina e "Rimescola colori".
+7. **Colori dal film del cuore** (25 dicembre, provati sul telefono): si applicano subito, sia accendendo l'interruttore sia scegliendo il film nel benvenuto (dove compare l'interruttore, già acceso). Prima la locandina del film appena scelto si scaricava solo al riavvio, per questo serviva chiudere e riaprire l'app. Nelle Impostazioni ci sono un'anteprima, le pastiglie dei colori della locandina e "Rimescola colori". Una locandina in bianco e nero fa l'app in bianco e nero (nera di giorno, bianca di notte).
+8. **Benvenuto più corto** (25 dicembre, da provare sul telefono): 5 passaggi invece di 8 (6 con la versione completa). La conferma della versione sta con la scelta delle schede; il backup è una riga del saluto finale, che dice anche cosa è stato importato. L'importazione chiede prima da dove e mostra solo i passaggi di quel servizio; da Letterboxd, dopo la watchlist, propone diario e voti dallo stesso `.zip`. La prima schermata dice cosa fa l'app; il ✓ della tastiera chiude la tastiera in "Chi sei?"; Indietro dal primo passaggio manda l'app in sottofondo. Dettagli in PIANO.md, §4.
 
 ## Cosa è stato provato
 

@@ -6,7 +6,7 @@ import { route } from './navigation.js';
 import { topDialog } from './modals.js';
 
 // `onBack` (facoltativo) gestisce il tasto dopo le finestre aperte, per esempio nell'onboarding: se restituisce true
-// basta così.
+// basta così; con 'minimize' l'app va in sottofondo (il primo passaggio dell'onboarding).
 export function initBackButton({ onBack = () => false } = {}) {
 	const app = globalThis.Capacitor?.Plugins?.App;
 	if (!app?.addListener) return;
@@ -29,7 +29,9 @@ export function handleBack({ app, canGoBack, onBack = () => false }) {
 	}
 	// Un foglio sta già uscendo: due tocchi veloci non devono anche cambiare pagina.
 	if (busy) return;
-	if (onBack()) return;
+	const handled = onBack();
+	if (handled === 'minimize') return void app.minimizeApp();
+	if (handled) return;
 	if (route() !== 'home') {
 		if (canGoBack) history.back();
 		else location.hash = '#home';

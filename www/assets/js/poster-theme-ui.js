@@ -3,13 +3,14 @@
 // per quello scuro. Si calcola una volta per film e si tiene in localStorage, così boot.js lo applica prima del primo
 // disegno (niente lampo blu all'apertura).
 // Dalla locandina escono anche le alternative di "Rimescola colori": quella scelta si ricorda nelle impostazioni come
-// tinta (posterAccent: { movieId, hue }), così regge anche se il calcolo cambia e si ritrova dopo un backup.
+// tinta (posterAccent: { movieId, hue }), così regge anche se il calcolo cambia e si ritrova dopo un backup. Una
+// locandina in bianco e nero fa l'app in bianco e nero (nera di giorno, bianca di notte).
 import { posterColors, posterPalette } from './poster-theme.js';
 
 export const POSTER_THEME_KEY = 'mycimmena-poster-theme';
 // Si alza quando cambia il calcolo dei colori: le palette salvate con un numero diverso si rifanno. Il numero è scritto
 // anche in boot.js, che non può importare moduli.
-export const POSTER_THEME_VERSION = 3;
+export const POSTER_THEME_VERSION = 4;
 const SAMPLE_WIDTH = 48;
 const SAMPLE_HEIGHT = 72;
 // Una tinta salvata vale per l'alternativa più vicina, se è entro questa distanza sulla ruota dei colori.
@@ -49,13 +50,14 @@ async function samplePixels(blob) {
 const hueDistance = (first, second) => Math.min(Math.abs(first - second), 360 - Math.abs(first - second));
 
 // L'alternativa da usare per una tinta salvata: la più vicina entro HUE_MATCH, altrimenti la prima (quella proposta).
+// Il bianco e nero non ha tinta.
 export function choiceIndex(choices, hue) {
 	if (!Number.isFinite(hue) || !choices?.length) return 0;
-	let best = 0;
+	let best = -1;
 	choices.forEach((choice, index) => {
-		if (hueDistance(choice.accent.H, hue) < hueDistance(choices[best].accent.H, hue)) best = index;
+		if (choice.accent && (best < 0 || hueDistance(choice.accent.H, hue) < hueDistance(choices[best].accent.H, hue))) best = index;
 	});
-	return hueDistance(choices[best].accent.H, hue) <= HUE_MATCH ? best : 0;
+	return best >= 0 && hueDistance(choices[best].accent.H, hue) <= HUE_MATCH ? best : 0;
 }
 
 // Il tema per le alternative di una locandina, con quella scelta (`pick`) già in palette: { v, movieId, choices, pick,
@@ -70,16 +72,12 @@ export function themeForChoices(movieId, choices, hue = null) {
 	return { v: POSTER_THEME_VERSION, movieId, choices, pick, day: posterPalette(choices[pick], 'day'), night: posterPalette(choices[pick], 'night'), swatches };
 }
 
-// Calcolo della palette per un film: il tema di themeForChoices oppure { v, movieId, none: true } (bianco e nero).
-export function themeForPixels(movieId, pixels, hue = null) {
-	const colors = posterColors(pixels);
-	if (!colors.accent) return { v: POSTER_THEME_VERSION, movieId, none: true };
-	return themeForChoices(movieId, colors.choices, hue);
-}
+// Calcolo della palette per un film (themeForChoices); per una locandina in bianco e nero l'unica alternativa è { mono: true }.
+export const themeForPixels = (movieId, pixels, hue = null) => themeForChoices(movieId, posterColors(pixels).choices, hue);
 
 // Il tema salvato vale ancora per questo film e per questa tinta?
 const fits = (theme, movieId, hue) => theme?.v === POSTER_THEME_VERSION && theme.movieId === movieId
-	&& (theme.none || (Array.isArray(theme.choices) && theme.choices.length && theme.pick === choiceIndex(theme.choices, hue)));
+	&& Array.isArray(theme.choices) && theme.choices.length > 0 && theme.pick === choiceIndex(theme.choices, hue);
 
 // `ensurePoster(movieId)`: scarica subito la locandina che manca (posters.js, poi `sync` quando arriva).
 // `onChange()`: il tema calcolato in sottofondo è cambiato (le Impostazioni ridisegnano l'anteprima).
@@ -108,7 +106,7 @@ export function createPosterTheme({ store, getData, ensurePoster = () => {}, onC
 	// Le variabili della modalità in uso (giorno o notte) sopra quelle di style.css.
 	function apply(theme) {
 		clear();
-		if (!theme || theme.none) return;
+		if (!theme) return;
 		const vars = theme[mode()];
 		for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
 		applied = Object.keys(vars);
@@ -138,7 +136,7 @@ export function createPosterTheme({ store, getData, ensurePoster = () => {}, onC
 		}
 		const hue = savedHue(favorite.id);
 		const known = [current, readSaved()].find(theme => theme?.v === POSTER_THEME_VERSION && theme.movieId === favorite.id);
-		if (known && (fits(known, favorite.id, hue) || known.choices?.length)) {
+		if (known?.choices?.length) {
 			current = fits(known, favorite.id, hue) ? known : themeForChoices(favorite.id, known.choices, hue);
 			settle();
 			return;
@@ -175,22 +173,30 @@ export function createPosterTheme({ store, getData, ensurePoster = () => {}, onC
 	// Sceglie un'alternativa della locandina (pastiglia o "Rimescola colori"): la tinta va nelle impostazioni e il
 	// tema si rifà subito. Il ridisegno lo fa chi chiama.
 	async function choose(index) {
-		if (!current?.choices?.[index]) return;
-		await store.updateKv('settings', { posterAccent: { movieId: current.movieId, hue: current.choices[index].accent.H } });
-		current = themeForChoices(current.movieId, current.choices, current.choices[index].accent.H);
+		const choice = current?.choices?.[index];
+		if (!choice) return;
+		const hue = choice.accent?.H ?? null;
+		await store.updateKv('settings', { posterAccent: { movieId: current.movieId, hue } });
+		current = themeForChoices(current.movieId, current.choices, hue);
 		settle();
 	}
 	const shuffle = () => (current?.choices?.length > 1 ? choose((current.pick + 1) % current.choices.length) : Promise.resolve());
 
-	// Per le Impostazioni: { status, pick, count, vars, swatches } con le variabili e le pastiglie della modalità in uso.
-	// status: 'empty' (niente film del cuore), 'ready', 'none' (locandina in bianco e nero), 'waiting' (locandina da
-	// scaricare) o 'loading'.
+	// Per le Impostazioni: { status, pick, count, mono, vars, swatches } con le variabili e le pastiglie della modalità in
+	// uso; mono: la locandina è in bianco e nero. status: 'empty' (niente film del cuore), 'ready', 'waiting' (locandina
+	// da scaricare) o 'loading'.
 	function info() {
 		const favorite = getData().favorite;
 		if (!favorite) return { status: 'empty' };
 		if (current?.movieId !== favorite.id) return { status: waiting === favorite.id ? 'waiting' : 'loading' };
-		if (current.none) return { status: 'none' };
-		return { status: 'ready', pick: current.pick, count: current.choices.length, vars: current[mode()], swatches: current.swatches[mode()] };
+		return {
+			status: 'ready',
+			pick: current.pick,
+			count: current.choices.length,
+			mono: current.choices.every(choice => choice.mono),
+			vars: current[mode()],
+			swatches: current.swatches[mode()]
+		};
 	}
 
 	// L'anteprima e le pastiglie delle Impostazioni seguono il giorno e la notte senza ridisegnare la pagina.

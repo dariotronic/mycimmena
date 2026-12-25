@@ -15,7 +15,7 @@
 	try {
 		var posterTheme = JSON.parse(localStorage.getItem('mycimmena-poster-theme') || 'null');
 		// v: il numero di poster-theme-ui.js (POSTER_THEME_VERSION); le palette di versioni vecchie non si applicano.
-		var vars = posterTheme && posterTheme.v === 3 && !posterTheme.none && posterTheme[document.documentElement.dataset.theme === 'night' ? 'night' : 'day'];
+		var vars = posterTheme && posterTheme.v === 4 && posterTheme[document.documentElement.dataset.theme === 'night' ? 'night' : 'day'];
 		if (vars) {
 			for (var name in vars) {
 				if (Object.prototype.hasOwnProperty.call(vars, name)) document.documentElement.style.setProperty(name, vars[name]);
