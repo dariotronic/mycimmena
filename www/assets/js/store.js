@@ -640,6 +640,8 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 		return transaction(['movies', 'viewings'], 'readwrite', async ({ movies, viewings: store }) => {
 			let added = 0;
 			let skipped = 0;
+			// Un millisecondo dopo l'altro, nell'ordine del file: è l'ordine in cui il diario mostra i film senza data.
+			const base = Date.now();
 			for (const { movie, viewings } of prepared) {
 				const known = await request(movies.get(movie.id));
 				await request(movies.put(known ? { ...known, ...movie, details: known.details || movie.details, detailsFetchedAt: known.detailsFetchedAt || movie.detailsFetchedAt, seasons: known.seasons || movie.seasons } : movie));
@@ -650,7 +652,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 						skipped += 1;
 						continue;
 					}
-					const viewing = normalizeViewing({ ...input, movieId: movie.id });
+					const viewing = normalizeViewing({ ...input, movieId: movie.id, createdAt: input.createdAt || new Date(base + added).toISOString() });
 					await request(store.put(viewing));
 					existing.push(viewing);
 					added += 1;

@@ -185,6 +185,11 @@ test('saves films seen without a date once, and keeps them out of the year count
 	assert.deepEqual(await store.importViewings([{ movie: thing, viewings: [{ date: null, rating: 9, notes: '' }] }]), { added: 0, skipped: 1 }, 'già nel diario con la sua data');
 	const state = await store.loadAll();
 	assert.equal(state.viewings.find(viewing => viewing.movieId === alien.id).date, null);
+	// Le visioni di un'importazione entrano una dopo l'altra, nell'ordine del file.
+	const many = ['tt0000021', 'tt0000022', 'tt0000023'].map(id => ({ movie: { id, title: id, type: 'movie' }, viewings: [{ date: null, rating: null, notes: '' }] }));
+	await store.importViewings(many);
+	const order = (await store.loadAll()).viewings.filter(viewing => viewing.movieId.startsWith('tt000002')).sort((first, second) => first.createdAt.localeCompare(second.createdAt)).map(viewing => viewing.movieId);
+	assert.deepEqual(order, ['tt0000021', 'tt0000022', 'tt0000023']);
 
 	const viewings = [
 		{ movieId: thing.id, movie: thing, date: '2026-03-01', rating: 9 },
@@ -205,8 +210,8 @@ test('lists the films seen without a date at the bottom of the diary, and lets t
 	const thing = { id: 'tt2', title: 'The Thing', year: '1982' };
 	const data = { movies: [], viewings: [
 		{ id: 'a', movieId: 'tt2', date: '2026-11-20', movie: thing, notes: '', rating: 9 },
-		{ id: 'z', movieId: 'tt3', date: null, movie: { id: 'tt3', title: 'Zodiac', year: '2007' }, notes: '', rating: 7 },
-		{ id: 'b', movieId: 'tt1', date: null, movie: alien, notes: '', rating: 8 }
+		{ id: 'z', movieId: 'tt3', date: null, movie: { id: 'tt3', title: 'Zodiac', year: '2007' }, notes: '', rating: 7, createdAt: '2026-12-25T10:00:00.001Z' },
+		{ id: 'b', movieId: 'tt1', date: null, movie: alien, notes: '', rating: 8, createdAt: '2026-12-25T10:00:00.002Z' }
 	] };
 	const views = createViews({
 		getData: () => data,
@@ -219,7 +224,7 @@ test('lists the films seen without a date at the bottom of the diary, and lets t
 		today: () => '2026-11-22'
 	});
 	const html = views.renderDiaryRows();
-	assert.match(html, /data-archive-entry="2026-11-20-1"[\s\S]*class="archive-entry archive-undated" data-archive-entry="senza-data-2"[\s\S]*<h2 class="archive-date">Senza data<\/h2>[\s\S]*data-viewing-id="b"[\s\S]*data-viewing-id="z"/, 'in ordine alfabetico');
+	assert.match(html, /data-archive-entry="2026-11-20-1"[\s\S]*class="archive-entry archive-undated" data-archive-entry="senza-data-2"[\s\S]*<h2 class="archive-date">Senza data<\/h2>[\s\S]*data-viewing-id="z"[\s\S]*data-viewing-id="b"/, 'nell\'ordine in cui sono entrati');
 	assert.doesNotMatch(html, /il null|undefined/);
 	const form = views.renderViewingForm({ movie: alien, viewing: data.viewings[2] });
 	assert.match(form, /data-clearable="true"[^>]*data-placeholder="Senza data: non ricordo quando"[\s\S]*name="date" value=""/);

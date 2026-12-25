@@ -260,9 +260,9 @@ export function createDiaryViews(context) {
 		});
 		const groups = days.map(day => ({ date: day.date, entries: groupEpisodes(day.items) }));
 		// I film visti senza data (importati con la data del voto) stanno in fondo, in un gruppo a parte, in tutti e due i
-		// versi, in ordine alfabetico: possono essere centinaia.
+		// versi, nell'ordine in cui sono entrati (quello del file importato: store.js importViewings).
 		const undated = viewings.filter(viewing => !viewing.date)
-			.sort((first, second) => String(first.movie?.title || '').localeCompare(String(second.movie?.title || ''), 'it', { sensitivity: 'base' }));
+			.sort((first, second) => String(first.createdAt || '').localeCompare(String(second.createdAt || '')));
 		const found = groups.reduce((sum, day) => sum + day.entries.length, 0) + undated.length;
 		const summary = filtering ? `<p class="archive-result-count">${found} ${found === 1 ? 'visione' : 'visioni'}${groups.length ? ` in ${groups.length} ${groups.length === 1 ? 'giorno' : 'giorni'}` : ''}${groups.length && undated.length ? ` e ${undated.length} senza data` : ''}</p>` : '';
 		return pills + summary + (ascending ? [...groups].reverse() : groups).map(day => `

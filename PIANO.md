@@ -309,7 +309,7 @@ Si raggiunge dall'onboarding (§4, passaggio 8) e da Impostazioni → "Importa w
   - **Tieni le date dei giorni con pochi voti** (la scelta di partenza, se ci sono giorni affollati): i titoli dei giorni affollati restano senza data;
   - **Sono le date in cui li ho visti**: si tengono tutte;
   - **Nessuna**: tutti visti senza data.
-- **Visti senza data** (`date: null`): nel diario stanno in fondo, nel gruppo "Senza data"; la data si aggiunge con la matita (nel calendario della visione "Nessuna data" la toglie). Contano nelle statistiche di sempre (film visti, voti, generi, i più amati) ma non in quelle di un anno né nelle colonne dei mesi e degli anni; la Home non li propone tra "Visti di recente" e "Da votare".
+- **Visti senza data** (`date: null`): nel diario stanno in fondo, nel gruppo "Senza data", nell'ordine del file importato; la data si aggiunge con la matita (nel calendario della visione "Nessuna data" la toglie). Contano nelle statistiche di sempre (film visti, voti, generi, i più amati) ma non in quelle di un anno né nelle colonne dei mesi e degli anni; la Home non li propone tra "Visti di recente" e "Da votare".
 - Le visioni già nel diario non si importano due volte: con la data, stesso titolo e giorno; senza, basta lo stesso titolo.
 
 ---
