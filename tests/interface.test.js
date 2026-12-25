@@ -108,7 +108,10 @@ test('lists series in progress under "Stai guardando" with a quick button for th
 	const paused = renderWatchingRow({ ...data.watching[0], status: 'paused' }, { poster });
 	assert.match(paused, /In pausa/);
 	assert.doesNotMatch(paused, /data-series-next/);
-	assert.match(makeViews(data).renderHome(), /<h2 id="watching-title" class="home-section-title">Stai guardando<\/h2>/);
+	const home = makeViews(data).renderHome();
+	assert.match(home, /<h2 id="watching-title" class="home-section-title">Stai guardando<\/h2>/);
+	// Subito sotto la serata: è la prima sezione della Home.
+	assert.match(home, /<div class="home-extras">\s*<section[^>]*>\s*<div class="home-section-head">\s*<h2 id="watching-title"/);
 	assert.match(makeViews(data).renderMovieList(), /Stai guardando/);
 });
 

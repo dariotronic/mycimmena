@@ -214,11 +214,14 @@ export function createViews(context) {
 		return candidates.filter(viewing => picked.includes(viewing.movieId));
 	}
 
-	// Home, sotto la serata: i più attesi della watchlist (Hypometro; senza voti, gli ultimi aggiunti), le serie in corso,
-	// tre film visti ancora da votare e le ultime visioni. Toccando una riga si apre la scheda (data-movie-row, movie-info.js).
+	// Home, sotto la serata: prima le serie in corso (a portata di dito, per segnare il prossimo episodio), poi i più
+	// attesi della watchlist (Hypometro; senza voti, gli ultimi aggiunti), tre film visti ancora da votare e le ultime
+	// visioni. Toccando una riga si apre la scheda (data-movie-row, movie-info.js).
 	function renderHomeExtras() {
 		const data = getData();
 		const sections = [];
+		const watching = renderWatching();
+		if (watching) sections.push(watching);
 		const byAdded = (first, second) => (second.added_at || '').localeCompare(first.added_at || '');
 		const voted = (data.movies || []).filter(movie => watchlistVotes(movie).total);
 		const awaited = (voted.length ? voted : [...(data.movies || [])])
@@ -227,8 +230,6 @@ export function createViews(context) {
 		if (awaited.length) {
 			sections.push(homeSection(voted.length ? 'I più attesi' : 'Da vedere', awaited.map(movie => homePosterCard(movie, voteMarker(movie))).join(''), '#lista', 'Watchlist', 'carousel'));
 		}
-		const watching = renderWatching();
-		if (watching) sections.push(watching);
 		const todo = pickHomeTodo(unratedViewings(data.viewings));
 		if (todo.length) {
 			sections.push(homeSection('Da votare', todo.map(viewing => homeMiniRow(viewing.movie, escapeHtml(formatDate(viewing.date)), diaryViews.editButton(viewing))).join(''), '#diario', 'Diario'));
