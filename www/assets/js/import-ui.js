@@ -3,7 +3,8 @@
 // l'indicatore "Abbinamento 34/120 · ancora circa 2 minuti", riepilogo con i titoli da controllare, salvataggio.
 // I file di IMDb non hanno abbinamento (hanno già tutto, watchlist-import.js): si passa subito al riepilogo.
 // Dalle Impostazioni si parte come nel benvenuto: prima da dove (`source`), con i passaggi solo per quel servizio, poi
-// tutti i file insieme; dopo la watchlist, diario e voti (gli stessi file, o per IMDb come scaricare i voti).
+// tutti i file insieme; dopo la watchlist, nella stessa finestra, diario e voti degli stessi file (passo 2 di 2), o per
+// IMDb, se i voti non c'erano, come scaricarli.
 // Si può chiudere a metà: il lavoro resta salvato (con il suo kind) e alla riapertura si riprende.
 // Da Letterboxd (kind 'letterboxd', letterboxd-import.js) lo zip intero, a passi: cosa c'è nel file e cosa portare,
 // ricerca su IMDb, i dubbi (con "Vedi su Letterboxd"), i film con il cuore, le date, il riepilogo.
@@ -67,14 +68,24 @@ const WATCHLIST_HOW_TO = {
 				<li>${t('Apri imdb.com e la tua <strong>Watchlist</strong>.')}</li>
 				<li>${t('Menu <strong>⋯</strong> → <strong>Export</strong>.')}</li>
 				<li>${t('Dalla pagina <strong>Your exports</strong> scarica il file <code>.csv</code> quando è pronto.')}</li>
-				<li>${t('Vuoi anche i voti? Dalla pagina <strong>Your Ratings</strong>, sempre <strong>⋯</strong> → <strong>Export</strong>. Puoi scegliere i file tutti insieme: myCimmena capisce da sola qual è la watchlist e quali sono i voti.')}</li>
+				<li>${t('Vuoi anche i voti? Dalla pagina <strong>Your Ratings</strong>, sempre <strong>⋯</strong> → <strong>Export</strong>. Lo stesso per le liste che vuoi portare (apri la lista → <strong>⋯</strong> → <strong>Export</strong>).')}</li>
 			</ol>
 		</section>
 	`
 };
-export const importHowTo = (source = '') => `
-	<div class="onboarding-import">${WATCHLIST_HOW_TO[source] ? WATCHLIST_HOW_TO[source](t('Come scaricare il file')) : `${WATCHLIST_HOW_TO.letterboxd()}${WATCHLIST_HOW_TO.imdb()}`}</div>
+// IMDb esporta un file per pagina: si scelgono tutti insieme, e la finestra li importa uno dopo l'altro (finish). Lo
+// dice prima di scegliere, non dopo la watchlist.
+const IMDB_ALL_FILES = () => `
+	<div class="import-callout">
+		${icon('info')}
+		<div><p>${t('<strong>Scegli tutti i file insieme</strong>: la watchlist, i voti e le liste. Capisco da sola cos’è ognuno e li importo uno dopo l’altro, senza richiederteli.')}</p></div>
+	</div>
 `;
+export const importHowTo = (source = '') => `
+	<div class="onboarding-import">${WATCHLIST_HOW_TO[source] ? WATCHLIST_HOW_TO[source](t('Come scaricare il file')) : `${WATCHLIST_HOW_TO.letterboxd()}${WATCHLIST_HOW_TO.imdb()}`}${source === 'imdb' ? IMDB_ALL_FILES() : ''}</div>
+`;
+// Il pulsante per scegliere i file, nelle Impostazioni e nel benvenuto.
+export const sourceFilesLabel = source => (source === 'letterboxd' ? t('Scegli il file .zip') : t('Scegli tutti i file .csv'));
 
 export const FILE_ACCEPT ='.csv,.zip,text/csv,text/comma-separated-values,application/zip,application/x-zip-compressed,application/octet-stream';
 
@@ -202,29 +213,32 @@ export function renderDateChoices(job) {
 // Come scaricare i voti di IMDb, dopo la watchlist (qui e nel benvenuto).
 export const imdbRatingsHowTo = () => `<div class="onboarding-import">${IMDB_RATINGS_HOW_TO.replace('<h2>IMDb</h2>', `<h2>${t('Come scaricare i voti')}</h2>`)}</div>`;
 
-// Dopo un'importazione, quello che c'era negli stessi file per l'altra: diario e voti dopo la watchlist (lo zip di
-// Letterboxd, o il file dei voti di IMDb scelto insieme), oppure la watchlist dopo il diario. Senza file (la watchlist
-// di IMDb scelta da sola): come scaricare i voti, e il pulsante per sceglierli.
+// Dopo la watchlist di IMDb scelta da sola: come scaricare i voti, e il pulsante per sceglierli. (Quello che negli
+// stessi file c'era per l'altra importazione viene subito dopo, senza chiedere: chainHeader.)
 function renderOffer(offer) {
-	const diary = offer.kind === 'diary';
-	if (!offer.files.length) {
-		return `
-			<p class="import-summary"><strong>${escapeHtml(offer.done)}</strong></p>
-			<p>${t('Hai dato dei voti su IMDb? Esportali anche quelli e li porto nel diario.')}</p>
-			${imdbRatingsHowTo()}
-			<p class="help-text">${t('Ogni voto entra nel diario. IMDb però dà il giorno del voto, non della visione: prima di importare scegli tu quali date tenere.')}</p>
-			<div class="button-row">
-				${fileInput('data-import-file', t('Scegli i file dei voti .csv'))}
-				<button class="text-button" type="button" data-import-close>${t('No, grazie')}</button>
-			</div>
-		`;
-	}
 	return `
 		<p class="import-summary"><strong>${escapeHtml(offer.done)}</strong></p>
-		<p>${diary ? t('Nei file che hai scelto ci sono anche il diario e i voti: li porto nel diario?') : t('Tra i file che hai scelto c’è anche una watchlist: la porto in myCimmena?')}</p>
+		<p>${t('Hai dato dei voti su IMDb? Esportali anche quelli e li porto nel diario.')}</p>
+		${imdbRatingsHowTo()}
+		<p class="help-text">${t('Ogni voto entra nel diario. IMDb però dà il giorno del voto, non della visione: prima di importare scegli tu quali date tenere.')}</p>
 		<div class="button-row">
-			<button class="button" type="button" data-import-rest>${diary ? t('Importa diario e voti') : t('Importa la watchlist')}</button>
+			${fileInput('data-import-file', t('Scegli i file dei voti .csv'))}
 			<button class="text-button" type="button" data-import-close>${t('No, grazie')}</button>
+		</div>
+	`;
+}
+
+// Watchlist e voti scelti insieme: due passi nella stessa finestra, uno dopo l'altro (finish). Il primo dice che poi
+// viene l'altro con gli stessi file; il secondo che cosa è entrato con il primo (`done`).
+function chainHeader(kind, { step, done = '' }) {
+	const note = step === 1
+		? (kind === 'diary' ? t('Poi la watchlist, dagli stessi file: non serve sceglierli di nuovo.') : t('Poi diario e voti, dagli stessi file: non serve sceglierli di nuovo.'))
+		: done;
+	return `
+		<div class="import-steps">
+			<ol class="import-steps-bar" aria-hidden="true"><li class="${step === 1 ? 'active' : 'done'}"></li><li${step === 2 ? ' class="active"' : ''}></li></ol>
+			<p class="import-step-label">${t('Passo {step} di {steps} · {part}', { step, steps: 2, part: kind === 'diary' ? t('Diario e voti') : t('Watchlist') })}</p>
+			${note ? `<p class="help-text">${escapeHtml(note)}</p>` : ''}
 		</div>
 	`;
 }
@@ -474,15 +488,16 @@ function renderLetterboxd({ job, phase, progress, error, watchlistIds }) {
 }
 
 // `source`: il servizio scelto nelle Impostazioni (i passaggi solo per quello). `skipToDiary`: tra i file scelti ci sono
-// anche diario e voti, e dal riepilogo della watchlist si può saltare a quelli.
-export function renderImportBody({ job, phase, progress = null, error = '', kind = 'watchlist', offer = null, source = '', skipToDiary = false, watchlistIds = new Set() }) {
+// anche diario e voti, e dal riepilogo della watchlist si può saltare a quelli. `chain`: il passo, se i file sono per
+// tutte e due le importazioni (chainHeader).
+export function renderImportBody({ job, phase, progress = null, error = '', kind = 'watchlist', offer = null, source = '', skipToDiary = false, chain = null, watchlistIds = new Set() }) {
 	if (job?.kind === 'letterboxd') return renderLetterboxd({ job, phase, progress, error, watchlistIds });
 	if (!job && offer) return renderOffer(offer);
 	if (!job && IMPORT_SOURCES[source]) {
 		return `
 			<p>${t('Scarica il file così, poi sceglilo qui sotto.')}</p>
 			${importHowTo(source)}
-			${fileInput('data-import-file', source === 'letterboxd' ? t('Scegli il file .zip') : t('Scegli i file .csv'))}
+			${fileInput('data-import-file', sourceFilesLabel(source))}
 			${error ? `<p class="status-message error" role="alert">${escapeHtml(error)}</p>` : ''}
 		`;
 	}
@@ -504,9 +519,11 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 	}
 	const summary = jobSummary(job);
 	const sourceName = IMPORT_SOURCES[job.source] || job.source;
+	const steps = chain ? chainHeader(job.kind, chain) : '';
 	if (phase === 'matching' || summary.pending) {
 		const done = progress?.done ?? summary.total - summary.pending;
 		return `
+			${steps}
 			<p>${t(job.kind === 'diary' ? 'Diario di {source}{file}: cerco ogni titolo su IMDb.' : 'Watchlist di {source}{file}: cerco ogni titolo su IMDb.', { source: escapeHtml(sourceName), file: job.fileName ? ` (${escapeHtml(job.fileName)})` : '' })}</p>
 			<div class="import-progress">
 				<progress max="${summary.total}" value="${done}"></progress>
@@ -532,6 +549,7 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 	const count = diary ? viewingCount(job) : matched.length;
 	if (summary.skipped) parts.push(tn(summary.skipped, '{count} saltato', '{count} saltati'));
 	return `
+		${steps}
 		<p class="import-summary"><strong>${escapeHtml(parts.join(', '))}.</strong></p>
 		${fromFile ? `<p class="help-text">${t('Entrano subito, con i titoli del file. Locandine e attori arrivano dopo, in sottofondo: li cerco su IMDb mentre usi l’app.')}</p>` : ''}
 		${doubts.length ? `
@@ -576,10 +594,12 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	let stopRequested = false;
 	let onDone = () => {};
 	let kind = 'watchlist';
-	// File scelti insieme che servono all'altra importazione (sortImportFiles), e la proposta dopo il salvataggio.
+	// File scelti insieme che servono all'altra importazione (sortImportFiles), e la proposta dei voti di IMDb.
 	let aside = [];
 	let offerRest = true;
 	let offer = null;
+	// Il secondo passo con gli stessi file (finish): { done }, cosa è entrato con il primo.
+	let chained = null;
 	// Il servizio scelto nelle Impostazioni ('letterboxd' o 'imdb'), per i passaggi e il titolo della finestra.
 	let source = '';
 
@@ -594,9 +614,12 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 
 	function draw() {
 		const choosing = !job && !offer && IMPORT_SOURCES[source];
-		title.textContent = choosing ? t('Importa da {source}', { source: IMPORT_SOURCES[source] }) : letterboxd() ? t('Importa da {source}', { source: 'Letterboxd' }) : kind === 'diary' ? t('Importa diario e voti') : t('Importa watchlist');
+		const chain = !job ? null : chained ? { step: 2, done: chained.done } : offerRest && aside.length ? { step: 1 } : null;
+		// I due passi con gli stessi file hanno lo stesso titolo, il servizio: cosa si importa lo dice il passo.
+		const from = choosing ? IMPORT_SOURCES[source] : letterboxd() ? 'Letterboxd' : chain ? IMPORT_SOURCES[job.source] : '';
+		title.textContent = from ? t('Importa da {source}', { source: from }) : kind === 'diary' ? t('Importa diario e voti') : t('Importa watchlist');
 		const skipToDiary = offerRest && kind === 'watchlist' && aside.length > 0;
-		body.innerHTML = renderImportBody({ job, phase, progress, error, kind, offer, source, skipToDiary, watchlistIds: watchlistMovieIds() });
+		body.innerHTML = renderImportBody({ job, phase, progress, error, kind, offer, source, skipToDiary, chain, watchlistIds: watchlistMovieIds() });
 		hydrateIcons(body);
 	}
 
@@ -613,13 +636,15 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	// arrivato: { kind: 'watchlist', count }, { kind: 'diary', added, skipped } o { kind: 'letterboxd', watchlist, diary }. Si aspetta prima di chiudere la
 	// finestra, così sotto c'è già il passaggio nuovo (senza, per un attimo si rivedeva quello vecchio).
 	// Un'importazione lasciata a metà si riprende, qualunque sia il suo tipo. Con `files` (già scelti, dall'onboarding)
-	// si parte subito con quelli; `offerRest: false` se dei file per l'altra importazione si occupa chi chiama.
+	// si parte subito con quelli; `offerRest: false` se dei file per l'altra importazione si occupa chi chiama. Se no,
+	// con watchlist e voti negli stessi file, `afterImport` arriva due volte: una per passo.
 	// `source` (dalle Impostazioni): si parte dai passaggi per quel servizio, e i file scelti vanno prima nella watchlist.
 	async function open({ afterImport = () => {}, kind: wantedKind = 'watchlist', file = null, files = file ? [file] : [], offerRest: rest = true, source: from = '' } = {}) {
 		onDone = afterImport;
 		offerRest = rest;
 		error = '';
 		offer = null;
+		chained = null;
 		source = from;
 		// File già scelti: si leggono prima di aprire la finestra, che si apre già sull'abbinamento (o sul riepilogo).
 		// Prima mostrava per un attimo la scelta del file, con le istruzioni di Letterboxd e IMDb.
@@ -707,7 +732,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		}
 	}
 
-	// I file scelti si smistano: quelli per l'importazione aperta si importano, gli altri si propongono alla fine. Se
+	// I file scelti si smistano: quelli per l'importazione aperta si importano, gli altri vengono dopo (finish). Se
 	// sono tutti per l'altra (il file dei voti scelto da "Importa watchlist"), si importano per quella.
 	async function chooseFiles(files) {
 		if (await prepare(files) && !letterboxd() && jobSummary(job).pending) await match();
@@ -747,14 +772,24 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		return true;
 	}
 
-	// Dopo il salvataggio la finestra si chiude, a meno che nei file non ci sia altro da proporre (renderOffer). Dopo la
-	// watchlist di IMDb scelta da sola (`from` 'imdb'): come scaricare i voti, come nel benvenuto.
-	function finish(done, from = '') {
+	// Dopo il salvataggio: quello che negli stessi file c'è per l'altra importazione (i voti di IMDb scelti con la
+	// watchlist) viene subito dopo, nella stessa finestra. Prima si chiedeva "li porto nel diario?", e chi aveva già
+	// scelto i voti pensava di doverli scegliere di nuovo. Dopo la watchlist di IMDb scelta da sola (`from` 'imdb'): come
+	// scaricare i voti, come nel benvenuto (renderOffer). Se no la finestra si chiude.
+	async function finish(done, from = '') {
 		const rest = offerRest && aside.length ? aside : [];
 		aside = [];
-		const askRatings = offerRest && kind === 'watchlist' && from === 'imdb';
-		if (!rest.length && !askRatings) return void dialog.close();
-		offer = { kind: kind === 'diary' ? 'watchlist' : 'diary', files: rest, done };
+		if (rest.length) {
+			chained = { done };
+			kind = kind === 'diary' ? 'watchlist' : 'diary';
+			await chooseFiles(rest);
+			const scroller = body.closest('.dialog-scroll');
+			if (scroller) scroller.scrollTop = 0;
+			return;
+		}
+		chained = null;
+		if (!(offerRest && kind === 'watchlist' && from === 'imdb')) return void dialog.close();
+		offer = { kind: 'diary', done };
 		draw();
 	}
 
@@ -792,7 +827,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 			showToast('diaryImported', result);
 			onImported(ids);
 			await Promise.resolve(onDone({ kind: 'diary', ...result })).catch(showErrorToast);
-			finish(t('Diario importato: {viewings}.', { viewings: tn(result.added, '{count} visione', '{count} visioni') }));
+			await finish(t('Diario importato: {viewings}.', { viewings: tn(result.added, '{count} visione', '{count} visioni') }));
 			return;
 		}
 		const movies = moviesToImport(job);
@@ -805,7 +840,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		showToast('watchlistImported', { count: added.length });
 		onImported(added);
 		await Promise.resolve(onDone({ kind: 'watchlist', count: added.length })).catch(showErrorToast);
-		finish(t('Watchlist importata: {titles}.', { titles: tn(added.length, '{count} titolo', '{count} titoli') }), from);
+		await finish(t('Watchlist importata: {titles}.', { titles: tn(added.length, '{count} titolo', '{count} titoli') }), from);
 	}
 
 	// Dopo una scelta cambiano solo la barra e la riga che dice cosa succede (i titoli aperti restano aperti).
@@ -831,6 +866,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		}
 		await store.clearImportJob();
 		job = null;
+		chained = null;
 		await refresh();
 		draw();
 	}
@@ -843,12 +879,6 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 			}
 			if (phase === 'matching') return;
 			if (event.target.closest('[data-import-close]')) return void dialog.close();
-			if (event.target.closest('[data-import-rest]') && offer) {
-				const { kind: next, files } = offer;
-				offer = null;
-				kind = next;
-				return void await chooseFiles(files);
-			}
 			// Dal riepilogo della watchlist, dritti a diario e voti degli stessi file (la watchlist non entra).
 			if (event.target.closest('[data-import-skip]') && aside.length) {
 				const files = aside;
@@ -856,6 +886,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 				await store.clearImportJob();
 				job = null;
 				kind = 'diary';
+				chained = { done: '' };
 				await refresh();
 				return void await chooseFiles(files);
 			}
@@ -948,7 +979,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		if (!input?.files?.length) return;
 		// Dalla proposta dei voti di IMDb (dopo la watchlist): i file vanno nel diario.
 		if (offer) {
-			kind = offer.kind;
+			kind = 'diary';
 			offer = null;
 		}
 		chooseFiles([...input.files]);

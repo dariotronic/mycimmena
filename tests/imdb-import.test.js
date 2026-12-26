@@ -198,10 +198,14 @@ test('sorts the files chosen together: watchlist, diary, both in the Letterboxd 
 	assert.deepEqual(withSeen.items.map(item => item.status), ['seen', 'matched']);
 	const history = await readHistoryFiles([ratings, watchlist]);
 	assert.equal(history.entries.length, 6, 'la watchlist scelta con i voti non diventa diario');
-	// Dopo la watchlist, quello che c'è per il diario si propone.
-	const offer = renderImportBody({ job: null, offer: { kind: 'diary', files: [ratings], done: 'Watchlist importata: 2 titoli.' } });
-	assert.match(offer, /<strong>Watchlist importata: 2 titoli\.<\/strong>[\s\S]*data-import-rest>Importa diario e voti<\/button>[\s\S]*data-import-close>No, grazie/);
-	assert.match(renderImportBody({ job: null, offer: { kind: 'watchlist', files: [watchlist], done: 'Diario importato: 6 visioni.' } }), /data-import-rest>Importa la watchlist/);
+	// Watchlist e voti scelti insieme: due passi nella stessa finestra. Il primo dice che i voti vengono dopo, dagli
+	// stessi file; il secondo cosa è entrato con il primo. Non si chiede più "li porto nel diario?".
+	const first = renderImportBody({ job: { ...withSeen, kind: 'watchlist' }, chain: { step: 1 } });
+	assert.match(first, /<li class="active"><\/li><li><\/li>[\s\S]*Passo 1 di 2 · Watchlist[\s\S]*Poi diario e voti, dagli stessi file: non serve sceglierli di nuovo\.[\s\S]*data-import-commit/);
+	const second = renderImportBody({ job: { ...createJob(await readHistoryFiles([ratings])), kind: 'diary' }, kind: 'diary', chain: { step: 2, done: 'Watchlist importata: 2 titoli.' } });
+	assert.match(second, /<li class="done"><\/li><li class="active"><\/li>[\s\S]*Passo 2 di 2 · Diario e voti[\s\S]*Watchlist importata: 2 titoli\.[\s\S]*class="import-dates"[\s\S]*data-import-commit/);
+	assert.doesNotMatch(second, /data-import-rest|li porto nel diario/);
+	assert.doesNotMatch(renderImportBody({ job: { ...withSeen, kind: 'watchlist' } }), /Passo \d di/, 'con i soli file della watchlist niente passi');
 });
 
 test('saves films seen without a date once, and keeps them out of the year counts', async () => {
@@ -342,18 +346,20 @@ test('opens the import window on the matching when the files are already chosen 
 		assert.deepEqual(searched, []);
 		// A importazione salvata, prima il passaggio dopo (sotto la finestra ancora aperta), poi la finestra si chiude.
 		const source = readFileSync(new URL('../www/assets/js/import-ui.js', import.meta.url), 'utf8');
-		assert.match(source, /await Promise\.resolve\(onDone\(\{ kind: 'diary', \.\.\.result \}\)\)\.catch\(showErrorToast\);\s+finish\(/);
-		assert.match(source, /await Promise\.resolve\(onDone\(\{ kind: 'watchlist', count: added\.length \}\)\)\.catch\(showErrorToast\);\s+finish\(/);
+		assert.match(source, /await Promise\.resolve\(onDone\(\{ kind: 'diary', \.\.\.result \}\)\)\.catch\(showErrorToast\);\s+await finish\(/);
+		assert.match(source, /await Promise\.resolve\(onDone\(\{ kind: 'watchlist', count: added\.length \}\)\)\.catch\(showErrorToast\);\s+await finish\(/);
 	} finally {
 		globalThis.document = saved.document;
 		globalThis.Element = saved.Element;
 	}
 });
 
-test('imports from Settings like the welcome: the chosen service, then the watchlist, then how to get the IMDb ratings', async () => {
-	// La finestra senza file: i passaggi solo per il servizio scelto, e il pulsante dei file giusti.
+test('imports from Settings like the welcome: the chosen service, then the watchlist, then the IMDb ratings chosen with it or how to get them', async () => {
+	// La finestra senza file: i passaggi solo per il servizio scelto, e il pulsante dei file giusti. Da IMDb, prima di
+	// scegliere: tutti i file insieme.
 	const imdb = renderImportBody({ job: null, source: 'imdb' });
-	assert.match(imdb, /<h2>Come scaricare il file<\/h2>[\s\S]*Your exports[\s\S]*Scegli i file \.csv/);
+	assert.match(imdb, /<h2>Come scaricare il file<\/h2>[\s\S]*Your exports[\s\S]*class="import-callout"[\s\S]*<strong>Scegli tutti i file insieme<\/strong>: la watchlist, i voti e le liste\.[\s\S]*Scegli tutti i file \.csv/);
+	assert.doesNotMatch(renderImportBody({ job: null, source: 'letterboxd' }), /Scegli tutti i file insieme/, 'da Letterboxd il file è uno');
 	assert.doesNotMatch(imdb, /Letterboxd<\/h2>/);
 	assert.match(renderImportBody({ job: null, source: 'letterboxd' }), /Export your data[\s\S]*Scegli il file \.zip/);
 	// Nelle Impostazioni si sceglie da dove, come nel benvenuto.
@@ -387,7 +393,7 @@ test('imports from Settings like the welcome: the chosen service, then the watch
 		const ui = makeUi(store);
 		await ui.open({ source: 'imdb' });
 		assert.equal(title.textContent, 'Importa da IMDb');
-		assert.match(body.innerHTML, /Scegli i file \.csv/);
+		assert.match(body.innerHTML, /Scegli tutti i file \.csv/);
 		// La sola watchlist: riepilogo, salvataggio, e poi come scaricare i voti (come nel benvenuto).
 		pick([fileOf('a1.csv', WATCHLIST)]);
 		await until(() => /data-import-commit/.test(body.innerHTML));
@@ -403,6 +409,25 @@ test('imports from Settings like the welcome: the chosen service, then the watch
 		await tap('[data-import-commit]');
 		assert.equal(dialog.open, false, 'finito il diario si chiude');
 		assert.equal(state.viewings.length > 0, true);
+
+		// Watchlist e voti scelti insieme: passo 1 la watchlist, passo 2 i voti, nella stessa finestra, senza chiedere.
+		const both = createStore({ indexedDB: new IDBFactory(), name: 'settings-import-both' });
+		state = await both.loadAll();
+		const together = makeUi(both);
+		await together.open({ source: 'imdb' });
+		pick([fileOf('a1.csv', WATCHLIST), fileOf('b2.csv', RATINGS)]);
+		await until(() => /data-import-commit/.test(body.innerHTML));
+		assert.equal(title.textContent, 'Importa da IMDb');
+		assert.match(body.innerHTML, /Passo 1 di 2 · Watchlist[\s\S]*Poi diario e voti, dagli stessi file/);
+		await tap('[data-import-commit]');
+		await until(() => /class="import-dates"/.test(body.innerHTML));
+		assert.ok(dialog.open, 'resta aperta, sui voti');
+		assert.equal(title.textContent, 'Importa da IMDb');
+		assert.match(body.innerHTML, /Passo 2 di 2 · Diario e voti[\s\S]*Watchlist importata: \d+ titol/);
+		assert.doesNotMatch(body.innerHTML, /data-import-rest|Scegli i file dei voti|li porto nel diario/);
+		await tap('[data-import-commit]');
+		assert.equal(dialog.open, false, 'finiti i voti si chiude');
+		assert.ok(state.watchlist.length > 0 && state.viewings.length > 0, 'entrati tutti e due');
 
 		// Watchlist e voti scelti insieme: dal riepilogo della watchlist si può saltare dritti ai voti.
 		const other = createStore({ indexedDB: new IDBFactory(), name: 'settings-import-skip' });

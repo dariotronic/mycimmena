@@ -47,7 +47,7 @@ function makeViews(data) {
 
 test('the welcome asks where the watchlist is, shows only that service and offers diary and votes from the Letterboxd zip or the IMDb ratings', () => {
 	const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
-	assert.match(importHowTo('imdb'), /<h2>Come scaricare il file<\/h2>[\s\S]*Your exports/);
+	assert.match(importHowTo('imdb'), /<h2>Come scaricare il file<\/h2>[\s\S]*Your exports[\s\S]*Scegli tutti i file insieme/);
 	assert.doesNotMatch(importHowTo('imdb'), /Letterboxd/);
 	assert.match(importHowTo(), /<h2>Letterboxd<\/h2>[\s\S]*<h2>IMDb<\/h2>/, 'nella finestra dell’importazione restano tutti e due');
 	const onboarding = read('../www/assets/js/onboarding.js');
@@ -57,6 +57,10 @@ test('the welcome asks where the watchlist is, shows only that service and offer
 	assert.match(onboarding, /const sorted = await sortImportFiles\(files\);\s+lastFiles = sorted\.diary;/);
 	assert.match(onboarding, /if \(lastFiles\.length \|\| state\(\)\.importSource === 'imdb'\) return goTo\('import', \{ imported, offerDiary: true \}\);/);
 	assert.match(onboarding, /openImport\(\{ files, kind: 'diary', afterImport: diaryImported, offerRest: false \}\)/);
+	// I voti scelti con la watchlist vengono subito dopo nella stessa finestra, che li manda qui come diario.
+	assert.match(onboarding, /openImport\(\{ files, offerRest: sorted\.diary\.length > 0, afterImport: result => watchlistImported\(result\)/);
+	assert.match(onboarding, /if \(result\?\.kind === 'diary'\) return diaryImported\(result\);/);
+	assert.match(onboarding, /main: fileInput\('data-ob-import-file', sourceFilesLabel\(source\)\)/);
 	assert.match(onboarding, /\$\{imdb && !ready \? imdbRatingsHowTo\(\) : ''\}/);
 	assert.match(imdbRatingsHowTo(), /<h2>Come scaricare i voti<\/h2>[\s\S]*Your Ratings/);
 	const importUi = read('../www/assets/js/import-ui.js');
