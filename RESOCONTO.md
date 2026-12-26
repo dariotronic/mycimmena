@@ -7,7 +7,7 @@ Stato al 26 dicembre 2026. Serve a riprendere il lavoro da un altro computer sen
 - La **2.0.0** è pubblicata (26 dicembre 2026, tag `v2.0.0`): `allinea-sito` è unita a `main`. Le note sono in `release-notes/2.0.0.md`.
 - I 217 test automatici passano.
 - Il collaudo sul telefono è finito e i difetti trovati sono corretti; l'utente ha provato di persona l'app di prova, dal benvenuto, con le sue importazioni vere da Letterboxd e IMDb.
-- **Da fare con l'utente:** l'aggiornamento dall'app pubblicata sul suo telefono (1.1.0 → 2.0.0), dall'avviso "È disponibile myCimmena 2.0.0". È la prima prova dal vero dell'installazione dall'app con il salto di versione.
+- **Aggiornamento dall'app provato dal vero** (26 dicembre): l'utente ha aggiornato l'app pubblicata sul suo telefono dalla 1.1.0 alla 2.0.0 dall'avviso "È disponibile myCimmena 2.0.0". L'APK della release ha lo stesso certificato della 1.1.0 e l'impronta calcolata da GitHub; dopo l'aggiornamento la versione è 2.0.0 (versionCode 20000), nessun crash, e profilo, impostazioni (versione completa con la chiave OMDb), watchlist con locandine e Hypometro e diario ci sono tutti (controllati dalle schermate: la build di release non si ispeziona).
 
 ## Cosa cambia nella 2.0
 
@@ -52,12 +52,12 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
 
 ## Cosa è stato provato
 
+Sul telefono dell'utente, l'aggiornamento dall'app pubblicata dalla 1.1.0 alla 2.0.0 con i suoi dati (26 dicembre; prima provato nel browser con la 1.1.0 vera e dati tipici, poi la 2.0 sulla stessa origine).
+
 Sul telefono, con la build di prova: benvenuto completo, ricerca e aggiunta, watchlist, Hypometro, serata, promemoria, Randomizer, visioni e diario, serie, statistiche, tema giorno e notte, impostazioni, backup e ripristino, importazione da Letterboxd, uso senza rete, chiusura forzata, tasto Indietro.
 
 **Non provato dal vero:**
 - l'invio di una segnalazione (compilata ma non spedita);
-- l'installazione di un aggiornamento dall'app (provata solo la ricerca);
-- l'aggiornamento della 1.1.0 pubblicata alla 2.0 sul telefono. Provato nel browser il 26 dicembre: la 1.1.0 vera con dati tipici (watchlist con Hypometro, serata con luogo, visioni con dove e con chi, serie con episodi, voto e nota, una serie vista "come un film"), poi la 2.0 sulla stessa origine. Dati tutti presenti, benvenuto non ripartito, nessun errore;
 - l'orizzontale sul telefono (visto solo nel browser, a 781×361);
 - altri modelli di telefono.
 
