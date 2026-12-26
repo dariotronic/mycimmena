@@ -1345,13 +1345,18 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .bar-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 10px 0 0; color: var(--muted); font-size: .74rem; }
 .bar-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--accent); }
 .bar-key.pending { margin-left: 8px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
-/* Le barre che aprono il modale dei film (data-stats-detail) mostrano il suggerimento solo passandoci sopra o con la
-   tastiera: toccandole si apre il modale. */
-.column-bar[data-tip]:hover::after, .column-bar[data-tip]:focus-visible::after, .column-bar[data-tip]:not([data-stats-detail]):focus::after,
-.bar-fill[data-tip]:hover::after, .bar-fill[data-tip]:focus-visible::after, .bar-fill[data-tip]:not([data-stats-detail]):focus::after {
-  content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 5; padding: 5px 9px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: .75rem; font-weight: 600; white-space: nowrap; transform: translateX(-50%); pointer-events: none;
+/* Le barre che aprono il modale dei film (data-stats-detail) mostrano il suggerimento solo passandoci sopra col mouse o
+   con la tastiera: toccandole si apre il modale. Il :hover conta solo con un mouse (hover: hover): sul telefono il tocco
+   lascia la barra in :hover, e l'etichetta restava aperta. L'etichetta va a capo invece di allargare la pagina. */
+.column-bar[data-tip]::after, .bar-fill[data-tip]::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 5; display: none; width: max-content; max-width: min(26rem, calc(100vw - 40px)); padding: 5px 9px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: .75rem; font-weight: 600; line-height: 1.35; text-align: left; white-space: normal; text-wrap: balance; transform: translateX(-50%); pointer-events: none;
 }
-.bar-fill[data-tip]:hover::after, .bar-fill[data-tip]:focus-visible::after, .bar-fill[data-tip]:not([data-stats-detail]):focus::after { left: 0; transform: none; }
+.bar-fill[data-tip]::after { left: 0; transform: none; }
+.column-bar[data-tip]:focus-visible::after, .column-bar[data-tip]:not([data-stats-detail]):focus::after,
+.bar-fill[data-tip]:focus-visible::after, .bar-fill[data-tip]:not([data-stats-detail]):focus::after { display: block; }
+@media (hover: hover) {
+  .column-bar[data-tip]:hover::after, .bar-fill[data-tip]:hover::after { display: block; }
+}
 .column:first-child .column-bar::after { left: 0 !important; transform: none !important; }
 .column:last-child .column-bar::after { left: auto !important; right: 0; transform: none !important; }
 /* `filter` chiude l'etichetta nel livello della sua barra: con z-index la barra sta davanti alle altre, e l'etichetta

@@ -247,3 +247,18 @@ test('does not redraw the page in the background while the randomizer reels are 
 	assert.match(script, /element\.scrollLeft = left;/);
 	assert.match(readFileSync(new URL('../www/assets/js/randomizer.js', import.meta.url), 'utf8'), /isSpinning: \(\) => Boolean\(rouletteTimer\)/);
 });
+
+// Sul telefono il tocco lascia la barra in :hover: l'etichetta restava aperta sopra il modale, su una riga sola, e
+// allargava la pagina.
+test('bar labels open on touch only for bars without the films dialog, and wrap instead of widening the page', () => {
+	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+	const label = styles.match(/\n\.column-bar\[data-tip\]::after, \.bar-fill\[data-tip\]::after \{([^}]*)\}/)?.[1] || '';
+	assert.match(label, /content: attr\(data-tip\);/);
+	assert.match(label, /display: none;/);
+	assert.match(label, /max-width: min\(26rem, calc\(100vw - 40px\)\);/);
+	assert.match(label, /white-space: normal;/);
+	assert.match(styles, /\.bar-fill\[data-tip\]:not\(\[data-stats-detail\]\):focus::after \{ display: block; \}/);
+	assert.match(styles, /@media \(hover: hover\) \{\n  \.column-bar\[data-tip\]:hover::after, \.bar-fill\[data-tip\]:hover::after \{ display: block; \}\n\}/);
+	assert.doesNotMatch(styles.replace(/@media \(hover: hover\) \{\n  \.column-bar\[data-tip\]:hover::after[^\n]*\n\}/, ''), /\[data-tip\]:hover::after/);
+	assert.doesNotMatch(label, /nowrap/);
+});
