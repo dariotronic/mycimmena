@@ -18,5 +18,6 @@ Altri documenti: [PIANO.md](PIANO.md) (funzioni e decisioni), [ORIGINE.md](ORIGI
 
 - `npm ci`, poi `npm test` (`node --test`). Il test di `server/feedback.php` si salta se non c'è PHP.
 - `npm run serve`: l'app nel browser su `http://localhost:8080`, senza funzioni native (la porta si cambia con la variabile `PORT`).
+- `npm run web`: la versione web (iPhone e telefoni dove l'APK non si installa) come su GitHub Pages, con la copia offline (`sw.js`). Pubblicata da `web.yml` a ogni Release o a mano; come funziona in PIANO.md, §20.
 - APK di prova: ogni push lo compila (tranne quelli di soli `.md`, `release-notes/` o `server/`) su GitHub Actions ("APK di prova"). Per installarlo: RESOCONTO.md, "Provare sul telefono".
 - `test.yml` parte solo su `main` e nelle pull request: sulle altre branch i test vanno lanciati in locale.

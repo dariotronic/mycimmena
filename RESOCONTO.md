@@ -5,7 +5,8 @@ Stato al 26 dicembre 2026. Serve a riprendere il lavoro da un altro computer sen
 ## A che punto siamo
 
 - La **2.0.0** è pubblicata (26 dicembre 2026, tag `v2.0.0`): `allinea-sito` è unita a `main`. Le note sono in `release-notes/2.0.0.md`.
-- I 217 test automatici passano.
+- I 235 test automatici passano.
+- **Versione web** (26 dicembre, da pubblicare e da provare su un iPhone vero): la stessa app su GitHub Pages, `https://dariotronic.github.io/mycimmena/`, che si "installa" dal browser. Serve per l'iPhone (senza App Store) e per i telefoni Android dove l'APK non si installa, come quello dell'amico dell'utente (Galaxy S8, Android 9). Vedi il punto 21.
 - Il collaudo sul telefono è finito e i difetti trovati sono corretti; l'utente ha provato di persona l'app di prova, dal benvenuto, con le sue importazioni vere da Letterboxd e IMDb.
 - **Aggiornamento dall'app provato dal vero** (26 dicembre): l'utente ha aggiornato l'app pubblicata sul suo telefono dalla 1.1.0 alla 2.0.0 dall'avviso "È disponibile myCimmena 2.0.0". L'APK della release ha lo stesso certificato della 1.1.0 e l'impronta calcolata da GitHub; dopo l'aggiornamento la versione è 2.0.0 (versionCode 20000), nessun crash, e profilo, impostazioni (versione completa con la chiave OMDb), watchlist con locandine e Hypometro e diario ci sono tutti (controllati dalle schermate: la build di release non si ispeziona).
 
@@ -50,6 +51,8 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
 19. **Scheda di un film con "I miei voti"** (26 dicembre, segnalato dall'utente, provato nel browser): la scheda di un film visto scorreva di lato, perché la matita accanto a ogni voto usciva di 18 punti a destra. Corretto: la riga del voto si stringe accanto alla matita (vedi i difetti istruttivi).
 20. **Titoli già visti fuori dalla watchlist importata** (26 dicembre, trovato controllando i dati dell'utente): un film visto e votato su Letterboxd, importato per primo, era finito anche nella watchlist importata subito dopo da IMDb, dove c'era ancora. Ora una watchlist importata (da IMDb o da Letterboxd) lascia fuori anche i titoli già nel diario, e il riepilogo li conta tra i "già visti, lasciati fuori". Sull'app di prova dell'utente quel film resta nella watchlist: la correzione vale per le importazioni nuove.
 
+21. **Versione web** (26 dicembre, provata in Chromium senza finestra con un iPhone e un Android simulati; da provare su un iPhone vero e sul telefono dell'amico): `www/` pubblicata su GitHub Pages da `web.yml`, dopo ogni Release o a mano. Si installa dal browser e funziona senza rete (`sw.js`, generato da `tools/build-web.js`). Il benvenuto aperto in una scheda comincia con come installarla (iPhone: Condividi → Aggiungi alla schermata Home; Android: il pulsante "Installa" di Chrome o il menu ⋮). Gli aggiornamenti arrivano con lo stesso avviso dell'APK: "Aggiorna" prende i file nuovi dal sito; senza, la versione nuova parte alla prossima apertura dopo una chiusura vera. Indietro passa dalla cronologia del browser. Mancano le notifiche; l'importazione va avanti solo con l'app sullo schermo; su Android il calendario apre Google Calendar. `server/feedback.php` accetta l'origine di GitHub Pages: va copiato nella repo del sito (`node tools/copy-server.js`) e pubblicato con il push del sito, solo con l'ok dell'utente. Dettagli in PIANO.md, §20.
+
 ## Cosa è stato provato
 
 Sul telefono dell'utente, l'aggiornamento dall'app pubblicata dalla 1.1.0 alla 2.0.0 con i suoi dati (26 dicembre; prima provato nel browser con la 1.1.0 vera e dati tipici, poi la 2.0 sulla stessa origine).
@@ -59,7 +62,8 @@ Sul telefono, con la build di prova: benvenuto completo, ricerca e aggiunta, wat
 **Non provato dal vero:**
 - l'invio di una segnalazione (compilata ma non spedita);
 - l'orizzontale sul telefono (visto solo nel browser, a 781×361);
-- altri modelli di telefono.
+- altri modelli di telefono;
+- la versione web su un iPhone vero e su un Android vero (provata in Chromium con i loro user agent: installazione, uso senza rete, aggiornamento, Indietro).
 
 ## Difetti istruttivi
 
@@ -68,6 +72,7 @@ Sul telefono, con la build di prova: benvenuto completo, ricerca e aggiunta, wat
 - **Serie "Completata" troppo presto:** fino alla 1.1.0 bastava finire le stagioni già scaricate. Ora `completedBy` in `series.js` aspetta di conoscerle tutte, e `details.js` riporta "In corso" quelle segnate per errore.
 - **Barra di stato:** l'app disegna sotto l'orologio, il browser no. Il CSS preso dal sito va controllato con i margini di sicurezza. In Playwright: `Emulation.setSafeAreaInsetsOverride`, 40 sopra e 24 sotto.
 - **Tastiera:** in Android rimpicciolisce la pagina, e la barra in basso ci saliva sopra. Se ne occupa `keyboard.js`.
+- **Versione web, `sw.js` in attesa:** con la pagina aperta, `skipWaiting()` non attiva subito la versione nuova. Chrome aspetta che il `sw.js` vecchio sia fermo, circa 30 secondi dopo l'ultima richiesta, quindi un passaggio automatico all'apertura avrebbe ricaricato la pagina mentre la si usava. Ora la versione nuova parte con "Aggiorna" o alla riapertura dopo una chiusura vera. Nelle prove con CDP, fermare il `sw.js` vecchio (`ServiceWorker.stopWorker`) attiva subito quello nuovo.
 - **App in sottofondo:** senza un servizio in primo piano Android congela la pagina pochi secondi dopo che l'app esce dallo schermo. Con il servizio va avanti, ma con lo schermo spento si ferma lo stesso dopo un minuto, anche con un wake lock (Honor, Android 17: pagina "hidden", timer fermi). Per provarlo: un ciclo di `fetch` nella pagina che si segna l'ora, poi `adb shell input keyevent 26`.
 - **Diario lento con tante visioni:** ogni riga disegna anche il voto in dieci gatti (nascosto finché non si apre), circa 4 KB di HTML e una ventina di SVG. Con 469 visioni erano 34 mila nodi e quasi due secondi di attesa: ora le righe arrivano 50 alla volta (`progressive.js`).
 - **Elenco dentro un foglio che non scorre più:** un elenco con `overflow-y: auto` e `overscroll-behavior: contain` dentro il foglio blocca lo scorrimento al tocco anche quando è troppo corto per scorrere: il gesto che parte da lì non passa al foglio. Nel riepilogo di Letterboxd, aperto "Titoli trovati", "Importa" restava sotto e irraggiungibile. Ora gli elenchi della finestra dell'importazione scorrono con il foglio. In Chromium senza finestra `Input.synthesizeScrollGesture` non scorre niente, nemmeno la pagina: per provarlo servono `touchStart`, `touchMove` e `touchEnd` a mano.

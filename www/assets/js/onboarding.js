@@ -14,6 +14,7 @@ import { posterColorsPanel } from './poster-theme-ui.js';
 import { IMPORT_SOURCES, sortImportFiles } from './watchlist-import.js';
 import { readLetterboxdExport } from './letterboxd-import.js';
 import { t, tn } from './i18n.js';
+import { installButton, installSteps } from './install-ui.js';
 
 export const STEPS = ['welcome', 'who', 'cards', 'key', 'import', 'end'];
 // Passaggi che non ci sono più: chi si era fermato lì riparte dal più vicino. "Due chiacchiere" (fino alla 1.1) è finito
@@ -56,8 +57,12 @@ const PLANS = {
 // watchlist, con il file già scelto.
 // onProfileSaved: dopo "Chi sei?" con il compleanno, per chiedere il permesso delle notifiche.
 // posterTheme: i colori dal film del cuore (createPosterTheme in poster-theme-ui.js), per l'anteprima sotto il film.
+// getWebInstall: nella versione web aperta dal browser, come installarla (web-app.js); promptInstall: l'"Installa" di
+// Chrome.
 const NO_POSTER_THEME = { info: () => ({ status: 'empty' }), choose: async () => {}, shuffle: async () => {} };
-export function createOnboarding({ store, details, getData, refresh, onFinish, openBackup = () => {}, openImport = () => {}, onProfileSaved = () => {}, posterTheme = NO_POSTER_THEME }) {
+// Versione web: "Continua nel browser" scelto in questo browser (il benvenuto non chiede più di installarla).
+const IN_BROWSER_KEY = 'mycimmena-web-in-browser';
+export function createOnboarding({ store, details, getData, refresh, onFinish, openBackup = () => {}, openImport = () => {}, onProfileSaved = () => {}, posterTheme = NO_POSTER_THEME, getWebInstall = () => null, promptInstall = async () => 'unavailable' }) {
 	const root = document.getElementById('onboarding');
 	let unbindKey = () => {};
 	// L'ultimo passaggio disegnato: un ridisegno in sottofondo che non cambia niente non lo rifà (render).
@@ -70,6 +75,17 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 	const savedStep = () => OLD_STEPS[state().step] || state().step;
 	const step = () => (STEPS.includes(savedStep()) ? savedStep() : 'welcome');
 	const isActive = () => !state().done;
+	let inBrowser = false;
+	const inBrowserChosen = () => {
+		try {
+			return inBrowser || localStorage.getItem(IN_BROWSER_KEY) === '1';
+		} catch {
+			return inBrowser;
+		}
+	};
+	// Versione web aperta da una scheda del browser (PIANO.md, §20): prima del benvenuto, come installarla. Sull'iPhone
+	// l'app installata ha dati suoi, separati da Safari: meglio installarla prima di cominciare.
+	const installGate = () => (step() === 'welcome' && !state().restore && !inBrowserChosen() ? getWebInstall() : null);
 	const choice = () => state().choice || (getData().settings?.detailMode === 'full' ? 'full' : null);
 
 	// Passaggi da saltare: la chiave serve solo a chi ha scelto la versione completa e non ne ha già una valida
@@ -205,8 +221,26 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		updateColors();
 	}
 
+	// Il primo passaggio della versione web nel browser: i passi per installarla, con "Installa" di Chrome se c'è, e
+	// "Continua nel browser" per chi vuole provarla subito (su un computer è l'azione principale).
+	function installView(install) {
+		const inBrowser = primary => `<button class="button${primary ? '' : ' secondary'}" type="button" data-ob-browser>${t('Continua nel browser')}</button>`;
+		const main = install.canPrompt ? installButton() : (install.kind === 'other' ? inBrowser(true) : '');
+		return frame(`
+			<div class="onboarding-language">
+				<span id="ob-language-label" class="visually-hidden">${t('Lingua')}</span>
+				${languageSwitch('ob-language-label')}
+			</div>
+			<img class="onboarding-logo" src="assets/logo.svg" alt="">
+			<h1 tabindex="-1">${t('Installa myCimmena')}</h1>
+			<p class="onboarding-lead">${t('Aggiungila alla schermata Home: si apre a tutto schermo come un’app, funziona anche senza rete e i dati restano sul telefono.')}</p>
+			<div class="onboarding-install">${installSteps(install)}</div>
+			${install.kind === 'ios' ? `<p class="onboarding-privacy">${t('Installala prima di cominciare: quello che inserisci qui in Safari non passa all’app sulla schermata Home.')}</p>` : ''}
+		`, { showBack: false, nextLabel: '', main, extra: install.kind === 'other' && !install.canPrompt ? '' : inBrowser(false) });
+	}
+
 	const VIEWS = {
-		welcome: () => frame(`
+		welcome: () => (installGate() ? installView(installGate()) : frame(`
 			<div class="onboarding-language">
 				<span id="ob-language-label" class="visually-hidden">${t('Lingua')}</span>
 				${languageSwitch('ob-language-label')}
@@ -220,7 +254,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 				<li>${icon('inventory_2')}<span><strong>${t('Cosa hai visto')}</strong><small>${t('Il diario con voti, note ed episodi, e le statistiche su quanto e cosa guardi.')}</small></span></li>
 			</ul>
 			<p class="onboarding-privacy">${t('Niente account e niente pubblicità: tutto resta sul tuo telefono.')}</p>
-		`, { showBack: false, nextLabel: t('Iniziamo'), extra: `<button class="button secondary" type="button" data-ob-restore>${t('Ho un backup: ripristinalo')}</button>` }),
+		`, { showBack: false, nextLabel: t('Iniziamo'), extra: `<button class="button secondary" type="button" data-ob-restore>${t('Ho un backup: ripristinalo')}</button>` })),
 		who: () => frame(`
 			<h1 tabindex="-1">${t('Chi sei?')}</h1>
 			<form class="form-grid onboarding-form" data-ob-form>
@@ -412,6 +446,21 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 
 	root.addEventListener('click', async event => {
 		try {
+			if (event.target.closest('[data-ob-browser]')) {
+				inBrowser = true;
+				try {
+					localStorage.setItem(IN_BROWSER_KEY, '1');
+				} catch {
+					// Senza localStorage il benvenuto lo richiederà alla prossima apertura.
+				}
+				render();
+				root.querySelector('h1')?.focus({ preventScroll: true });
+				return;
+			}
+			if (event.target.closest('[data-web-install]')) {
+				await promptInstall();
+				return void render();
+			}
 			if (event.target.closest('[data-ob-back]')) return void await back();
 			const colors = event.target.closest('[data-ob-colors-switch]');
 			if (colors) {

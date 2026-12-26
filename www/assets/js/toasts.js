@@ -82,6 +82,8 @@ export const TOASTS = {
 	// Aggiornamenti
 	updateNone: { enabled: true, message: ({ message }) => message || t('Hai già l’ultima versione') },
 	updateDownloading: { enabled: true, duration: 5000, message: t('Download avviato: al termine apri il file per installare l’aggiornamento') },
+	// Versione web, Indietro dalla Home (back-button.js): un secondo Indietro entro pochi secondi esce.
+	exitHint: { enabled: true, duration: 2500, message: t('Tocca di nuovo Indietro per uscire') },
 
 	// Impostazioni
 	profileSaved: { enabled: true, message: t('Profilo salvato') },

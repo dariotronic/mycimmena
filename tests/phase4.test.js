@@ -33,8 +33,11 @@ test('describes the phone without any personal data', async () => {
 	} finally {
 		delete globalThis.Capacitor;
 	}
+	// Versione web (PIANO.md, §20): installata o no, sistema e browser dallo user agent.
 	const browser = await techInfo({ mode: 'light', userAgent: 'Mozilla/5.0 (Linux; Android 13; K) Chrome/120.0.0.0 Mobile' });
-	assert.equal(browser, `myCimmena ${APP_VERSION}\nAndroid 13\nWebView: 120.0.0.0\nSchede: light`);
+	assert.equal(browser, `myCimmena ${APP_VERSION} (web, nel browser)\nAndroid 13\nBrowser: Chrome 120.0.0.0\nSchede: light`);
+	const iphone = await techInfo({ mode: 'full', installed: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1' });
+	assert.equal(iphone, `myCimmena ${APP_VERSION} (web, installata)\niOS 17.4\nBrowser: Safari 17.4\nSchede: complete`);
 	const html = renderFeedbackForm({ tech: browser });
 	assert.match(html, /name="type" value="bug" checked/);
 	assert.match(html, /maxlength="5000"/);

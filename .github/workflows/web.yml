@@ -1,0 +1,50 @@
+# Versione web (PIANO.md, §20): www/ con la copia offline (tools/build-web.js), pubblicata su GitHub Pages
+# all'indirizzo https://dariotronic.github.io/mycimmena/.
+# Parte da release.yml a ogni Release, dopo l'APK, con i file dello stesso tag; oppure a mano (scheda Actions →
+# Versione web → Run workflow), con la branch scelta: di solito main.
+# Già fatto una volta nelle impostazioni della repo: Settings → Pages → Source "GitHub Actions", e nell'ambiente
+# github-pages (Settings → Environments) i tag v*.*.* tra quelli che possono pubblicare, oltre a main.
+
+name: Versione web
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Cartella da pubblicare
+        run: node tools/build-web.js
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Una pubblicazione alla volta, senza interrompere quella in corso.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

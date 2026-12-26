@@ -2,7 +2,8 @@
 // unire e sostituire, e promemoria quando il backup è vecchio.
 import { escapeHtml, formatDate, today } from './domain.js';
 import { APP_VERSION } from './app-info.js';
-import { backupFileName, buildBackup, describeBackup, parseBackup, saveBackupFile } from './backup.js';
+import { backupFileName, buildBackup, canShareFiles, describeBackup, parseBackup, saveBackupFile } from './backup.js';
+import { deviceKind } from './web-app.js';
 import { hydrateIcons } from './icons.js';
 import { showErrorToast, showToast } from './toasts.js';
 import { t, tn } from './i18n.js';
@@ -10,6 +11,18 @@ import { t, tn } from './i18n.js';
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const REMINDER_DAYS = 30;
 const isNative = () => Boolean(globalThis.Capacitor?.isNativePlatform?.());
+
+// Dove salvare il backup. Nell'app: Documenti o Condividi. Nella versione web: scaricarlo o, se il browser lo sa fare,
+// il menu Condividi; sull'iPhone prima Condividi, che ha "Salva su File" (PIANO.md, §20).
+function exportButtons() {
+	const button = (how, label, primary) => `<button class="button${primary ? '' : ' secondary'}" type="button" data-backup-export="${how}">${label}</button>`;
+	if (isNative()) return button('documents', t('Salva in Documenti'), true) + button('share', t('Condividi…'), false);
+	if (!canShareFiles()) return button('documents', t('Scarica il file'), true);
+	const shareFirst = deviceKind() === 'ios';
+	return shareFirst
+		? button('share', t('Condividi…'), true) + button('documents', t('Scarica il file'), false)
+		: button('documents', t('Scarica il file'), true) + button('share', t('Condividi…'), false);
+}
 
 // Serve il promemoria? Ci sono dati cambiati dopo l'ultimo backup (o mai fatto), che ha più di 30 giorni
 // (o, senza backup, l'onboarding è finito da più di 30 giorni), e non lo si è già ricordato oggi.
@@ -63,10 +76,7 @@ export function renderBackupBody({ data, pending = null, error = '', restoreOnly
 			<p>${t('Watchlist, diario, voti, serie, profilo e impostazioni in un file. Le locandine non ci sono: si riscaricano da sole.')}</p>
 			<p class="help-text">${last ? t('Ultimo backup: {date}.', { date: escapeHtml(formatDate(today(new Date(last)))) }) : t('Non hai ancora fatto un backup.')}</p>
 			${hasKey ? `<p class="backup-warning">${t('Il file contiene anche la tua chiave OMDb: tienilo per te.')}</p>` : ''}
-			<div class="button-row">
-				<button class="button" type="button" data-backup-export="documents">${isNative() ? t('Salva in Documenti') : t('Scarica il file')}</button>
-				${isNative() ? `<button class="button secondary" type="button" data-backup-export="share">${t('Condividi…')}</button>` : ''}
-			</div>
+			<div class="button-row">${exportButtons()}</div>
 		</section>
 		${restoreSection}
 	`;

@@ -1,5 +1,6 @@
 const iconMap = Object.freeze({
 	add: 'add',
+	add_box: 'add_box',
 	archive: 'archive',
 	bar_chart: 'bar_chart',
 	add_comment: 'add_comment',
@@ -30,6 +31,7 @@ const iconMap = Object.freeze({
 	home: 'home',
 	info: 'info',
 	inventory_2: 'inventory_2',
+	ios_share: 'ios_share',
 	light_mode: 'light_mode',
 	link: 'link',
 	favorite: 'favorite',

@@ -2,6 +2,7 @@
 // Evento di un giorno intero (DTSTART;VALUE=DATE), perché l'appuntamento non ha un orario.
 
 import { t } from './i18n.js';
+import { deviceKind } from './web-app.js';
 
 const escapeIcsText = value => String(value)
 	.replace(/\\/g, '\\\\')
@@ -56,12 +57,26 @@ export function buildMeetingIcs(meeting, movieName, now = new Date()) {
 	return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
 }
 
+// Versione web su Android: Google Calendar non apre i file .ics scaricati. Si apre invece la sua pagina "nuovo evento"
+// già compilata, che sul telefono passa all'app Calendar se c'è.
+export function googleCalendarUrl(meeting, movieName) {
+	const titles = (meeting.movies || []).map(movieName);
+	const params = new URLSearchParams({ action: 'TEMPLATE', text: t('Serata film · myCimmena'), dates: `${compactDate(meeting.date)}/${compactDate(nextDay(meeting.date))}` });
+	if (titles.length) params.set('details', `${t('In programma:')}\n${titles.join('\n')}`);
+	return `https://calendar.google.com/calendar/render?${params}`;
+}
+
 // Nell'app Android apre la schermata "nuovo evento" del calendario, già compilata (CalendarPlugin.java): la WebView
-// non scarica file, e un .ics "scaricato" lì non andava da nessuna parte. Nel browser scarica il file .ics.
+// non scarica file, e un .ics "scaricato" lì non andava da nessuna parte. Nella versione web su Android apre Google
+// Calendar; sull'iPhone e sul computer scarica il file .ics, che il Calendario apre da sé.
 // Restituisce 'opened', 'downloaded' o false (serata senza data).
 export async function addMeetingToCalendar(meeting, movieName) {
 	if (!meeting?.date) return false;
 	const calendar = globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor.Plugins?.Calendar : null;
+	if (!calendar?.addEvent && deviceKind() === 'android') {
+		window.open(googleCalendarUrl(meeting, movieName), '_blank', 'noopener');
+		return 'opened';
+	}
 	if (!calendar?.addEvent) return downloadMeetingIcs(meeting, movieName) ? 'downloaded' : false;
 	const titles = (meeting.movies || []).map(movieName);
 	await calendar.addEvent({

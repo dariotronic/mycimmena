@@ -592,3 +592,44 @@ Proposte; ne sceglierei 3 o 4, tutte saltabili, sulla stessa schermata. Le prime
   - L'inglese è britannico ("colours", "favourite").
 - **Restano come sono:** i titoli (del file o di IMDb), i dati di OMDb nella scheda (trama, generi e premi, in inglese), le informazioni tecniche delle segnalazioni e i messaggi della console.
 - **Test** (`tests/i18n.test.js`): ogni testo in `t()` e `tn()`, anche nei due rami di un `?:`, e ogni testo fisso di `index.html` deve avere la traduzione, con gli stessi segnaposto. Gli altri test girano in italiano.
+
+---
+
+## 20. Versione web (iPhone e telefoni dove l'APK non si installa)
+
+- **Perché:** sull'App Store servono un account sviluppatore Apple (99 € l'anno) e la revisione; su alcuni Android l'APK non si installa nemmeno con "Installa comunque". La stessa app, pubblicata come sito su GitHub Pages, si "installa" dal browser e poi si apre dall'icona a tutto schermo, come un'app. Indirizzo: `https://dariotronic.github.io/mycimmena/`.
+- **Requisiti:** `boot.js` vuole Chromium 111 o Safari 16.2. Sull'iPhone si dice **iOS 16.4** (iPhone 8 e successivi), per `@property` di `style.css` e perché da lì si installa anche da Chrome e dagli altri browser; su Android un **Chrome** aggiornato, quindi Android 7 o più recente (su Android 6 Chrome si è fermato alla 106). Su un telefono troppo vecchio compare "Serve un aggiornamento" con i passi per il browser invece che per la WebView.
+- **Come è fatta:** è `www/` così com'è. Il codice distingue l'APK dal browser con `isNativeApp()` (`web-app.js`, cioè `Capacitor.isNativePlatform()`), come già faceva per `npm run serve`. In più:
+  - `www/manifest.webmanifest`, con le icone a tutto quadrato e "maskable" (`node tools/icons.js --web`), più `apple-touch-icon.png` e i meta per l'iPhone in `index.html`;
+  - `tools/build-web.js` copia `www/` in `dist/web` e scrive `sw.js` da `tools/web/sw.js`, con la versione, un'impronta di tutti i file e il loro elenco. Il file `sw.js` c'è solo nella versione web: nell'APK e con `npm run serve` non si registra.
+- **Pubblicazione:** il workflow `web.yml` (test, build, GitHub Pages). Parte da `release.yml` dopo l'APK di ogni tag `vX.Y.Z`, con i file dello stesso tag, così sito e Release vanno insieme; oppure a mano (Actions → Versione web → Run workflow). Impostazioni della repo, fatte una volta: Pages con sorgente "GitHub Actions", e nell'ambiente `github-pages` possono pubblicare `main` e i tag `v*.*.*`.
+- **Senza rete:** `sw.js` scarica tutti i file della sua versione in una cache sua, saltando la cache HTTP (GitHub Pages la tiene 10 minuti), e li serve da lì; ogni pagina apre `index.html` (le viste sono nell'hash). Le richieste ad altri siti (IMDb, OMDb, GitHub, locandine) vanno in rete come prima.
+- **Aggiornamenti:** l'avviso è lo stesso dell'APK (§10: Release su GitHub, note, "Aggiorna" e "Più tardi").
+  - "Aggiorna" (`update-ui.js` → `webApp.prepareUpdate`) chiede al browser un `sw.js` nuovo e aspetta che in attesa ci sia la versione della Release. La Release può arrivare un attimo prima dei file sul sito: in quel caso riprova ogni 15 secondi per 3 minuti, con "La nuova versione sta arrivando sul sito…". Poi la attiva e la pagina si ricarica.
+  - Senza "Aggiorna", la versione nuova si scarica in sottofondo e parte quando l'app si chiude del tutto e si riapre.
+  - Non parte da sola appena aperta. Chrome attiva una versione in attesa solo quando quella vecchia è ferma (circa 30 secondi dopo l'ultima richiesta, nelle prove), quindi la pagina si sarebbe ricaricata mentre la si usava.
+  - Tornando all'app dopo più di un'ora si cerca un `sw.js` nuovo.
+- **Installarla** (`install-ui.js`):
+  - Aperta da una scheda del browser, il benvenuto comincia con "Installa myCimmena".
+  - **iPhone:** i passi di Condividi → "Aggiungi alla schermata Home", e l'avviso di installarla prima di cominciare.
+  - **Android:** il pulsante **Installa** se Chrome lo offre (`beforeinstallprompt`), altrimenti i passi del menu ⋮.
+  - **Computer:** un testo che dice di aprirla dal telefono.
+  - "Continua nel browser" porta al solito benvenuto e se lo ricorda (`localStorage`, `mycimmena-web-in-browser`).
+  - Nelle Impostazioni il gruppo "Installa l'app" sta in cima finché non è installata.
+- **I dati sull'iPhone:**
+  - L'app aggiunta alla schermata Home ha un archivio **separato** da quello di Safari. Per questo va installata prima di cominciare; se si è già cominciato in Safari, i dati si portano con il backup.
+  - Safari cancella i dati dei siti non visitati da 7 giorni, ma non quelli delle app sulla schermata Home. Togliere l'icona cancella i dati.
+  - Su Android l'app installata usa lo stesso archivio di Chrome.
+- **Cosa cambia rispetto all'APK:**
+  - **Indietro** passa dalla cronologia del browser (`initWebBack` in `back-button.js`). Sopra la prima vista c'è una voce in più, così Indietro chiude menu, finestre e passaggi dell'onboarding, poi torna alla vista precedente. Dalla Home dice "Tocca di nuovo Indietro per uscire".
+  - **Niente notifiche:** né quella del compleanno né il promemoria della serata. Il gruppo nelle Impostazioni non c'è; gli auguri in Home restano.
+  - **L'abbinamento di un'importazione** va avanti solo con l'app sullo schermo. Se si ferma, quello già abbinato resta. Lo schermo resta acceso con il Wake Lock del browser (`webScreenLock` in `background-task.js`), dove il browser lo permette.
+  - **Calendario:**
+    - su Android si apre "nuovo evento" di Google Calendar già compilato, perché Google Calendar non apre i `.ics` scaricati;
+    - sull'iPhone e sul computer si scarica il `.ics`.
+  - **Backup:** "Condividi" usa il menu Condividi del telefono (sull'iPhone anche "Salva su File") e c'è "Scarica". Il ripristino sceglie il file come nell'APK.
+  - **Segnalazioni:**
+    - le informazioni tecniche dicono "web, installata" o "web, nel browser", il sistema e il browser;
+    - `feedback.php` accetta anche l'origine `https://dariotronic.github.io`.
+  - **Vibrazione:** su Android c'è, sull'iPhone no (Safari non ha `navigator.vibrate`).
+- **Provarla:** `npm run web` (build e server su `http://localhost:8080`, la porta si cambia con `PORT`). I test sono in `tests/web.test.js`: manifest, build, `sw.js` in una sandbox, aggiornamenti, installazione, Indietro, calendario e backup.

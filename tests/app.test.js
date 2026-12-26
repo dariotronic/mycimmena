@@ -74,7 +74,9 @@ test('declares a strict Content Security Policy without inline scripts', () => {
 test('has no server calls, login, push or social features left', () => {
 	for (const file of webFiles()) {
 		const source = read(file);
-		assert.doesNotMatch(source, /hasDeviceAuthorization|device-token|X-Edit-Token|serviceWorker|PushManager|added_by|reaction-picker|data-reply-form|clubdelcimmena-/, `${file} contiene ancora codice del sito`);
+		assert.doesNotMatch(source, /hasDeviceAuthorization|device-token|X-Edit-Token|PushManager|added_by|reaction-picker|data-reply-form|clubdelcimmena-/, `${file} contiene ancora codice del sito`);
+		// Il service worker c'è solo per la copia offline della versione web (PIANO.md, §20), senza notifiche push.
+		if (!file.endsWith('/web-app.js')) assert.doesNotMatch(source, /serviceWorker/, `${file} contiene ancora codice del sito`);
 		assert.doesNotMatch(source, /api\/[a-z-]+\.php|apiRequest/, `${file} chiama ancora il server del sito`);
 	}
 });
@@ -84,7 +86,7 @@ test('handles the Android back button: row menu, then the top sheet, then previo
 	// Durante l'onboarding il tasto torna al passaggio precedente; in Home prima esce dalla modifica della serata.
 	assert.match(read('../www/script.js'), /initBackButton\(\{ onBack: \(\) => onboarding\.handleBack\(\) \|\| \(route\(\) === 'home' && meetingActions\.stopEditing\(\)\) \}\)/);
 	assert.ok(JSON.parse(read('../package.json')).dependencies['@capacitor/app']);
-	const order = ["querySelector('.row-menu')", 'topDialog();', 'if (busy) return;', 'const handled = onBack();', 'history.back()'].map(text => source.indexOf(text));
+	const order = ["querySelector('.row-menu')", 'topDialog();', 'return busy;', 'if (closeTop()) return;', 'const handled = onBack();', 'history.back()'].map(text => source.indexOf(text));
 	order.push(source.lastIndexOf('app.minimizeApp()'));
 	assert.ok(order.every(index => index >= 0) && order.every((index, i) => !i || index > order[i - 1]), String(order));
 	// Dal primo passaggio dell'onboarding l'app va in sottofondo, come dalla Home (prima il tasto non faceva niente).

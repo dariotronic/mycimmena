@@ -1,5 +1,6 @@
 # Release automatica (PIANO.md, §10 e Fase 5): a ogni tag vX.Y.Z compila l'APK, lo firma con la chiave di
-# release e lo pubblica come Release di GitHub, con le note di release-notes/X.Y.Z.md.
+# release e lo pubblica come Release di GitHub, con le note di release-notes/X.Y.Z.md. Poi pubblica la versione web
+# dello stesso tag su GitHub Pages (web.yml, PIANO.md §20).
 #
 # Secrets richiesti (Settings → Secrets and variables → Actions della repo myCimmena):
 #   MYCIMMENA_KEYSTORE_BASE64    il file mycimmena-release.jks in base64
@@ -102,3 +103,14 @@ jobs:
       - name: Cancella la chiave dal runner
         if: always()
         run: rm -rf "$RUNNER_TEMP/signing"
+
+  # La versione web dello stesso tag (web.yml), dopo la Release: chi la usa riceve l'avviso con le note e "Aggiorna"
+  # prende i file nuovi. Non per le prove a mano.
+  web:
+    needs: release
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/web.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

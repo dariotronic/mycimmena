@@ -2,7 +2,8 @@
 // 1. Applica il tema salvato prima del primo disegno (niente lampo chiaro aprendo l'app di notte), con i colori dal
 //    film del cuore se ci sono (poster-theme-ui.js li calcola e li salva; qui si applicano soltanto).
 // 2. Controlla che la WebView regga l'app: le regole di style.css usano :has(), le container query, le unità dvh e
-//    color-mix() (Chromium 111, marzo 2023). Se mancano mostra la schermata "Serve un aggiornamento" al posto di una pagina rotta.
+//    color-mix() (Chromium 111, marzo 2023; Safari 16.2). Se mancano mostra la schermata "Serve un aggiornamento" al
+//    posto di una pagina rotta, con i passi per l'APK o per la versione web.
 // 3. Se la regge, tiene nascosta la pagina fino al primo disegno (data-booting, tolto da script.js).
 (function () {
 	'use strict';
@@ -43,6 +44,18 @@
 		return;
 	}
 	document.documentElement.dataset.webviewTooOld = 'true';
+	// Nell'APK Capacitor c'è già (lo inserisce prima di questo script); nella versione web no: lì il motore è il browser.
+	var native = Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+	// Titolo e due paragrafi; quelli dell'APK in italiano sono già in index.html.
+	var TEXTS = {
+		it: {
+			web: ['Serve un aggiornamento', 'myCimmena ha bisogno di un browser più recente: su iPhone serve <strong>iOS 16.4</strong> o successivo, su Android <strong>Chrome</strong> aggiornato.', 'Aggiorna il telefono (su iPhone: Impostazioni → Generali → Aggiornamento software) o il browser, e riapri questa pagina.']
+		},
+		en: {
+			native: ['An update is needed', 'myCimmena needs a newer version of <strong>Android System WebView</strong>, the part of Android that shows web pages inside apps.', 'Update it from the Play Store (search for "Android System WebView", or update Chrome) and reopen the app.'],
+			web: ['An update is needed', 'myCimmena needs a newer browser: <strong>iOS 16.4</strong> or later on iPhone, an up-to-date <strong>Chrome</strong> on Android.', 'Update your phone (on iPhone: Settings → General → Software Update) or your browser, and reopen this page.']
+		}
+	};
 	document.addEventListener('DOMContentLoaded', function () {
 		var notice = document.getElementById('webview-too-old');
 		if (!notice) return;
@@ -54,12 +67,13 @@
 			language = null;
 		}
 		if (language !== 'it' && language !== 'en') language = /^it/i.test(navigator.language || 'it') ? 'it' : 'en';
-		if (language === 'en') {
+		var lines = TEXTS[language][native ? 'native' : 'web'];
+		if (lines) {
 			var texts = notice.querySelectorAll('h1, p');
-			document.documentElement.lang = 'en';
-			texts[0].textContent = 'An update is needed';
-			texts[1].innerHTML = 'myCimmena needs a newer version of <strong>Android System WebView</strong>, the part of Android that shows web pages inside apps.';
-			texts[2].textContent = 'Update it from the Play Store (search for "Android System WebView", or update Chrome) and reopen the app.';
+			document.documentElement.lang = language;
+			texts[0].textContent = lines[0];
+			texts[1].innerHTML = lines[1];
+			texts[2].textContent = lines[2];
 		}
 		notice.hidden = false;
 	});

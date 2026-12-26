@@ -21,8 +21,9 @@ const MAX_REQUEST_BYTES = 14 * 1024 * 1024;
 const DAILY_LIMIT = 5;
 const TYPES = ['bug' => 'Bug', 'idea' => 'Idea', 'altro' => 'Altro'];
 const IMAGE_TYPES = [IMAGETYPE_JPEG => ['image/jpeg', 'jpg'], IMAGETYPE_PNG => ['image/png', 'png'], IMAGETYPE_WEBP => ['image/webp', 'webp']];
-// L'app gira su https://localhost (WebView di Capacitor); http://localhost:8080 è `npm run serve`.
-const ALLOWED_ORIGINS = ['https://localhost', 'http://localhost', 'http://localhost:8080'];
+// L'app gira su https://localhost (WebView di Capacitor); http://localhost:8080 è `npm run serve`;
+// https://dariotronic.github.io è la versione web su GitHub Pages (PIANO.md, §20).
+const ALLOWED_ORIGINS = ['https://localhost', 'http://localhost', 'http://localhost:8080', 'https://dariotronic.github.io'];
 
 function respond(int $status, array $body): void
 {

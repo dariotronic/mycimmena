@@ -3,7 +3,9 @@
 // v2 (Fase 5): nell'app Android "Aggiorna" scarica l'APK con il plugin nativo Updater (UpdaterPlugin.java), che
 // controlla impronta, versione e firma, e apre l'installer. La prima volta Android chiede di consentire a
 // myCimmena di installare app: l'avviso porta alla pagina giusta e riprende da solo al ritorno.
-// v1, nel browser o se qualcosa va storto: l'APK si apre nel browser, che lo scarica.
+// v1, se qualcosa va storto nell'app: l'APK si apre nel browser, che lo scarica.
+// Versione web (PIANO.md, §20): stesso avviso, con le note della Release; "Aggiorna" prende i file nuovi dal sito
+// (web-app.js, sw.js) e ricarica la pagina. Se la Release è arrivata prima dei file, aspetta qualche minuto.
 import { APP_VERSION } from './app-info.js';
 import { escapeHtml } from './domain.js';
 import { openExternal } from './key-setup.js';
@@ -13,7 +15,7 @@ import { t } from './i18n.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function createUpdates({ store, getData, refresh, canShowDialog = () => true, fetchImpl }) {
+export function createUpdates({ store, getData, refresh, canShowDialog = () => true, fetchImpl, webApp = null }) {
 	const dialog = document.getElementById('update-dialog');
 	const check = () => getData().meta?.updateCheck || {};
 	let lastMessage = '';
@@ -66,9 +68,32 @@ export function createUpdates({ store, getData, refresh, canShowDialog = () => t
 		showToast('updateDownloading');
 	}
 
+	// Versione web: i file nuovi dal sito, poi la pagina si ricarica con loro.
+	async function installWeb(latest) {
+		busy = true;
+		installButton.disabled = true;
+		try {
+			setStatus(t('Scarico la nuova versione…'), { progress: null });
+			const worker = await webApp.prepareUpdate({
+				version: latest.version,
+				onWait: () => setStatus(t('La nuova versione sta arrivando sul sito: ancora qualche minuto…'))
+			});
+			if (!worker) {
+				setStatus(t('La nuova versione non è ancora online: riprova più tardi.'), { error: true });
+				return;
+			}
+			setStatus(t('Riavvio con la nuova versione…'));
+			webApp.applyUpdate(worker);
+		} finally {
+			busy = false;
+			installButton.disabled = false;
+		}
+	}
+
 	async function install() {
 		const latest = available();
 		if (!latest || busy) return;
+		if (webApp && !globalThis.Capacitor?.isNativePlatform?.()) return installWeb(latest);
 		const plugin = updater();
 		if (!plugin?.download || !latest.apkUrl) return inBrowser(latest);
 		if (installButton.dataset.mode === 'browser') return inBrowser(latest);

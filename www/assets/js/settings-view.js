@@ -8,6 +8,8 @@ import { renderMoviePicker } from './movie-picker.js';
 import { IMPORT_SOURCES } from './watchlist-import.js';
 import { posterColorsPanel } from './poster-theme-ui.js';
 import { getLanguage, LANGUAGE_NAMES, t, tn } from './i18n.js';
+import { isNativeApp } from './web-app.js';
+import { renderInstallSettings } from './install-ui.js';
 
 // Gruppi aperti in questa visita: sopravvivono ai ridisegni della pagina (salvataggi, aggiornamenti in sottofondo).
 const openGroups = new Set();
@@ -35,7 +37,9 @@ export function createSettingsViews(context) {
 		poster,
 		today,
 		// Gruppo "Versione" con il controllo degli aggiornamenti (update-ui.js).
-		renderVersionRow = () => `<div class="settings-block settings-version"><p class="field-label">myCimmena ${escapeHtml(APP_VERSION)}</p></div>`
+		renderVersionRow = () => `<div class="settings-block settings-version"><p class="field-label">myCimmena ${escapeHtml(APP_VERSION)}</p></div>`,
+		// Versione web aperta nel browser: come installarla (script.js, webInstall); null nell'APK o se è installata.
+		getWebInstall = () => null
 	} = context;
 
 	// Riga che si apre, con a destra il valore di adesso: lo si legge senza aprirla.
@@ -69,8 +73,11 @@ export function createSettingsViews(context) {
 		const titles = data.importedTitles || { count: 0 };
 		const titlesUniform = data.settings?.importedTitles === 'imdb';
 		const notice = getRestoreNotice();
+		// Le notifiche le programma il telefono solo nell'APK: la versione web non le ha (PIANO.md, §20).
+		const native = isNativeApp();
+		const install = getWebInstall();
 		return `
-			${pageHeader(profile.name ? t('Ciao, {name}', { name: profile.name }) : t('Impostazioni'), t('Profilo, schede, backup e notifiche.'))}
+			${pageHeader(profile.name ? t('Ciao, {name}', { name: profile.name }) : t('Impostazioni'), native ? t('Profilo, schede, backup e notifiche.') : t('Profilo, schede e backup.'))}
 			${notice ? `
 				<div class="restore-notice" role="status">
 					<div>
@@ -101,6 +108,7 @@ export function createSettingsViews(context) {
 					<div><p class="field-label" id="settings-language-label">${t('Lingua')}</p><span>${LANGUAGE_NAMES[getLanguage()]}</span></div>
 					${languageSwitch('settings-language-label')}
 				</div>
+				${install ? group('install', t('Installa l’app'), install.installed ? t('Fatto') : '', renderInstallSettings(install)) : ''}
 				${group('profile', t('Il tuo profilo'), '', `
 					<form id="profile-form" class="form-grid profile-form profile-settings-form">
 						<div class="field"><label for="profile-name">${t('Nome')}</label><input id="profile-name" name="name" type="text" maxlength="60" value="${escapeHtml(profile.name || '')}" autocomplete="given-name"></div>
@@ -158,11 +166,11 @@ export function createSettingsViews(context) {
 						? `<p class="help-text">${tn(titles.pending, 'Un titolo non ha ancora il nome internazionale: arriva con locandina e attori, in sottofondo.', '{count} titoli non hanno ancora il nome internazionale: arriva con locandina e attori, in sottofondo.')}</p>`
 						: (titles.differ ? '' : `<p class="help-text">${t('Per ora i nomi del file e quelli internazionali coincidono.')}</p>`)}
 				`) : ''}
-				${group('notifications', t('Notifiche'), birthdayOn || eveningOn ? t('Attive') : t('Spente'), `
+				${native ? group('notifications', t('Notifiche'), birthdayOn || eveningOn ? t('Attive') : t('Spente'), `
 					${switchRow({ id: 'notify-evening', label: t('La serata in programma'), help: t('Promemoria alle 9 del giorno stesso.'), on: eveningOn, attributes: 'data-notify="notifyEvening"' })}
 					${switchRow({ id: 'notify-birthday', label: t('Il tuo compleanno'), help: hasBirthday ? t('Gli auguri alle 9 del mattino.') : t('Aggiungi la data in «Il tuo profilo».'), on: birthdayOn, attributes: 'data-notify="notifyBirthday"', disabled: !hasBirthday })}
 					<p class="help-text" data-notify-status></p>
-				`)}
+				`) : ''}
 				<div class="settings-block settings-feedback">
 					<p class="field-label">${t('Segnalazioni')}</p>
 					<p class="help-text">${t('Un problema, un’idea, un saluto: arriva a chi ha fatto l’app.')}</p>
@@ -197,7 +205,7 @@ export function createSettingsViews(context) {
 						<li>${t('Tutti i tuoi dati (watchlist, diario, profilo, chiave OMDb) restano su questo telefono. Non ci sono account né server con i tuoi dati.')}</li>
 						<li>${t('L’app contatta solo IMDb, OMDb e GitHub, e il server delle segnalazioni quando ne invii una.')}</li>
 						<li>${t('Una segnalazione contiene il testo, il tipo, la tua email se la scrivi, le immagini che alleghi e, se lasci la casella attiva, versione dell’app, di Android e della WebView, modello del telefono e tipo di schede. Mai la chiave OMDb né watchlist, diario o voti. Il server la inoltra per mail e non ne conserva copia; per il limite di 5 al giorno tiene solo un’impronta anonima dell’indirizzo IP, per un giorno.')}</li>
-						<li>${t('Le notifiche (compleanno e serata) le programma il telefono: non passano da nessun server.')}</li>
+						${isNativeApp() ? `<li>${t('Le notifiche (compleanno e serata) le programma il telefono: non passano da nessun server.')}</li>` : `<li>${t('La versione web arriva da GitHub Pages: da lì vengono i file dell’app, mai i tuoi dati.')}</li>`}
 						<li>${t('Nessuna pubblicità, nessuna statistica d’uso.')}</li>
 						<li>${t('Disinstallando l’app o cancellandone i dati si perde tutto: per cambiare telefono o non rischiare, esporta un backup dalle Impostazioni. Il file del backup contiene anche la tua chiave OMDb.')}</li>
 					</ul>

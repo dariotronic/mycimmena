@@ -153,10 +153,29 @@ export function describeBackup(summary, formatDate = value => value) {
 
 class PermissionError extends Error {}
 
+// Il browser sa condividere un file (versione web: menu Condividi del telefono, su iPhone anche "Salva su File")?
+export function canShareFiles() {
+	try {
+		return typeof File === 'function' && Boolean(globalThis.navigator?.canShare?.({ files: [new File(['{}'], 'backup.json', { type: 'application/json' })] }));
+	} catch {
+		return false;
+	}
+}
+
 // Salva il testo del backup. Su Android: 'documents' lo scrive nella cartella Documenti, 'share' apre il menu
-// Condividi (Drive, mail, Telegram…). Nel browser si scarica e basta. Restituisce dove è finito.
+// Condividi (Drive, mail, Telegram…). Nel browser 'share' apre il menu Condividi del telefono, se c'è; altrimenti il
+// file si scarica. Restituisce dove è finito.
 export async function saveBackupFile({ text: content, fileName, how = 'documents' }) {
 	const plugins = globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor.Plugins : null;
+	if (!plugins?.Filesystem && how === 'share' && canShareFiles()) {
+		try {
+			await navigator.share({ title: t('Backup di myCimmena'), files: [new File([content], fileName, { type: 'application/json' })] });
+			return { where: 'shared' };
+		} catch (error) {
+			if (error?.name === 'AbortError') return { where: 'cancelled' };
+			// Il browser non lo permette (per esempio troppo tempo dopo il tocco): si scarica.
+		}
+	}
 	if (!plugins?.Filesystem) {
 		const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
 		const link = Object.assign(document.createElement('a'), { href: url, download: fileName });

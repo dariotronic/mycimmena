@@ -33,7 +33,7 @@ const state = {
 };
 const poster = () => '<img>';
 
-function makeViews(data) {
+function makeViews(data, overrides = {}) {
 	return createViews({
 		getData: () => data,
 		getMovieSearchMode: () => 'watchlist', getMovieSort: () => 'title-asc', getOmdbQuery: () => '', getSelectedMovieId: () => null,
@@ -41,7 +41,8 @@ function makeViews(data) {
 		contentType, escapeHtml, meetingMovies, movieName, poster,
 		emptyState: message => `<div class="empty-state">${message}</div>`,
 		formatDate: value => `il ${value}`, infoButton: () => '', movieDetails: () => '', selectableMovies: () => [],
-		titleWithInfo: (_movie, title) => title, today: () => '2026-11-22'
+		titleWithInfo: (_movie, title) => title, today: () => '2026-11-22',
+		...overrides
 	});
 }
 
@@ -160,9 +161,19 @@ test('asks no place or company for a new film viewing, even with old onboarding 
 	assert.doesNotMatch(film, /data-scope/);
 });
 
+// Disegna come nell'APK: senza Capacitor è la versione web (niente notifiche, PIANO.md, §20).
+const inApp = render => {
+	globalThis.Capacitor = { isNativePlatform: () => true };
+	try {
+		return render();
+	} finally {
+		delete globalThis.Capacitor;
+	}
+};
+
 test('shows profile, detail mode, key actions, info page and credit in Settings', () => {
 	const views = makeViews(buildAppData(state));
-	const waiting = views.renderSettings();
+	const waiting = inApp(() => views.renderSettings());
 	assert.match(waiting, /<h1>Ciao, Dario<\/h1>/);
 	// Gli argomenti stanno in gruppi richiudibili, chiusi, con lo stato nel titolo.
 	assert.deepEqual([...waiting.matchAll(/data-settings-group="([^"]+)"( open)?/g)].map(match => [match[1], match[2]]), ['profile', 'colors', 'mode', 'backup', 'import', 'notifications'].map(name => [name, undefined]));
@@ -171,7 +182,7 @@ test('shows profile, detail mode, key actions, info page and credit in Settings'
 	assert.match(waiting, /<option value="11" selected>novembre<\/option>/);
 	assert.match(waiting, /<option value="22" selected>22<\/option>/);
 	// Senza nome si saluta e basta; senza compleanno gli auguri sono spenti e l'interruttore non si usa.
-	const anonymous = makeViews(buildAppData({ ...state, profile: {} })).renderSettings();
+	const anonymous = inApp(() => makeViews(buildAppData({ ...state, profile: {} })).renderSettings());
 	assert.match(anonymous, /<h1>Impostazioni<\/h1>/);
 	// Film del cuore: card con la croce se c'è, altrimenti la ricerca; si salva con il resto del profilo.
 	assert.match(waiting, /<input type="hidden" name="favoriteMovieId" value="tt0084787">/);
@@ -194,10 +205,23 @@ test('shows profile, detail mode, key actions, info page and credit in Settings'
 	assert.doesNotMatch(full, /a1b2c3d4/, 'la chiave intera non si mostra');
 	const light = makeViews(buildAppData({ ...state, settings: { detailMode: 'light' } })).renderSettings();
 	assert.match(light, /data-settings-mode="full">Passa alla versione completa/);
-	const info = views.renderInfo();
+	const info = inApp(() => views.renderInfo());
 	assert.match(info, /CC BY-NC 4\.0/);
 	assert.match(info, /myCimmena non è collegata a IMDb/);
 	assert.match(info, /Nessuna pubblicità, nessuna statistica d’uso/);
+	assert.match(info, /Le notifiche \(compleanno e serata\) le programma il telefono/);
+	// Versione web: niente notifiche, e finché non è installata il gruppo con i passi per farlo, per primo.
+	const web = makeViews(buildAppData(state), { getWebInstall: () => ({ kind: 'ios', canPrompt: false, installed: false }) }).renderSettings();
+	assert.match(web, /<p>Profilo, schede e backup\.<\/p>/);
+	assert.deepEqual([...web.matchAll(/data-settings-group="([^"]+)"/g)].map(match => match[1]), ['install', 'profile', 'colors', 'mode', 'backup', 'import']);
+	assert.match(web, /<ol class="install-steps">[\s\S]*Aggiungi alla schermata Home[\s\S]*Apri come app web/);
+	assert.match(web, /class="backup-warning">L’app installata non vede i dati che hai qui in Safari/);
+	assert.doesNotMatch(web, /data-notify=/);
+	const android = makeViews(buildAppData(state), { getWebInstall: () => ({ kind: 'android', canPrompt: true, installed: false }) }).renderSettings();
+	assert.match(android, /Tocca «Installa»[\s\S]*<button class="button" type="button" data-web-install>Installa<\/button>/);
+	assert.doesNotMatch(android, /backup-warning">L’app installata/);
+	assert.doesNotMatch(makeViews(buildAppData(state)).renderSettings(), /data-settings-group="install"/, 'installata, o nell’APK, il gruppo non c’è');
+	assert.match(views.renderInfo(), /La versione web arriva da GitHub Pages/);
 });
 
 test('greets on the birthday and wires onboarding, banner, key dialog and Android back', () => {

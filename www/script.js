@@ -28,7 +28,7 @@ import { createEpisodePicker, eveningIntro } from './assets/js/episode-picker.js
 import { completedBy, formatEpisodes } from './assets/js/series.js';
 import { createWatchlist } from './assets/js/watchlist.js';
 import { createSearch } from './assets/js/search.js';
-import { initBackButton } from './assets/js/back-button.js';
+import { initBackButton, initWebBack, takeQuietHashChange } from './assets/js/back-button.js';
 import { createDetails } from './assets/js/details.js';
 import { createSeriesUi, renderSeriesSection } from './assets/js/series-ui.js';
 import { createOnboarding } from './assets/js/onboarding.js';
@@ -45,6 +45,7 @@ import { initCustomSelects } from './assets/js/custom-select.js';
 import { hasDraft } from './assets/js/review-drafts.js';
 import { forgetLists } from './assets/js/progressive.js';
 import { chooseLanguage, t, translateStatic } from './assets/js/i18n.js';
+import { createWebApp, deviceKind, isInstalled } from './assets/js/web-app.js';
 
 // Finestre animate e fogli trascinabili: prima di tutto, perché cambiano showModal() e close() per tutti i moduli.
 enableModals();
@@ -66,6 +67,18 @@ initNavigation();
 initKeyboard();
 // Indietro, dopo le finestre: i passaggi dell'onboarding, poi in Home esce dalla modifica della serata.
 initBackButton({ onBack: () => onboarding.handleBack() || (route() === 'home' && meetingActions.stopEditing()) });
+// Nella versione web Indietro passa dalla cronologia del browser: stesse regole, e dalla Home un secondo tocco esce.
+initWebBack({ onBack: () => onboarding.handleBack() || (route() === 'home' && meetingActions.stopEditing()), onExitHint: () => showToast('exitHint') });
+// Versione web (PIANO.md, §20): copia offline e aggiornamenti (sw.js), e il pulsante "Installa" di Chrome. Nell'APK
+// non fa niente. `webInstall()`: come installarla, per il benvenuto e le Impostazioni; null nell'APK o se è già installata.
+const webApp = createWebApp();
+webApp.start();
+// Sull'iPhone non c'è un "Installa" del browser: si passa da Condividi, anche se un browser mandasse l'invito.
+const webInstall = () => (isInstalled() ? null : { kind: deviceKind(), canPrompt: deviceKind() !== 'ios' && webApp.canPromptInstall(), installed: webApp.wasJustInstalled() });
+webApp.onChange(() => {
+	onboarding.render();
+	if (route() === 'impostazioni') renderWhenIdle();
+});
 const { askConfirmation, openImageLightbox } = createDialogs();
 // Colori dal film del cuore: si riallineano dopo ogni lettura dei dati e quando arriva la sua locandina. Se la locandina
 // non c'è ancora (film appena scelto) si scarica subito; quando i colori sono pronti l'anteprima delle Impostazioni si
@@ -148,6 +161,7 @@ const viewRenderer = createViews({
 	infoButton,
 	meetingMovies,
 	renderVersionRow: () => updates.renderVersionRow(),
+	getWebInstall: webInstall,
 	movieDetails,
 	movieName,
 	poster,
@@ -244,7 +258,8 @@ const updates = createUpdates({
 		await loadData();
 		renderWhenIdle();
 	},
-	canShowDialog: () => !onboarding.isActive() && !document.querySelector('dialog[open]')
+	canShowDialog: () => !onboarding.isActive() && !document.querySelector('dialog[open]'),
+	webApp
 });
 const onboarding = createOnboarding({
 	store,
@@ -254,6 +269,8 @@ const onboarding = createOnboarding({
 	openBackup: options => backup.open(options),
 	openImport: options => importer.open(options),
 	onProfileSaved: askNotifications,
+	getWebInstall: webInstall,
+	promptInstall: () => webApp.promptInstall(),
 	posterTheme,
 	onFinish: () => {
 		location.hash = '#lista';
@@ -448,7 +465,7 @@ function bindViewEvents() {
 			else hideToast();
 		}).catch(showErrorToast);
 	});
-	// Nell'app si apre il calendario con l'evento già compilato; nel browser si scarica il file .ics.
+	// Nell'app si apre il calendario con l'evento già compilato; nel browser Google Calendar (Android) o il file .ics.
 	document.getElementById('calendar-home')?.addEventListener('click', () => {
 		addMeetingToCalendar(data.upcoming, movieName).then(outcome => {
 			if (outcome === 'downloaded') showToast('calendarDownloaded');
@@ -467,6 +484,8 @@ function bindViewEvents() {
 		render();
 	});
 	document.querySelector('[data-open-feedback]')?.addEventListener('click', () => feedback.open());
+	// "Installa" della versione web (Impostazioni): la finestra di Chrome; l'esito ridisegna la pagina (webApp.onChange).
+	app.querySelector('[data-web-install]')?.addEventListener('click', () => webApp.promptInstall().catch(showErrorToast));
 	document.querySelectorAll('[data-notify]').forEach(toggle => toggle.addEventListener('click', async event => {
 		const on = event.currentTarget.getAttribute('aria-checked') !== 'true';
 		await store.updateKv('settings', { [event.currentTarget.dataset.notify]: on });
@@ -531,6 +550,8 @@ document.addEventListener('click', event => {
 });
 
 window.addEventListener('hashchange', () => {
+	// Versione web: Indietro ha chiuso un foglio e ha rimesso l'indirizzo com'era (back-button.js). La vista resta.
+	if (takeQuietHashChange()) return;
 	// Un foglio o il menu ⋮ ancora aperti restavano sopra la pagina nuova.
 	document.querySelectorAll('dialog[open]').forEach(dialog => closeDialogNow(dialog));
 	document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

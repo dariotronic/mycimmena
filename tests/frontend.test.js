@@ -15,7 +15,7 @@ const APP_MODULES = [
 	'omdb', 'onboarding', 'settings', 'key-setup', 'movie-picker', 'profile', 'backup', 'backup-ui', 'zip',
 	'watchlist-import', 'import-ui', 'updates', 'update-ui', 'feedback', 'feedback-ui', 'notifications', 'stats', 'stats-ui', 'history-import', 'app-info', 'back-button', 'calendar-file',
 	'cats', 'components', 'custom-select', 'date-picker', 'diary-view', 'domain', 'draw', 'hype', 'hype-zoom', 'icons', 'kept-heights',
-	'modals', 'poster-theme', 'poster-theme-ui', 'review-drafts', 'sanitize', 'settings-view', 'sheet-gestures', 'share', 'slot-sounds', 'toasts', 'views'
+	'modals', 'poster-theme', 'poster-theme-ui', 'review-drafts', 'sanitize', 'settings-view', 'sheet-gestures', 'share', 'slot-sounds', 'toasts', 'views', 'web-app', 'install-ui'
 ];
 const readAppScripts = () => ['../www/script.js', ...APP_MODULES.map(name => `../www/assets/js/${name}.js`)]
 	.map(path => readFileSync(new URL(path, import.meta.url), 'utf8'))

@@ -4,6 +4,7 @@
 import { APP_VERSION } from './app-info.js';
 import { canvasBlob } from './canvas-blob.js';
 import { getLanguage, t } from './i18n.js';
+import { deviceKind, isInstalled } from './web-app.js';
 
 export const FEEDBACK_URL = 'https://www.clubdelcimmena.it/mycimmena/feedback.php';
 export const FEEDBACK_TYPES = Object.freeze([
@@ -44,20 +45,35 @@ export async function shrinkImage(file) {
 	return blob;
 }
 
-// Informazioni tecniche, in righe leggibili: le stesse che l'utente vede con "Vedi cosa viene inviato".
-export async function techInfo({ mode = 'light', device = globalThis.Capacitor?.Plugins?.Device, userAgent = globalThis.navigator?.userAgent || '' } = {}) {
+// Il browser della versione web, dallo user agent: "Chrome 120.0.0.0", "Safari 17.4"… ('' se non si riconosce).
+const BROWSERS = [['SamsungBrowser', 'Samsung Internet'], ['EdgA', 'Edge'], ['EdgiOS', 'Edge'], ['Edg', 'Edge'], ['FxiOS', 'Firefox'], ['Firefox', 'Firefox'], ['CriOS', 'Chrome'], ['Chrome', 'Chrome']];
+function browserOf(userAgent) {
+	for (const [token, name] of BROWSERS) {
+		const version = userAgent.match(new RegExp(`${token}/([\\d.]+)`))?.[1];
+		if (version) return `${name} ${version}`;
+	}
+	const safari = userAgent.match(/Version\/([\d.]+).*Safari/)?.[1];
+	return safari ? `Safari ${safari}` : '';
+}
+
+// Informazioni tecniche, in righe leggibili: le stesse che l'utente vede con "Vedi cosa viene inviato". Nella versione
+// web (PIANO.md, §20): se è installata, sistema e browser dallo user agent.
+export async function techInfo({ mode = 'light', device = globalThis.Capacitor?.Plugins?.Device, userAgent = globalThis.navigator?.userAgent || '', installed = isInstalled() } = {}) {
+	const native = Boolean(globalThis.Capacitor?.isNativePlatform?.());
 	let info = null;
 	try {
-		if (globalThis.Capacitor?.isNativePlatform?.() && device?.getInfo) info = await device.getInfo();
+		if (native && device?.getInfo) info = await device.getInfo();
 	} catch { /* senza il plugin si usa lo user agent */ }
 	const android = info?.osVersion || userAgent.match(/Android ([\d.]+)/)?.[1] || '';
 	const webView = info?.webViewVersion || userAgent.match(/Chrome\/([\d.]+)/)?.[1] || '';
 	const model = info ? [info.manufacturer, info.model].filter(Boolean).join(' ') : '';
+	const ios = userAgent.match(/(?:iPhone|CPU) OS (\d+)_(\d+)(?:_(\d+))?/)?.slice(1).filter(Boolean).join('.') || '';
+	const system = android ? `Android ${android}` : ios ? `iOS ${ios}` : `Sistema: ${info?.operatingSystem || (deviceKind({ userAgent }) === 'ios' ? 'iOS' : 'computer')}`;
 	return [
-		`myCimmena ${APP_VERSION}`,
-		android ? `Android ${android}` : `Sistema: ${info?.operatingSystem || 'browser'}`,
+		native ? `myCimmena ${APP_VERSION}` : `myCimmena ${APP_VERSION} (web, ${installed ? 'installata' : 'nel browser'})`,
+		system,
 		model ? `Telefono: ${model}` : '',
-		webView ? `WebView: ${webView}` : '',
+		native ? (webView ? `WebView: ${webView}` : '') : (browserOf(userAgent) ? `Browser: ${browserOf(userAgent)}` : ''),
 		`Schede: ${({ light: 'light', full: 'complete', waiting: 'complete, in attesa della chiave' })[mode] || mode}`,
 		// Per chi legge le segnalazioni, che sono in italiano: la lingua solo se non è quella.
 		getLanguage() === 'it' ? '' : `Lingua: ${getLanguage()}`

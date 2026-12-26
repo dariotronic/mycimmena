@@ -192,7 +192,10 @@ test('shows the file facts on the card, finds the titles by any name, and counts
 	}
 });
 
-test('offers "Uniforma i titoli" in Settings only with titles from the IMDb files', () => {
+test('offers "Uniforma i titoli" in Settings only with titles from the IMDb files', context => {
+	// Come nell'APK, che ha anche le notifiche (senza Capacitor è la versione web).
+	globalThis.Capacitor = { isNativePlatform: () => true };
+	context.after(() => delete globalThis.Capacitor);
 	const views = data => createViews({
 		getData: () => data,
 		getMovieSearchMode: () => 'watchlist', getMovieSort: () => 'title-asc', getOmdbQuery: () => '', getSelectedMovieId: () => null,

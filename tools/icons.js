@@ -2,7 +2,8 @@
 // vermiglio: è il colore a distinguere i due).
 // Rigenera tutte le immagini da www/assets/logo.svg:
 //   node tools/icons.js
-// - www/assets/favicon/               favicon.svg e web-app-manifest-512x512.png
+// - www/assets/favicon/               favicon.svg, le icone del manifest della versione web e quella dell'iPhone
+//                                       (solo queste: node tools/icons.js --web)
 // - android/.../mipmap-*/              icona adattiva (primo piano trasparente + sfondo blu), icone classiche e tonde
 // - android/.../drawable*/splash.png  schermata di avvio fino ad Android 11 (dal 12 la disegna Android con l'icona)
 // Le PNG le disegna Chrome senza finestra (CHROME_PATH, o il percorso standard di Windows) via DevTools Protocol.
@@ -52,7 +53,16 @@ function targets(logo) {
 	const splash = { drawable: [480, 320], 'drawable-land-mdpi': [480, 320], 'drawable-land-hdpi': [800, 480], 'drawable-land-xhdpi': [1280, 720], 'drawable-land-xxhdpi': [1600, 960], 'drawable-land-xxxhdpi': [1920, 1280], 'drawable-port-mdpi': [320, 480], 'drawable-port-hdpi': [480, 800], 'drawable-port-xhdpi': [720, 1280], 'drawable-port-xxhdpi': [960, 1600], 'drawable-port-xxxhdpi': [1280, 1920] };
 	const floating = page(tile(logo, { x: 0, y: -8, scale: 1, extend: false }), { share: 0.4, background: ACCENT });
 	for (const [dir, [width, height]] of Object.entries(splash)) list.push({ file: `${dir}/splash.png`, width, height, html: floating });
-	list.push({ file: '../../../../../www/assets/favicon/web-app-manifest-512x512.png', width: 512, height: 512, html: page(tile(logo, { x: 6, y: 8, scale: 0.92, shape: 'square', radius: 0 })) });
+	// Versione web (PIANO.md, §20): icone del manifest e dell'iPhone, a tutto quadrato (iPhone e Android arrotondano da
+	// sé). Quelle "maskable" Android le ritaglia anche a cerchio: il rapace sta nel cerchio centrale (80% del lato).
+	const web = page(tile(logo, { x: 6, y: 8, scale: 0.92, shape: 'square', radius: 0 }));
+	const maskable = page(tile(logo, { x: 13, y: 16, scale: 0.78, shape: 'square', radius: 0 }));
+	const favicon = name => `../../../../../www/assets/favicon/${name}`;
+	list.push({ file: favicon('web-app-manifest-512x512.png'), width: 512, height: 512, html: web });
+	list.push({ file: favicon('web-app-manifest-192x192.png'), width: 192, height: 192, html: web });
+	list.push({ file: favicon('apple-touch-icon.png'), width: 180, height: 180, html: web });
+	list.push({ file: favicon('maskable-512x512.png'), width: 512, height: 512, html: maskable });
+	list.push({ file: favicon('maskable-192x192.png'), width: 192, height: 192, html: maskable });
 	return list;
 }
 
@@ -94,7 +104,8 @@ async function render(list) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
 	const logo = readFileSync(join(root, 'www/assets/logo.svg'), 'utf8').trim();
+	const onlyWeb = process.argv.includes('--web');
 	writeFileSync(join(root, 'www/assets/favicon/favicon.svg'), `${tile(logo, { x: 6, y: 8, scale: 0.92, shape: 'square' })}\n`);
-	writeFileSync(join(res, 'values/ic_launcher_background.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<!-- Sfondo dell'icona adattiva e della schermata di avvio: il blu di myCimmena (tools/icons.js). -->\n<resources>\n    <color name="ic_launcher_background">${ACCENT.toUpperCase()}</color>\n</resources>\n`);
-	await render(targets(logo));
+	if (!onlyWeb) writeFileSync(join(res, 'values/ic_launcher_background.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<!-- Sfondo dell'icona adattiva e della schermata di avvio: il blu di myCimmena (tools/icons.js). -->\n<resources>\n    <color name="ic_launcher_background">${ACCENT.toUpperCase()}</color>\n</resources>\n`);
+	await render(targets(logo).filter(target => !onlyWeb || target.file.includes('www/assets/favicon/')));
 }

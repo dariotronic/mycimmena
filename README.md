@@ -4,9 +4,9 @@
 
 **Il tuo diario di film e serie, sul telefono.** Tieni la lista di quello che vuoi vedere, organizza la prossima serata, fatti scegliere il film dal randomizer e annota cosa hai visto, con voto e note. Tutto resta sul tuo telefono: niente account, niente pubblicità, nessun server con i tuoi dati.
 
-myCimmena è un'app per Android, gratuita. Nasce dal sito del [Club del Cimmena](https://www.clubdelcimmena.it/).
+myCimmena è un'app gratuita per Android e, da adesso, anche per **iPhone**: lì (e sui telefoni Android dove l'APK non si installa) si "installa" dal browser, con la [versione web](#su-iphone-e-dove-lapk-non-si-installa). Nasce dal sito del [Club del Cimmena](https://www.clubdelcimmena.it/).
 
-**[⬇ Scarica l'ultima versione](https://github.com/dariotronic/mycimmena/releases/latest)** · [Come si installa](#installazione) · [Cosa fa](#cosa-fa)
+**[⬇ Scarica l'ultima versione](https://github.com/dariotronic/mycimmena/releases/latest)** · **[Apri la versione web](https://dariotronic.github.io/mycimmena/)** · [Come si installa](#installazione) · [Cosa fa](#cosa-fa)
 
 ## Cosa fa
 
@@ -50,7 +50,11 @@ myCimmena è un'app per Android, gratuita. Nasce dal sito del [Club del Cimmena]
 
 ## Installazione
 
-myCimmena non è sul Play Store: si installa scaricando il file dell'app (un APK) da questa pagina. Serve **Android 7 o più recente**.
+myCimmena non è né sul Play Store né sull'App Store. Su Android si installa scaricando il file dell'app (un APK) da questa pagina; su iPhone, e sui telefoni Android dove l'APK non vuole saperne di installarsi, si usa la [versione web](#su-iphone-e-dove-lapk-non-si-installa).
+
+### Su Android
+
+Serve **Android 7 o più recente**.
 
 1. **Sul telefono**, apri la pagina **[dell'ultima versione](https://github.com/dariotronic/mycimmena/releases/latest)** e tocca il file **`mycimmena-X.Y.Z.apk`** in fondo, sotto *Assets*.
 2. Quando il download è finito, tocca la notifica o apri il file dai *Download*.
@@ -60,15 +64,47 @@ myCimmena non è sul Play Store: si installa scaricando il file dell'app (un APK
 
 > Se l'app mostra “Serve un aggiornamento”, aggiorna **Android System WebView** (o Chrome) dal Play Store e riaprila.
 
+### Su iPhone (e dove l'APK non si installa)
+
+La versione web è la stessa app, a un indirizzo web: **[dariotronic.github.io/mycimmena](https://dariotronic.github.io/mycimmena/)**. Si aggiunge alla schermata Home e da lì si apre a tutto schermo, come un'app, anche senza rete. Niente App Store e niente account: i dati restano sul telefono, come nell'APK.
+
+Serve **iOS 16.4 o più recente** (iPhone 8 e successivi), oppure Android 7 o più recente con **Chrome** aggiornato.
+
+**iPhone**
+1. Apri [l'indirizzo](https://dariotronic.github.io/mycimmena/) con Safari (va bene anche Chrome).
+2. Tocca **Condividi** (il quadrato con la freccia: in Safari è in basso, su iOS 26 nel menu **⋯**).
+3. Scegli **Aggiungi alla schermata Home**, lascia attivo *Apri come app web* se c'è, e tocca **Aggiungi**.
+4. Apri **myCimmena** dalla nuova icona e comincia da lì.
+
+**Android**
+1. Apri [l'indirizzo](https://dariotronic.github.io/mycimmena/) con Chrome.
+2. Tocca **Installa** nell'app, oppure il menu **⋮** di Chrome → *Installa app* (o *Aggiungi a schermata Home*).
+3. Apri **myCimmena** dalla nuova icona.
+
+La prima schermata ti guida passo passo. Se vuoi solo darci un'occhiata, *Continua nel browser*.
+
+**Da sapere sull'iPhone**
+- Usala **dall'icona**: l'app sulla schermata Home ha i suoi dati, separati da quelli di Safari. Se hai cominciato in Safari, porta i dati con un backup (*Impostazioni → Backup*).
+- **Togliendo l'icona si cancellano i dati**: prima fai un backup.
+
+**Cosa manca rispetto all'APK**
+- Le notifiche: niente promemoria della serata né auguri di compleanno per notifica (gli auguri in Home ci sono).
+- Durante un'importazione l'app deve restare aperta sullo schermo: se passi a un'altra app si ferma, e riprendi da dove eri.
+- Sull'iPhone niente vibrazione.
+
+Il file di backup è lo stesso: puoi passare dall'APK alla versione web e viceversa.
+
 ### Aggiornamenti
 
 All'apertura l'app controlla se c'è una versione nuova e ti avvisa con le novità. Tocca **Aggiorna**: la scarica e la installa da sola, senza perdere i dati. La prima volta Android ti chiede di consentire a myCimmena di installare app: l'avviso ti porta alla pagina giusta. Puoi controllare anche a mano da *Impostazioni → Versione*.
+
+Nella versione web **Aggiorna** prende i file nuovi dal sito e riapre l'app; se non lo tocchi, la versione nuova parte la prossima volta che chiudi del tutto l'app e la riapri.
 
 ### Cambiare telefono (o non perdere niente)
 
 I dati stanno **solo sul telefono**: se disinstalli l'app o ne cancelli i dati, si perdono. Per questo:
 
-1. Sul telefono vecchio: *Impostazioni → Backup → Esporta o ripristina* e salva il file (in Documenti, oppure con *Condividi…* su Drive, in una mail, su Telegram).
+1. Sul telefono vecchio: *Impostazioni → Backup → Esporta o ripristina* e salva il file (in Documenti, oppure con *Condividi…* su Drive, in una mail, su Telegram; sull'iPhone anche *Salva su File*).
 2. Sul telefono nuovo installa myCimmena e, nella prima schermata, tocca **Ho un backup: ripristinalo** e scegli il file.
 
 L'app ti ricorda di fare un backup se non ne fai uno da 30 giorni (si può spegnere).
@@ -77,7 +113,8 @@ L'app ti ricorda di fare un backup se non ne fai uno da 30 giorni (si può spegn
 
 - Watchlist, diario, voti, profilo e la tua chiave OMDb restano sul telefono. Non ci sono account né server con i tuoi dati.
 - L'app si collega solo a IMDb (ricerca e locandine), a OMDb (schede complete, con la tua chiave) e a GitHub (aggiornamenti); al server delle segnalazioni solo quando ne mandi una.
-- Nessuna pubblicità, nessuna statistica d'uso. Le notifiche (compleanno e serata) le programma il telefono.
+- La versione web arriva da GitHub Pages: da lì vengono i file dell'app, mai i tuoi dati.
+- Nessuna pubblicità, nessuna statistica d'uso. Le notifiche dell'APK (compleanno e serata) le programma il telefono.
 - Il file di backup contiene anche la chiave OMDb: tienilo per te.
 
 Hai un problema o un'idea? *Impostazioni → Segnalazioni*.
@@ -94,6 +131,7 @@ Hai un problema o un'idea? *Impostazioni → Segnalazioni*.
 - `android/`: progetto Android generato da Capacitor.
 - `tests/`: test con `node --test`.
 - `tools/serve.js`: server locale per provare `www/` nel browser.
+- `tools/build-web.js` e `tools/web/sw.js`: la versione web per GitHub Pages (PIANO.md, §20).
 - `tools/version.js`: cambia la versione in tutti i file (`npm run set-version -- 1.2.0`).
 - `tools/release.js`: controlla la firma dell'APK di release e lo copia in `dist/`.
 - `server/`: `feedback.php` per le segnalazioni (vedi sotto).
@@ -112,6 +150,8 @@ Hai un problema o un'idea? *Impostazioni → Segnalazioni*.
 npm install          # dipendenze
 npm test             # test
 npm run serve        # prova nel browser su http://localhost:8080 (senza funzioni native)
+npm run web          # la versione web come su GitHub Pages (con la copia offline) su http://localhost:8080
+npm run web:build    # solo la cartella della versione web, in dist/web
 npm run sync         # copia www/ nel progetto Android
 npm run open         # apre il progetto in Android Studio
 ```
@@ -175,7 +215,7 @@ Gli APK di release si firmano sempre con **la stessa chiave**: se si perde, gli 
 1. `npm run set-version -- X.Y.Z` e `npm test`.
 2. Scrivi le note in `release-notes/X.Y.Z.md` (in italiano: l'app le mostra nell'avviso di aggiornamento).
 3. Commit e push, poi il tag: `git tag vX.Y.Z` e `git push origin vX.Y.Z`.
-4. Il workflow `release.yml` esegue i test, compila e firma l'APK e pubblica la Release con l'allegato.
+4. Il workflow `release.yml` esegue i test, compila e firma l'APK e pubblica la Release con l'allegato. Poi pubblica la versione web dello stesso tag su GitHub Pages (`web.yml`): chi la usa riceve lo stesso avviso.
 
 Servono due Secrets nella repo myCimmena (Settings → Secrets and variables → Actions):
 - `MYCIMMENA_KEYSTORE_BASE64`: il file `mycimmena-release.jks` in base64 (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.mycimmena\mycimmena-release.jks"))`);
@@ -198,3 +238,7 @@ Senza i Secrets il workflow non compila (lo dice con un avviso, senza segnare er
 3. Su GitHub, nuova Release con tag `vX.Y.Z` sul commit, titolo `myCimmena X.Y.Z`, note in italiano (l'app le mostra nell'avviso di aggiornamento) e l'APK allegato. Il nome dell'allegato deve finire con `.apk`.
 
 L'app controlla `releases/latest` all'apertura, ogni ora e con "Controlla aggiornamenti" nelle Impostazioni: le Release segnate come pre-release o bozza non contano.
+
+### Versione web
+
+`web.yml` esegue i test, prepara `dist/web` (`tools/build-web.js`) e la pubblica su GitHub Pages, all'indirizzo `https://dariotronic.github.io/mycimmena/`. Parte da sola dopo ogni Release pubblicata con GitHub Actions; negli altri casi, o per pubblicare senza una Release: scheda Actions → Versione web → Run workflow. Una volta sola, nelle impostazioni della repo: Settings → Pages → Source "GitHub Actions", e in Settings → Environments → `github-pages` i tag `v*.*.*` tra quelli che possono pubblicare, oltre a `main`. Come funziona: PIANO.md, §20.

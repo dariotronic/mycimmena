@@ -18,6 +18,13 @@ import { BUSY_DAY, busyDays, markedCount, readHistoryFiles, undatedCount, viewin
 import { createLetterboxdJob, diaryView, exportCounts, letterboxdPlan, letterboxdSteps, likedItems, likedOnly, nextStep, previousStep, readLetterboxdExport, searchCounts, wanted } from './letterboxd-import.js';
 import { openExternal } from './key-setup.js';
 import { t, tn } from './i18n.js';
+import { isNativeApp } from './web-app.js';
+
+// Sotto "Interrompi" mentre si abbina. Nell'APK il lavoro va avanti anche usando altre app; nella versione web no
+// (PIANO.md, §20): il browser ferma l'app in sottofondo.
+const keepAwakeHelp = () => (isNativeApp()
+	? t('Tieni lo schermo acceso finché non ha finito: con lo schermo spento il telefono mette in pausa l’abbinamento. Finché resti qui lo schermo non si spegne da solo; puoi anche usare altre app, e a che punto è lo dice la notifica. Se lo interrompi, quello già abbinato resta e riprendi quando vuoi.')
+	: t('Resta qui con lo schermo acceso finché non ha finito: se passi a un’altra app o lo schermo si spegne, l’abbinamento si ferma. Quello già abbinato resta e riprendi quando vuoi.'));
 
 // Passaggi per scaricare diario e voti.
 export const historyHowTo = () => `
@@ -354,7 +361,7 @@ function letterboxdSearch(job, { phase, progress, error }) {
 		${error ? `<p class="status-message error" role="alert">${escapeHtml(error)}</p>` : ''}
 		<div class="button-row">
 			${matching
-				? `<button class="button secondary" type="button" data-import-stop>${t('Interrompi')}</button><p class="help-text">${t('Tieni lo schermo acceso finché non ha finito: con lo schermo spento il telefono mette in pausa l’abbinamento. Finché resti qui lo schermo non si spegne da solo; puoi anche usare altre app, e a che punto è lo dice la notifica. Se lo interrompi, quello già abbinato resta e riprendi quando vuoi.')}</p>`
+				? `<button class="button secondary" type="button" data-import-stop>${t('Interrompi')}</button><p class="help-text">${keepAwakeHelp()}</p>`
 				: `<button class="button" type="button" data-import-resume>${t('Riprendi l’abbinamento')}</button><button class="button secondary" type="button" data-lb-back>${t('Indietro')}</button><button class="text-button" type="button" data-import-discard>${t('Annulla l’importazione')}</button>`}
 		</div>
 	`;
@@ -533,7 +540,7 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 			${error ? `<p class="status-message error" role="alert">${escapeHtml(error)}</p>` : ''}
 			<div class="button-row">
 				${phase === 'matching'
-					? `<button class="button secondary" type="button" data-import-stop>${t('Interrompi')}</button><p class="help-text">${t('Tieni lo schermo acceso finché non ha finito: con lo schermo spento il telefono mette in pausa l’abbinamento. Finché resti qui lo schermo non si spegne da solo; puoi anche usare altre app, e a che punto è lo dice la notifica. Se lo interrompi, quello già abbinato resta e riprendi quando vuoi.')}</p>`
+					? `<button class="button secondary" type="button" data-import-stop>${t('Interrompi')}</button><p class="help-text">${keepAwakeHelp()}</p>`
 					: `<button class="button" type="button" data-import-resume>${t('Riprendi l’abbinamento')}</button><button class="text-button" type="button" data-import-discard>${t('Annulla l’importazione')}</button>`}
 			</div>
 		`;
