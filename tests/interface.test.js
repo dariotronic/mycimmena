@@ -93,6 +93,8 @@ test('turns the birthday into wishes, and the onboarding asks only name, birthda
 	const onboarding = readFileSync(new URL('../www/assets/js/onboarding.js', import.meta.url), 'utf8');
 	assert.doesNotMatch(onboarding, /name="(popcorn|spectator|language|director)"|chips\(|Popcorn|Che spettatore|non sbaglia mai/);
 	assert.match(onboarding, /who: \(\) => frame\([\s\S]*?name="name"[\s\S]*?birthdayFields\('ob-birthday'[\s\S]*?renderMoviePicker\(getData\(\)\.favorite\)[\s\S]*?<\/form>/);
+	// La versione web non ha notifiche: niente compleanno, solo nome e film del cuore.
+	assert.match(onboarding, /\$\{isNativeApp\(\) \? `<div class="field full"><label for="ob-birthday-day">/);
 	assert.match(onboarding, /const OLD_STEPS = \{ chat: 'who', confirm: 'cards', backup: 'import' \};/, 'chi si era fermato su un passaggio tolto riparte dal più vicino');
 	assert.match(onboarding, /const savedStep = \(\) => OLD_STEPS\[state\(\)\.step\] \|\| state\(\)\.step;/);
 });
@@ -218,6 +220,11 @@ test('shows profile, detail mode, key actions, info page and credit in Settings'
 	assert.match(web, /<ol class="install-steps">[\s\S]*Aggiungi alla schermata Home[\s\S]*Apri come app web/);
 	assert.match(web, /class="backup-warning">L’app installata non vede i dati che hai qui in Safari/);
 	assert.doesNotMatch(web, /data-notify=/);
+	// Senza notifiche il profilo chiede solo nome e film del cuore; il compleanno salvato resta nei dati.
+	assert.match(web, /id="profile-name"/);
+	assert.match(web, /name="favoriteMovieId"/);
+	assert.doesNotMatch(web, /birthday|Compleanno/);
+	assert.match(waiting, /id="profile-birthday-day"/);
 	const android = makeViews(buildAppData(state), { getWebInstall: () => ({ kind: 'android', canPrompt: true, installed: false }) }).renderSettings();
 	assert.match(android, /Tocca «Installa»[\s\S]*<button class="button" type="button" data-web-install>Installa<\/button>/);
 	assert.doesNotMatch(android, /backup-warning">L’app installata/);
@@ -227,8 +234,9 @@ test('shows profile, detail mode, key actions, info page and credit in Settings'
 });
 
 test('greets on the birthday and wires onboarding, banner, key dialog and Android back', () => {
-	const home = makeViews(buildAppData(state)).renderHome();
+	const home = inApp(() => makeViews(buildAppData(state)).renderHome());
 	assert.match(home, /🎂 Buon compleanno, Dario!/);
+	assert.doesNotMatch(makeViews(buildAppData(state)).renderHome(), /Buon compleanno/, 'la versione web non ha il compleanno');
 	assert.match(home, /Per festeggiare: The Thing \(1982\), il tuo film del cuore\?/);
 	const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 	const index = read('../www/index.html');

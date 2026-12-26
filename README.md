@@ -88,7 +88,7 @@ La prima schermata ti guida passo passo. Se vuoi solo darci un'occhiata, *Contin
 - **Togliendo l'icona si cancellano i dati**: prima fai un backup.
 
 **Cosa manca rispetto all'APK**
-- Le notifiche: niente promemoria della serata né auguri di compleanno per notifica (gli auguri in Home ci sono).
+- Le notifiche: niente promemoria della serata. E niente compleanno: il profilo chiede solo nome e film del cuore.
 - Durante un'importazione l'app deve restare aperta sullo schermo: se passi a un'altra app si ferma, e riprendi da dove eri.
 - Sull'iPhone niente vibrazione.
 

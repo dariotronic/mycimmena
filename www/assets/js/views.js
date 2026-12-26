@@ -9,6 +9,7 @@ import { datePickerField } from './date-picker.js';
 import { createDiaryViews, unratedViewings } from './diary-view.js';
 import { createSettingsViews } from './settings-view.js';
 import { isBirthday } from './profile.js';
+import { isNativeApp } from './web-app.js';
 import { renderWatchingRow } from './series-ui.js';
 import { episodesSummary, formatEpisode } from './series.js';
 import { soundEnabled } from './slot-sounds.js';
@@ -195,9 +196,11 @@ export function createViews(context) {
 		`;
 	}
 
-	// Il giorno del compleanno (PIANO.md, §12): auguri in Home e il film del cuore "da riguardare".
+	// Il giorno del compleanno (PIANO.md, §12): auguri in Home e il film del cuore "da riguardare". Solo nell'APK: la
+	// versione web, che non ha notifiche, non chiede il compleanno (PIANO.md, §20), e uno arrivato da un backup resta
+	// nei dati senza farsi vedere.
 	function renderBirthday(data) {
-		if (!isBirthday(data.profile?.birthday, today())) return '';
+		if (!isNativeApp() || !isBirthday(data.profile?.birthday, today())) return '';
 		const name = data.profile?.name ? escapeHtml(data.profile.name) : '';
 		const favorite = data.favorite ? `<p class="help-text">${t('Per festeggiare: {title}, il tuo film del cuore?', { title: escapeHtml(movieName(data.favorite)) })}</p>` : '';
 		return `<div class="birthday-banner" role="status"><p class="birthday-title">${name ? t('🎂 Buon compleanno, {name}!', { name }) : t('🎂 Buon compleanno!')}</p>${favorite}</div>`;

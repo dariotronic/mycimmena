@@ -629,7 +629,8 @@ Proposte; ne sceglierei 3 o 4, tutte saltabili, sulla stessa schermata. Le prime
   - Su Android l'app installata usa lo stesso archivio di Chrome.
 - **Cosa cambia rispetto all'APK:**
   - **Indietro** passa dalla cronologia del browser (`initWebBack` in `back-button.js`). Sopra la prima vista c'è una voce in più, così Indietro chiude menu, finestre e passaggi dell'onboarding, poi torna alla vista precedente. Dalla Home dice "Tocca di nuovo Indietro per uscire".
-  - **Niente notifiche:** né quella del compleanno né il promemoria della serata. Il gruppo nelle Impostazioni non c'è; gli auguri in Home restano.
+  - **Niente notifiche:** né quella del compleanno né il promemoria della serata. Il gruppo nelle Impostazioni non c'è.
+  - **Niente compleanno** (scelta dell'utente, 26 dicembre: serviva alle notifiche): il benvenuto e il profilo chiedono solo nome e film del cuore, e in Home non ci sono gli auguri. Un compleanno arrivato da un backup dell'APK resta nei dati (il profilo si salva unendo i campi) e torna con un backup ripristinato nell'APK.
   - **L'abbinamento di un'importazione** va avanti solo con l'app sullo schermo. Se si ferma, quello già abbinato resta. Lo schermo resta acceso con il Wake Lock del browser (`webScreenLock` in `background-task.js`), dove il browser lo permette.
   - **Calendario:**
     - su Android si apre "nuovo evento" di Google Calendar già compilato, perché Google Calendar non apre i `.ics` scaricati;

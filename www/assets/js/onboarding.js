@@ -1,7 +1,7 @@
-// Onboarding del primo avvio (PIANO.md, §4): benvenuto, chi sei (nome, compleanno e film del cuore), schede light o
-// complete, chiave OMDb (solo per la completa), importazione da Letterboxd o IMDb e saluto, con il promemoria del
-// backup. Ogni passaggio ha "Indietro"; il punto raggiunto e le risposte si salvano subito, così se l'app si chiude a
-// metà si riparte da lì. Alla fine niente è definitivo: tutto si cambia dalle Impostazioni.
+// Onboarding del primo avvio (PIANO.md, §4): benvenuto, chi sei (nome, compleanno solo nell'APK e film del cuore),
+// schede light o complete, chiave OMDb (solo per la completa), importazione da Letterboxd o IMDb e saluto, con il
+// promemoria del backup. Ogni passaggio ha "Indietro"; il punto raggiunto e le risposte si salvano subito, così se
+// l'app si chiude a metà si riparte da lì. Alla fine niente è definitivo: tutto si cambia dalle Impostazioni.
 import { languageSwitch } from './components.js';
 import { escapeHtml } from './domain.js';
 import { hydrateIcons, icon } from './icons.js';
@@ -15,6 +15,7 @@ import { IMPORT_SOURCES, sortImportFiles } from './watchlist-import.js';
 import { readLetterboxdExport } from './letterboxd-import.js';
 import { t, tn } from './i18n.js';
 import { installButton, installSteps } from './install-ui.js';
+import { isNativeApp } from './web-app.js';
 
 export const STEPS = ['welcome', 'who', 'cards', 'key', 'import', 'end'];
 // Passaggi che non ci sono più: chi si era fermato lì riparte dal più vicino. "Due chiacchiere" (fino alla 1.1) è finito
@@ -259,7 +260,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 			<h1 tabindex="-1">${t('Chi sei?')}</h1>
 			<form class="form-grid onboarding-form" data-ob-form>
 				<div class="field full"><label for="ob-name">${t('Come ti chiami?')}</label><input id="ob-name" name="name" type="text" maxlength="60" autocomplete="given-name" enterkeyhint="done" value="${escapeHtml(profile().name || '')}" placeholder="${t('Il nome con cui ti saluto')}"></div>
-				<div class="field full"><label for="ob-birthday-day">${t('Quando compi gli anni?')} <span>${t('(facoltativo, per farti gli auguri)')}</span></label>${birthdayFields('ob-birthday', profile().birthday)}</div>
+				${isNativeApp() ? `<div class="field full"><label for="ob-birthday-day">${t('Quando compi gli anni?')} <span>${t('(facoltativo, per farti gli auguri)')}</span></label>${birthdayFields('ob-birthday', profile().birthday)}</div>` : ''}
 				<div class="field full">
 					<span class="field-label">${t('Il tuo film del cuore')} <span>${t('(facoltativo)')}</span></span>
 					${renderMoviePicker(getData().favorite)}

@@ -112,7 +112,7 @@ export function createSettingsViews(context) {
 				${group('profile', t('Il tuo profilo'), '', `
 					<form id="profile-form" class="form-grid profile-form profile-settings-form">
 						<div class="field"><label for="profile-name">${t('Nome')}</label><input id="profile-name" name="name" type="text" maxlength="60" value="${escapeHtml(profile.name || '')}" autocomplete="given-name"></div>
-						<div class="field"><label for="profile-birthday-day">${t('Compleanno')}</label>${birthdayFields('profile-birthday', profile.birthday)}</div>
+						${native ? `<div class="field"><label for="profile-birthday-day">${t('Compleanno')}</label>${birthdayFields('profile-birthday', profile.birthday)}</div>` : ''}
 						<div class="field full">
 							<span class="field-label">${t('Film del cuore')}</span>
 							${renderMoviePicker(data.favorite)}

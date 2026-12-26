@@ -1,6 +1,6 @@
-// Profilo dell'utente (PIANO.md, §4 e §18): nome, compleanno e film del cuore (questo in movie-picker.js). Dalla 2.0
-// non ci sono più le domande di "Due chiacchiere" (popcorn, lingua, spettatore, regista): le risposte salvate prima
-// restano nel profilo, ma non si mostrano.
+// Profilo dell'utente (PIANO.md, §4 e §18): nome, compleanno (solo nell'APK) e film del cuore (questo in
+// movie-picker.js). Dalla 2.0 non ci sono più le domande di "Due chiacchiere" (popcorn, lingua, spettatore, regista):
+// le risposte salvate prima restano nel profilo, ma non si mostrano.
 
 // Compleanno: si chiedono solo giorno e mese ("MM-GG"); i profili salvati prima hanno ancora "AAAA-MM-GG".
 // L'anno non serve: l'app fa gli auguri, non conta gli anni.
