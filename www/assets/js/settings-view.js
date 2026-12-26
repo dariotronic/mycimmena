@@ -205,7 +205,7 @@ export function createSettingsViews(context) {
 						<li>${t('Tutti i tuoi dati (watchlist, diario, profilo, chiave OMDb) restano su questo telefono. Non ci sono account né server con i tuoi dati.')}</li>
 						<li>${t('L’app contatta solo IMDb, OMDb e GitHub, e il server delle segnalazioni quando ne invii una.')}</li>
 						<li>${t('Una segnalazione contiene il testo, il tipo, la tua email se la scrivi, le immagini che alleghi e, se lasci la casella attiva, versione dell’app, di Android e della WebView, modello del telefono e tipo di schede. Mai la chiave OMDb né watchlist, diario o voti. Il server la inoltra per mail e non ne conserva copia; per il limite di 5 al giorno tiene solo un’impronta anonima dell’indirizzo IP, per un giorno.')}</li>
-						${isNativeApp() ? `<li>${t('Le notifiche (compleanno e serata) le programma il telefono: non passano da nessun server.')}</li>` : `<li>${t('La versione web arriva da GitHub Pages: da lì vengono i file dell’app, mai i tuoi dati.')}</li>`}
+						${isNativeApp() ? `<li>${t('Le notifiche (compleanno e serata) le programma il telefono: non passano da nessun server.')}</li>` : `<li>${t('La versione web arriva da GitHub Pages: da lì vengono i file dell’app, mai i tuoi dati.')}</li><li>${t('Le ricerche su IMDb passano dal server del Club del Cimmena, perché IMDb non risponde direttamente a un sito: il server le gira a IMDb e non le conserva.')}</li>`}
 						<li>${t('Nessuna pubblicità, nessuna statistica d’uso.')}</li>
 						<li>${t('Disinstallando l’app o cancellandone i dati si perde tutto: per cambiare telefono o non rischiare, esporta un backup dalle Impostazioni. Il file del backup contiene anche la tua chiave OMDb.')}</li>
 					</ul>

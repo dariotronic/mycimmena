@@ -10,6 +10,7 @@ import { buildWeb, isSafeTarget, listFiles } from '../tools/build-web.js';
 import { createWebApp, deviceKind, isInstalled } from '../www/assets/js/web-app.js';
 import { installSteps, renderInstallSettings } from '../www/assets/js/install-ui.js';
 import { googleCalendarUrl } from '../www/assets/js/calendar-file.js';
+import { IMDB_PROXY_URL, imdbSearchUrl, needsImdbProxy, searchImdb } from '../www/assets/js/imdb.js';
 import { initWebBack, takeQuietHashChange } from '../www/assets/js/back-button.js';
 import { APP_VERSION } from '../www/assets/js/app-info.js';
 import { canShareFiles, saveBackupFile } from '../www/assets/js/backup.js';
@@ -47,7 +48,7 @@ test('the web build copies www, lists every file for the offline copy and change
 	context.after(() => rmSync(dir, { recursive: true, force: true }));
 	const source = join(dir, 'www');
 	mkdirSync(join(source, 'assets/js'), { recursive: true });
-	writeFileSync(join(source, 'index.html'), '<!doctype html>');
+	writeFileSync(join(source, 'index.html'), '<!doctype html><head><meta name="viewport" content="width=device-width"></head>');
 	writeFileSync(join(source, 'assets/js/app.js'), 'export const a = 1;');
 	const target = join(dir, 'out');
 
@@ -58,6 +59,9 @@ test('the web build copies www, lists every file for the offline copy and change
 	const sw = readFileSync(join(target, 'sw.js'), 'utf8');
 	assert.ok(sw.includes(`const BUILD = ${JSON.stringify({ version: '9.8.7', id: first.id, files: first.files })};`));
 	assert.doesNotMatch(sw, /version: 'dev'/);
+	// Solo nella versione web: il testo segue la dimensione del carattere del telefono (nell'APK lo fa la WebView).
+	assert.match(readFileSync(join(target, 'index.html'), 'utf8'), /<meta name="viewport" content="width=device-width">\n {2}<meta name="text-scale" content="scale">/);
+	assert.doesNotMatch(read('../www/index.html'), /text-scale/);
 
 	assert.equal(buildWeb({ source, target, version: '9.8.7' }).id, first.id, 'stessi file, stessa impronta');
 	writeFileSync(join(source, 'assets/js/app.js'), 'export const a = 2;');
@@ -506,6 +510,31 @@ test('on the web the import keeps the screen on while you stay, and takes it bac
 	await none.stop();
 });
 
+test('on GitHub Pages the IMDb search goes through imdb.php, in the APK and on localhost straight to IMDb', async context => {
+	assert.equal(needsImdbProxy('https://dariotronic.github.io'), true);
+	for (const origin of ['https://localhost', 'http://localhost', 'http://localhost:8080', undefined]) assert.equal(needsImdbProxy(origin), false, String(origin));
+	assert.equal(imdbSearchUrl('  Interstellar   2014 ', { proxy: true }), `${IMDB_PROXY_URL}?q=interstellar%202014`);
+	assert.equal(imdbSearchUrl('Interstellar 2014'), 'https://v2.sg.media-imdb.com/suggestion/i/interstellar%202014.json');
+	assert.equal(IMDB_PROXY_URL, 'https://www.clubdelcimmena.it/mycimmena/imdb.php');
+
+	const saved = Object.getOwnPropertyDescriptor(globalThis, 'location');
+	context.after(() => {
+		if (saved) Object.defineProperty(globalThis, 'location', saved);
+		else delete globalThis.location;
+		delete globalThis.Capacitor;
+	});
+	Object.defineProperty(globalThis, 'location', { configurable: true, value: { origin: 'https://dariotronic.github.io' } });
+	const asked = [];
+	const fetchImpl = async url => {
+		asked.push(url);
+		return { ok: true, json: async () => ({ d: [{ id: 'tt0000001', l: 'Titolo di prova', y: 2001 }] }) };
+	};
+	assert.equal((await searchImdb('Titolo', { fetchImpl }))[0].title, 'Titolo di prova');
+	globalThis.Capacitor = { isNativePlatform: () => true };
+	await searchImdb('Titolo', { fetchImpl });
+	assert.deepEqual(asked, [`${IMDB_PROXY_URL}?q=titolo`, 'https://v2.sg.media-imdb.com/suggestion/t/titolo.json'], 'nell’APK IMDb risponde all’app');
+});
+
 test('on Android the web version adds the evening to Google Calendar', () => {
 	const url = new URL(googleCalendarUrl({ date: '2027-03-31', movies: ['a', 'b'] }, id => ({ a: 'Primo film', b: 'Secondo film' })[id]));
 	assert.equal(url.origin + url.pathname, 'https://calendar.google.com/calendar/render');
@@ -531,8 +560,9 @@ test('the web version is published on GitHub Pages with every release', () => {
 	const release = read('../.github/workflows/release.yml');
 	assert.match(release, /\n {2}web:\n {4}needs: release\n {4}if: github\.event_name == 'push'\n {4}uses: \.\/\.github\/workflows\/web\.yml/);
 
-	// Le segnalazioni dalla versione web arrivano dall'indirizzo di GitHub Pages.
-	assert.match(read('../server/feedback.php'), /const ALLOWED_ORIGINS = \[[^\]]*'https:\/\/dariotronic\.github\.io'/);
+	// Segnalazioni e ricerche su IMDb dalla versione web arrivano dall'indirizzo di GitHub Pages.
+	for (const file of ['feedback.php', 'imdb.php']) assert.match(read(`../server/${file}`), /const ALLOWED_ORIGINS = \[[^\]]*'https:\/\/dariotronic\.github\.io'/, file);
+	assert.match(read('../tools/copy-server.js'), /\['feedback\.php', 'imdb\.php', '\.htaccess'\]/);
 	// La versione del sito è quella dell'app.
 	assert.equal(JSON.parse(read('../package.json')).version, APP_VERSION);
 });

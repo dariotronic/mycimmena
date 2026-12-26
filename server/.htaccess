@@ -1,6 +1,6 @@
-# Cartella /mycimmena/ sul sito: dal web si raggiunge solo feedback.php.
-# config.php (indirizzo di destinazione) e data/ (contatori del limite giornaliero) restano privati.
+# Cartella /mycimmena/ sul sito: dal web si raggiungono solo feedback.php e imdb.php.
+# config.php (indirizzo di destinazione) e data/ (contatori dei limiti giornalieri) restano privati.
 Options -Indexes
-<FilesMatch "^(?!feedback\.php$)">
+<FilesMatch "^(?!(feedback|imdb)\.php$)">
   Require all denied
 </FilesMatch>

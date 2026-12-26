@@ -1319,6 +1319,7 @@ export const EN = {
 	'myCimmena è fatta per il telefono: apri questo indirizzo dal telefono e installala da lì. Intanto puoi usarla anche qui.': 'myCimmena is made for phones: open this address on your phone and install it from there. Meanwhile you can use it here too.',
 	'Profilo, schede e backup.': 'Profile, cards and backup.',
 	'La versione web arriva da GitHub Pages: da lì vengono i file dell’app, mai i tuoi dati.': 'The web version comes from GitHub Pages: the app’s files come from there, never your data.',
+	'Le ricerche su IMDb passano dal server del Club del Cimmena, perché IMDb non risponde direttamente a un sito: il server le gira a IMDb e non le conserva.': 'IMDb searches go through the Club del Cimmena server, because IMDb doesn’t answer a website directly: the server passes them on to IMDb and doesn’t keep them.',
 	'Tocca di nuovo Indietro per uscire': 'Tap Back again to exit',
 	'Scarico la nuova versione…': 'Downloading the new version…',
 	'La nuova versione sta arrivando sul sito: ancora qualche minuto…': 'The new version is reaching the site: a few more minutes…',

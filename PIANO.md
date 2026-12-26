@@ -603,6 +603,13 @@ Proposte; ne sceglierei 3 o 4, tutte saltabili, sulla stessa schermata. Le prime
   - `www/manifest.webmanifest`, con le icone a tutto quadrato e "maskable" (`node tools/icons.js --web`), più `apple-touch-icon.png` e i meta per l'iPhone in `index.html`;
   - `tools/build-web.js` copia `www/` in `dist/web` e scrive `sw.js` da `tools/web/sw.js`, con la versione, un'impronta di tutti i file e il loro elenco. Il file `sw.js` c'è solo nella versione web: nell'APK e con `npm run serve` non si registra.
 - **Pubblicazione:** il workflow `web.yml` (test, build, GitHub Pages). Parte da `release.yml` dopo l'APK di ogni tag `vX.Y.Z`, con i file dello stesso tag, così sito e Release vanno insieme; oppure a mano (Actions → Versione web → Run workflow). Impostazioni della repo, fatte una volta: Pages con sorgente "GitHub Actions", e nell'ambiente `github-pages` possono pubblicare `main` e i tag `v*.*.*`.
+- **Ricerca su IMDb:** l'endpoint dei suggerimenti risponde con CORS solo a `localhost` (APK e `npm run serve`) e ai domini di IMDb, quindi da GitHub Pages il browser blocca la risposta. La versione web cerca attraverso `server/imdb.php`, sul server del Club accanto a `feedback.php` (`https://www.clubdelcimmena.it/mycimmena/imdb.php?q=…`, `needsImdbProxy` in `imdb.js`):
+  - fa la stessa richiesta a IMDb e gira la risposta così com'è, con un'ora di cache nel browser;
+  - risponde solo alle origini dell'app;
+  - accetta al massimo 10.000 ricerche al giorno per indirizzo IP, contate su un'impronta dell'IP con un sale;
+  - non conserva le ricerche.
+  Si pubblica con `node tools/copy-server.js` e il push del sito. Le locandine, OMDb e GitHub rispondono già con CORS a qualsiasi sito.
+- **Dimensione del testo:** la WebView dell'APK segue la dimensione del carattere scelta nelle impostazioni del telefono, mentre Chrome e Brave no, a meno che la pagina non lo chieda. `tools/build-web.js` aggiunge quindi `<meta name="text-scale" content="scale">` al solo `index.html` della versione web. Provato sul telefono dell'utente, con il carattere all'85%: il testo di base passa da 16 a 14 px. Safari lo ignora.
 - **Senza rete:** `sw.js` scarica tutti i file della sua versione in una cache sua, saltando la cache HTTP (GitHub Pages la tiene 10 minuti), e li serve da lì; ogni pagina apre `index.html` (le viste sono nell'hash). Le richieste ad altri siti (IMDb, OMDb, GitHub, locandine) vanno in rete come prima.
 - **Aggiornamenti:** l'avviso è lo stesso dell'APK (§10: Release su GitHub, note, "Aggiorna" e "Più tardi").
   - "Aggiorna" (`update-ui.js` → `webApp.prepareUpdate`) chiede al browser un `sw.js` nuovo e aspetta che in attesa ci sia la versione della Release. La Release può arrivare un attimo prima dei file sul sito: in quel caso riprova ogni 15 secondi per 3 minuti, con "La nuova versione sta arrivando sul sito…". Poi la attiva e la pagina si ricarica.
@@ -631,5 +638,6 @@ Proposte; ne sceglierei 3 o 4, tutte saltabili, sulla stessa schermata. Le prime
   - **Segnalazioni:**
     - le informazioni tecniche dicono "web, installata" o "web, nel browser", il sistema e il browser;
     - `feedback.php` accetta anche l'origine `https://dariotronic.github.io`.
+  - **Le ricerche su IMDb** passano da `imdb.php` (vedi sopra), e la pagina Informazioni lo dice.
   - **Vibrazione:** su Android c'è, sull'iPhone no (Safari non ha `navigator.vibrate`).
-- **Provarla:** `npm run web` (build e server su `http://localhost:8080`, la porta si cambia con `PORT`). I test sono in `tests/web.test.js`: manifest, build, `sw.js` in una sandbox, aggiornamenti, installazione, Indietro, calendario e backup.
+- **Provarla:** `npm run web` (build e server su `http://localhost:8080`, la porta si cambia con `PORT`). I test sono in `tests/web.test.js`: manifest, build, `sw.js` in una sandbox, aggiornamenti, installazione, Indietro, calendario, backup e strada delle ricerche su IMDb. `imdb.php` è provato in `tests/server.test.js` con un IMDb finto.

@@ -113,7 +113,7 @@ L'app ti ricorda di fare un backup se non ne fai uno da 30 giorni (si può spegn
 
 - Watchlist, diario, voti, profilo e la tua chiave OMDb restano sul telefono. Non ci sono account né server con i tuoi dati.
 - L'app si collega solo a IMDb (ricerca e locandine), a OMDb (schede complete, con la tua chiave) e a GitHub (aggiornamenti); al server delle segnalazioni solo quando ne mandi una.
-- La versione web arriva da GitHub Pages: da lì vengono i file dell'app, mai i tuoi dati.
+- La versione web arriva da GitHub Pages: da lì vengono i file dell'app, mai i tuoi dati. Le sue ricerche su IMDb passano dal server del Club del Cimmena, perché IMDb non risponde direttamente a un sito: il server le gira a IMDb e non le conserva.
 - Nessuna pubblicità, nessuna statistica d'uso. Le notifiche dell'APK (compleanno e serata) le programma il telefono.
 - Il file di backup contiene anche la chiave OMDb: tienilo per te.
 
@@ -134,7 +134,7 @@ Hai un problema o un'idea? *Impostazioni → Segnalazioni*.
 - `tools/build-web.js` e `tools/web/sw.js`: la versione web per GitHub Pages (PIANO.md, §20).
 - `tools/version.js`: cambia la versione in tutti i file (`npm run set-version -- 1.2.0`).
 - `tools/release.js`: controlla la firma dell'APK di release e lo copia in `dist/`.
-- `server/`: `feedback.php` per le segnalazioni (vedi sotto).
+- `server/`: `feedback.php` per le segnalazioni e `imdb.php` per le ricerche della versione web (vedi sotto).
 - `tools/icons.js`: rigenera icona, schermate di avvio e favicon dal logo (`www/assets/logo.svg`, serve Chrome).
 - `tools/copy-server.js`: copia `server/` nella repo del sito (`--check` per confrontare).
 
@@ -192,13 +192,13 @@ npm run set-version -- 1.2.0
 
 `npm test` controlla che siano allineate.
 
-## Segnalazioni (server)
+## Segnalazioni e ricerca su IMDb (server)
 
-L'app manda le segnalazioni a `https://www.clubdelcimmena.it/mycimmena/feedback.php`, che le inoltra per mail con `mail()` di PHP.
+L'app manda le segnalazioni a `https://www.clubdelcimmena.it/mycimmena/feedback.php`, che le inoltra per mail con `mail()` di PHP. Accanto c'è `imdb.php`, che fa le ricerche su IMDb per la versione web: IMDb risponde direttamente solo all'APK (PIANO.md, §20).
 
-- L'originale è `server/feedback.php` (più `server/.htaccess`). Dopo una modifica: `node tools/copy-server.js`, poi commit e push della repo `CLUBDELCIMMENA`, il cui deploy automatico carica `mycimmena/` su IONOS.
+- Gli originali sono `server/feedback.php` e `server/imdb.php` (più `server/.htaccess`). Dopo una modifica: `node tools/copy-server.js`, poi commit e push della repo `CLUBDELCIMMENA`, il cui deploy automatico carica `mycimmena/` su IONOS.
 - L'indirizzo che riceve le segnalazioni è il Secret `MYCIMMENA_FEEDBACK_TO` della repo `CLUBDELCIMMENA` (Settings → Secrets and variables → Actions); il deploy lo scrive in `mycimmena/config.php` sul server. Facoltativo `MYCIMMENA_FEEDBACK_FROM` per il mittente (predefinito `noreply@clubdelcimmena.it`).
-- `npm test` prova `feedback.php` con il server integrato di PHP se trova `php` (nel PATH, in `PHP_BIN` o in `C:\xampp\php`); altrimenti quel test si salta.
+- `npm test` prova `feedback.php` e `imdb.php` (con un IMDb finto) con il server integrato di PHP se trova `php` (nel PATH, in `PHP_BIN` o in `C:\xampp\php`); altrimenti quel test si salta.
 
 ## Firma
 

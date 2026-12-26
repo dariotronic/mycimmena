@@ -1,8 +1,10 @@
 // server/feedback.php provato davvero con il server integrato di PHP (php -S), con la mail scritta su file
-// ('dry_run'). Se PHP non c'è (variabile PHP_BIN, `php` nel PATH o XAMPP) il test si salta.
+// ('dry_run'); server/imdb.php con un IMDb finto. Se PHP non c'è (variabile PHP_BIN, `php` nel PATH o XAMPP) i test
+// si saltano.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -109,7 +111,82 @@ test('feedback.php answers 503 without config and the folder hides everything el
 		rmSync(dir, { recursive: true, force: true });
 	}
 	const htaccess = readFileSync(new URL('../server/.htaccess', import.meta.url), 'utf8');
-	assert.match(htaccess, /<FilesMatch "\^\(\?!feedback\\\.php\$\)">\s*Require all denied/);
+	assert.match(htaccess, /<FilesMatch "\^\(\?!\(feedback\|imdb\)\\\.php\$\)">\s*Require all denied/);
 	const ignore = readFileSync(new URL('../.gitignore', import.meta.url), 'utf8');
 	assert.match(ignore, /server\/config\.php/);
+});
+
+test('imdb.php asks IMDb for the web version, only for the app, without keeping searches', { skip: !php && 'PHP non disponibile' }, async context => {
+	// IMDb finto: risponde con il percorso chiesto, 503 per "rotto".
+	const asked = [];
+	const imdb = createServer((request, response) => {
+		asked.push(request.url);
+		if (request.url.includes('rotto')) {
+			response.writeHead(503).end('{}');
+			return;
+		}
+		response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ d: [{ id: 'tt0000001', l: 'Titolo di prova' }], q: request.url }));
+	});
+	await new Promise(resolve => imdb.listen(0, '127.0.0.1', resolve));
+	const dir = mkdtempSync(join(tmpdir(), 'mycimmena-imdb-'));
+	copyFileSync(new URL('../server/imdb.php', import.meta.url), join(dir, 'imdb.php'));
+	writeFileSync(join(dir, 'config.php'), `<?php return ['salt' => 'prova', 'imdb_suggestion_url' => 'http://127.0.0.1:${imdb.address().port}/suggestion', 'imdb_daily_limit' => 6];`);
+	const port = 20000 + Math.floor(Math.random() * 1000);
+	const server = spawn(php, ['-S', `127.0.0.1:${port}`, '-t', dir], { stdio: 'ignore' });
+	context.after(() => {
+		server.kill();
+		imdb.close();
+		rmSync(dir, { recursive: true, force: true });
+	});
+	const url = query => `http://127.0.0.1:${port}/imdb.php?q=${encodeURIComponent(query)}`;
+	const web = { Origin: 'https://dariotronic.github.io' };
+	for (let i = 0; i < 50; i++) {
+		try { await fetch(url('')); break; } catch { await new Promise(resolve => setTimeout(resolve, 100)); }
+	}
+
+	assert.equal((await fetch(url('interstellar'))).status, 403, 'senza origine: non è l’app');
+	const evil = await fetch(url('interstellar'), { headers: { Origin: 'https://evil.example' } });
+	assert.equal(evil.status, 403);
+	assert.equal(evil.headers.get('access-control-allow-origin'), null);
+	const preflight = await fetch(url('x'), { method: 'OPTIONS', headers: web });
+	assert.equal(preflight.status, 204);
+	assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://dariotronic.github.io');
+	assert.equal(asked.length, 0);
+
+	assert.equal((await fetch(url('   '), { headers: web })).status, 400);
+	assert.equal((await fetch(url('x'.repeat(201)), { headers: web })).status, 400);
+
+	let response = await fetch(url('  Interstellar   2014 '), { headers: web });
+	assert.equal(response.status, 200);
+	assert.equal(response.headers.get('access-control-allow-origin'), 'https://dariotronic.github.io');
+	assert.match(response.headers.get('cache-control'), /max-age=3600/);
+	assert.deepEqual(await response.json(), { d: [{ id: 'tt0000001', l: 'Titolo di prova' }], q: '/suggestion/i/interstellar%202014.json' });
+	await fetch(url('¡Città!'), { headers: web });
+	assert.equal(asked.at(-1), '/suggestion/x/%C2%A1citt%C3%A0%21.json', 'come imdbSearchUrl: minuscole, prima lettera o x');
+	response = await fetch(url('rotto'), { headers: web });
+	assert.equal(response.status, 503);
+	assert.equal(response.headers.get('cache-control'), 'no-store');
+
+	// Il limite del giorno (qui 6): conta solo le ricerche arrivate a IMDb e a quelle rifiutate prima.
+	await fetch(url('quattro'), { headers: { Origin: 'http://localhost:8080' } });
+	await fetch(url('cinque'), { headers: web });
+	await fetch(url('sei'), { headers: web });
+	response = await fetch(url('sette'), { headers: web });
+	assert.equal(response.status, 429);
+	assert.match((await response.json()).error, /Troppe ricerche/);
+	assert.equal(asked.includes('/suggestion/s/sette.json'), false);
+
+	// Sul disco solo l'impronta dell'IP, il giorno e il conto: niente ricerche, niente indirizzi.
+	const files = readdirSync(join(dir, 'data'));
+	assert.equal(files.length, 1);
+	assert.match(files[0], /^imdb-[0-9a-f]{64}\.json$/);
+	const saved = readFileSync(join(dir, 'data', files[0]), 'utf8');
+	assert.match(saved, /^\{"day":"\d{4}-\d{2}-\d{2}","count":6\}$/);
+	assert.doesNotMatch(saved, /127\.0\.0\.1|interstellar/);
+
+	imdb.close();
+	await new Promise(resolve => setTimeout(resolve, 100));
+	writeFileSync(join(dir, 'config.php'), `<?php return ['salt' => 'prova', 'imdb_suggestion_url' => 'http://127.0.0.1:1/suggestion'];`);
+	response = await fetch(url('spento'), { headers: web });
+	assert.equal(response.status, 502, 'IMDb non risponde');
 });

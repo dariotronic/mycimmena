@@ -1,4 +1,4 @@
-// Copia server/feedback.php e server/.htaccess nella repo del sito (../CLUBDELCIMMENA/mycimmena/), da cui il
+// Copia server/feedback.php, server/imdb.php e server/.htaccess nella repo del sito (../CLUBDELCIMMENA/mycimmena/), da cui il
 // deploy del sito li carica su IONOS (https://www.clubdelcimmena.it/mycimmena/feedback.php).
 // Con --check controlla soltanto che le due copie siano uguali.
 //   node tools/copy-server.js [--check] [percorso della repo del sito]
@@ -16,7 +16,7 @@ if (!existsSync(join(site, 'index.php'))) {
 }
 const target = join(site, 'mycimmena');
 let different = 0;
-for (const name of ['feedback.php', '.htaccess']) {
+for (const name of ['feedback.php', 'imdb.php', '.htaccess']) {
 	const from = join(root, 'server', name);
 	const to = join(target, name);
 	const same = existsSync(to) && readFileSync(from).equals(readFileSync(to));

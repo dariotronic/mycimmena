@@ -25,6 +25,13 @@ export function buildWeb({ source = join(root, 'www'), target = join(root, 'dist
 	if (!isSafeTarget(target, { root, source })) throw new Error(`Cartella di arrivo non valida: ${target}`);
 	rmSync(target, { recursive: true, force: true });
 	cpSync(source, target, { recursive: true });
+	// Il testo segue la dimensione del carattere scelta nelle impostazioni del telefono, come nell'APK: la WebView di
+	// Android la applica da sé, Chrome e Brave solo alle pagine che lo chiedono con questo meta (gli altri lo ignorano).
+	const page = join(target, 'index.html');
+	const html = readFileSync(page, 'utf8');
+	const viewport = /<meta name="viewport"[^>]*>/;
+	if (!viewport.test(html)) throw new Error('index.html: manca il meta viewport');
+	writeFileSync(page, html.replace(viewport, match => `${match}\n  <meta name="text-scale" content="scale">`));
 	const files = listFiles(target);
 	const hash = createHash('sha256');
 	for (const file of files) hash.update(`${file}\n`).update(readFileSync(join(target, file)));
