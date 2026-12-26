@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { contentType, escapeHtml, formatSpipe, meetingMovies, movieName, today } from '../www/assets/js/domain.js';
 import { icon, iconMap, setIcon } from '../www/assets/js/icons.js';
 import { TOASTS, toastMessage } from '../www/assets/js/toasts.js';
+import { blurPixels, saturatePixels } from '../www/assets/js/share.js';
 import { createViews } from '../www/assets/js/views.js';
 
 // script.js avvia l'app; questi moduli contengono le funzionalità che un tempo stavano tutte in script.js.
@@ -695,15 +696,59 @@ test('saves the watchlist vote from the film modal slider', () => {
 	assert.match(read('../www/script.js'), /saveHype: async \(movieId, score\) => \{\s*await store\.setHype\(movieId, score\);/);
 });
 
-test('styles the shared evening image with the active theme palette', () => {
+test('draws the shared evening image on the Home stage, with the first poster blurred behind', () => {
 	const share = readFileSync(new URL('../www/assets/js/share.js', import.meta.url), 'utf8');
-	assert.match(share, /getComputedStyle\(document\.documentElement\)/);
-	assert.match(share, /night: document\.documentElement\.dataset\.theme === 'night'|const night = document\.documentElement\.dataset\.theme === 'night'/);
-	for (const variable of ['--paper', '--ink', '--surface', '--muted', '--rust', '--apricot', '--line']) {
-		assert.ok(share.includes(`value('${variable}'`), `Variabile non letta: ${variable}`);
-	}
-	// Nessun colore fisso del vecchio tema chiaro nel disegno delle card e del fondo.
+	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
+	// Il palco del riquadro della prossima serata in Home, scuro anche col tema chiaro.
+	assert.match(share, /stage: value\('--hero-bg', '#16130f'\)/);
+	assert.match(styles, /--hero-bg: #16130f;/);
+	assert.match(share, /drawShareBackground\(context, palette, posters\[0\], canvas\.width, canvas\.height\)/);
+	// La locandina come .home-hero-backdrop-img: all'80%, ingrandita 1,4 volte, sfocata e saturata 1,4.
+	assert.match(styles, /\.home-hero-backdrop-img \{[^}]*opacity: \.8; filter: blur\(34px\) saturate\(1\.4\); transform: scale\(1\.4\); \}/);
+	assert.match(share, /context\.globalAlpha = \.8;/);
+	assert.match(share, /image\.naturalHeight\) \* 1\.4;/);
+	assert.match(share, /blurPixels\(pixels\.data, small\.width, small\.height, /);
+	assert.match(share, /saturatePixels\(pixels\.data, 1\.4\)/);
+	// Safari non ha context.filter: sfocatura e saturazione si fanno sui pixel.
+	assert.doesNotMatch(share, /context\.filter =/);
+	// Sopra, la sfumatura scura di .home-hero::before.
+	const [, top, bottom] = styles.match(/\.home-hero::before \{[^}]*linear-gradient\(180deg, (rgba\([^)]*\)) 0%, (rgba\([^)]*\)) 75%\)/);
+	assert.ok(share.includes(`shade.addColorStop(0, '${top}')`), top);
+	assert.ok(share.includes(`shade.addColorStop(.75, '${bottom}')`), bottom);
+	// Senza locandina, l'alone in alto a destra di .home-hero-empty; alone e accento seguono il film del cuore.
+	assert.match(styles, /\.home-hero-empty, [^{]*\{ background: radial-gradient\(ellipse 80% 70% at 100% 0%, var\(--stage-glow\), transparent 65%\)/);
+	assert.match(share, /glow: value\('--stage-glow', /);
+	assert.match(share, /rust: value\('--stage-rust', /);
+	// Card di vetro come sul palco, nessun colore del tema chiaro.
+	assert.match(share, /surface: 'rgba\(255, 255, 255, \.09\)'/);
+	for (const variable of ['--paper', '--apricot', '--surface', '--ink']) assert.ok(!share.includes(`value('${variable}'`), variable);
 	assert.doesNotMatch(share, /fillStyle = '#(fbf4ec|ffffff|422007)'/);
+});
+
+test('blurs and saturates the poster pixels without the canvas filter', () => {
+	const size = 9;
+	const dot = new Uint8ClampedArray(size * size * 4);
+	for (let index = 3; index < dot.length; index += 4) dot[index] = 255;
+	const centre = (4 * size + 4) * 4;
+	dot[centre] = 255;
+	// Una passata di raggio 1: il punto si spande sul quadrato 3 × 3 intorno (255 / 9 ≈ 28), il resto resta nero.
+	blurPixels(dot, size, size, 1, 1);
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const near = Math.abs(x - 4) <= 1 && Math.abs(y - 4) <= 1;
+			assert.equal(dot[(y * size + x) * 4], near ? 28 : 0, `${x},${y}`);
+			assert.equal(dot[(y * size + x) * 4 + 3], 255);
+		}
+	}
+	const flat = new Uint8ClampedArray(4 * 4 * 4).fill(90);
+	assert.deepEqual([...blurPixels(flat, 4, 4, 2)], new Array(64).fill(90), 'un colore uniforme non cambia, nemmeno ai bordi');
+	const untouched = Uint8ClampedArray.of(1, 2, 3, 4);
+	assert.deepEqual([...blurPixels(untouched, 1, 1, 0)], [1, 2, 3, 4]);
+	// saturate() dei ../www/style.css: 1 lascia i colori, 0 dà il grigio della luminanza, oltre 1 li accende; i grigi non cambiano.
+	assert.deepEqual([...saturatePixels(Uint8ClampedArray.of(200, 40, 10, 255), 1)], [200, 40, 10, 255]);
+	assert.deepEqual([...saturatePixels(Uint8ClampedArray.of(255, 0, 0, 255), 0)], [54, 54, 54, 255]);
+	assert.deepEqual([...saturatePixels(Uint8ClampedArray.of(200, 100, 50, 255), 1.4)], [233, 93, 23, 255]);
+	assert.deepEqual([...saturatePixels(Uint8ClampedArray.of(128, 128, 128, 7), 1.4)], [128, 128, 128, 7]);
 });
 
 test('draws the shared image icons from the inline sprite, not from the removed icon font', () => {

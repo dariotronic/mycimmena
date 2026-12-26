@@ -45,6 +45,7 @@ Da allora le due repo vanno ognuna per conto suo. Quando si corregge qualcosa in
 | 23 dicembre 2026 | sito → app | `d987c70` | Allineamento alla versione mobile del sito (sotto) |
 | 24 dicembre 2026 | app → sito | `0e33fa1` | Watchlist: il tocco fuori dal menu ⋮ lo chiude e basta (sul sito `994601c`, dove da un ⋮ si passa ancora direttamente a un altro) |
 | 24 dicembre 2026 | sito → app | `994601c` | Watchlist: dal menu ⋮ aperto, il ⋮ di un altro titolo passa direttamente al suo menu |
+| 26 dicembre 2026 | sito e app insieme | `7868241` | Immagine da condividere: il fondo del riquadro della serata in Home (palco scuro, locandina del primo film sfocata, sfumatura; senza locandina l'alone), card di vetro, sempre il logo scuro. Sfocatura sui pixel (`blurPixels`, `saturatePixels`), perché Safari non ha `context.filter`. Ora nemmeno il sito ha cerchi e onde. Differenze: nell'app alone e accento seguono il film del cuore e sopra la locandina le etichette sono avorio, come nel riquadro; sfumatura da .45 nell'app e da .35 sul sito, come nei rispettivi riquadri |
 
 ## Allineamento del 23 dicembre 2026 (2.0)
 

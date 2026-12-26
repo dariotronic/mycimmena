@@ -200,7 +200,8 @@ test('uses the raptor of the site as logo and app icon, on the blue of myCimmena
 	}
 	assert.match(text('../www/assets/js/onboarding.js'), /class="onboarding-logo" src="assets\/logo\.svg"/);
 	assert.match(styles, /:root\[data-theme="night"\] \.onboarding-logo \{ content: url\("assets\/logo-scuro\.svg"\); \}/);
-	assert.match(text('../www/assets/js/share.js'), /fetch\(night \? 'assets\/logo-scuro\.svg' : 'assets\/logo\.svg'\)/);
+	// L'immagine condivisa ha sempre il palco scuro della Home, quindi sempre il logo scuro.
+	assert.match(text('../www/assets/js/share.js'), /fetch\('assets\/logo-scuro\.svg'\)/);
 	assert.doesNotMatch(text('../www/assets/logo.svg') + text('../www/assets/logo-scuro.svg'), /Club del Cimmena/);
 	assert.match(text('../www/assets/favicon/favicon.svg'), /fill="#2a4dff"/);
 	assert.match(text('../android/app/src/main/res/values/ic_launcher_background.xml'), /#2A4DFF/);
