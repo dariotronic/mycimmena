@@ -212,10 +212,10 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 			</div>
 			<img class="onboarding-logo" src="assets/logo.svg" alt="">
 			<h1 tabindex="-1">${t('Ti do il benvenuto in myCimmena')}</h1>
-			<p class="onboarding-lead">${t('Cimmena, non cinema: quello di casa, senza biglietto e con il divano al posto della poltrona.')}</p>
+			<p class="onboarding-lead">${t('Sì, hai letto bene.')}</p>
 			<ul class="onboarding-features">
 				<li>${icon('movie')}<span><strong>${t('Cosa vuoi vedere')}</strong><small>${t('Film e serie in watchlist, con l’Hypometro per dire quanta voglia hai di ognuno.')}</small></span></li>
-				<li>${icon('casino')}<span><strong>${t('Cosa guardare stasera')}</strong><small>${t('La serata in programma, o il Randomizer che pesca per voi quando non vi decidete.')}</small></span></li>
+				<li>${icon('casino')}<span><strong>${t('Cosa guardare stasera')}</strong><small>${t('La serata in programma e il Randomizer, che sceglie a caso dalla watchlist.')}</small></span></li>
 				<li>${icon('inventory_2')}<span><strong>${t('Cosa hai visto')}</strong><small>${t('Il diario con voti, note ed episodi, e le statistiche su quanto e cosa guardi.')}</small></span></li>
 			</ul>
 			<p class="onboarding-privacy">${t('Niente account e niente pubblicità: tutto resta sul tuo telefono.')}</p>
