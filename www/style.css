@@ -29,6 +29,7 @@
    --accent e i suoi derivati, compresi quelli dei palchi scuri (--stage-*). */
 :root {
   color-scheme: light;
+  --progress-banner-height: 36px;
   --font-text: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
   --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
@@ -1564,18 +1565,22 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 
 /* --- 13. Avvisi, menu e caricamento -------------------------------------------------------------------------------- */
 /* Toast di conferma (toasts.js): pillola scura in basso, sparisce da sola; con "Annulla" diventa cliccabile. */
-.toast { position: fixed; inset: auto 0 calc(24px + env(safe-area-inset-bottom)) 0; z-index: 60; width: max-content; max-width: calc(100% - 32px); margin: 0 auto; padding: 11px 18px; overflow: visible; border: 0; border-radius: 14px; background: var(--ink); color: var(--paper); box-shadow: var(--shadow-lift); font-size: .88rem; font-weight: 600; line-height: 1.3; text-align: center; opacity: 0; transform: translateY(8px); transition: opacity .2s ease, transform .2s ease; pointer-events: none; }
+/* Toast: una pillola leggera, piccola, che non copre più del necessario. */
+.toast { position: fixed; inset: auto 0 calc(24px + env(safe-area-inset-bottom)) 0; z-index: 60; width: max-content; max-width: calc(100% - 32px); margin: 0 auto; padding: 8px 14px; overflow: visible; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-strong); color: var(--ink); box-shadow: var(--shadow-md); font-size: .8rem; font-weight: 600; line-height: 1.3; text-align: center; opacity: 0; transform: translateY(8px); transition: opacity .2s ease, transform .2s ease; pointer-events: none; }
 .toast.visible { opacity: 1; transform: none; }
 .toast.has-action { pointer-events: auto; }
-.toast-action { margin-left: 12px; padding: 4px 2px; border: 0; background: none; color: var(--on-ink-accent); font: inherit; font-weight: 800; cursor: pointer; }
+.toast-action { margin-left: 10px; padding: 4px 2px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 800; cursor: pointer; }
 .toast-action:hover { text-decoration: underline; text-underline-offset: 3px; }
 .toast-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 /* Errori: stesso formato, colore di errore; possono andare su più righe. */
-.toast.error { max-width: min(420px, calc(100% - 32px)); background: var(--error-color); color: var(--on-danger); }
+.toast.error { max-width: min(420px, calc(100% - 32px)); border-color: transparent; border-radius: 14px; background: var(--error-color); color: var(--on-danger); }
 .toast.error .toast-action { color: inherit; text-decoration: underline; }
 /* Sopra la barra di navigazione in basso e lontano dal pulsante "torna su". */
 .toast, .toast.error { bottom: calc(86px + env(safe-area-inset-bottom)); max-width: calc(100% - 140px); }
 .keyboard-open .toast { bottom: 16px; }
+/* Nel benvenuto, in alto: in fondo ci sono i pulsanti per andare avanti. */
+.toast.toast-top, .toast.error.toast-top { top: calc(12px + env(safe-area-inset-top)); bottom: auto; max-width: calc(100% - 32px); transform: translateY(-8px); }
+.toast.toast-top.visible { transform: none; }
 /* Menu ⋮ delle righe e delle card della watchlist (watchlist.js), appeso al body accanto al pulsante. */
 .row-menu { position: fixed; z-index: 70; display: grid; min-width: 230px; padding: 6px; border-radius: var(--radius-md); background: var(--surface-strong); box-shadow: var(--shadow-lift); animation: row-menu-in .14s ease-out; }
 @keyframes row-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
@@ -1830,7 +1835,10 @@ html[data-onboarding="true"] .site-shell { flex: none; min-height: 0; margin: 0;
 /* Primo passaggio: logo più piccolo e tre righe su cosa fa l'app, con le icone della barra in basso. */
 .onboarding-step[data-step="welcome"] .onboarding-logo { width: 112px; height: 112px; margin-top: 2vh; }
 .onboarding-features { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.onboarding-features li { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; font-size: .92rem; line-height: 1.45; }
+.onboarding-features li { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 12px; font-size: .92rem; line-height: 1.45; }
+.onboarding-features li > span { display: grid; gap: 1px; }
+.onboarding-features small { color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.onboarding-privacy { margin: 0; color: var(--muted); font-size: .8rem; text-align: center; }
 .onboarding-features .material-icons-outlined { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 12px; background: var(--accent-wash-strong); color: var(--rust); font-size: 22px; }
 .onboarding-features .material-icons-outlined > svg { width: 22px; height: 22px; }
 /* "Hai già una watchlist altrove?": tre risposte grandi da toccare. */
@@ -1889,8 +1897,21 @@ html[data-onboarding="true"] .site-shell { flex: none; min-height: 0; margin: 0;
 .mode-banner[hidden] { display: none; }
 .mode-banner-open { flex: 1; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; font-weight: 600; text-align: left; }
 .mode-banner-later { flex: none; font-size: .8rem; }
-.completion-indicator { position: fixed; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; z-index: 13; max-width: calc(100% - 32px); margin: 0; padding: 7px 14px; overflow: hidden; border-radius: 999px; background: var(--surface-strong); box-shadow: var(--shadow-md); color: var(--muted); font-size: .75rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; transform: translateX(-50%); }
-.completion-indicator[hidden] { display: none; }
+/* Lavori in sottofondo: striscia fissa in alto, sopra il titolo della pagina, che le fa posto (has-progress). */
+.progress-banner { position: fixed; top: 0; right: 0; left: 0; z-index: 14; display: grid; gap: 5px; height: calc(var(--progress-banner-height) + env(safe-area-inset-top)); padding: calc(7px + env(safe-area-inset-top)) 16px 0; border-bottom: 1px solid var(--line); background: var(--header-glass); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); align-content: start; }
+.progress-banner[hidden] { display: none; }
+.progress-banner-text { margin: 0; overflow: hidden; color: var(--muted); font-size: .74rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.progress-banner-bar { height: 4px; overflow: hidden; border-radius: 999px; background: var(--surface-3); }
+.progress-banner-bar span { display: block; width: 0; height: 100%; border-radius: 999px; background: var(--accent); transition: width .4s ease; }
+body.has-progress .site-shell { padding-top: calc(max(24px, env(safe-area-inset-top)) + var(--progress-banner-height)); }
+@media (max-width: 640px) {
+  /* Sul telefono il titolo della pagina resta attaccato sotto la striscia, che copre già la barra di stato. */
+  body.has-progress .site-shell { padding-top: calc(var(--progress-banner-height) + env(safe-area-inset-top)); }
+  body.has-progress .page-heading, body.has-progress .page-heading.with-actions { top: calc(var(--progress-banner-height) + env(safe-area-inset-top)); min-height: 56px; padding-top: 8px; }
+  body.has-progress .mode-banner { margin-top: 10px; }
+  body.has-progress .mode-banner:not([hidden]) + #app .page-heading { margin-top: 0; }
+  body.has-progress #app[data-page="prossimi"] { height: calc(100dvh - 64px - env(safe-area-inset-bottom) - var(--progress-banner-height)); }
+}
 
 /* Impostazioni: il profilo in testa, poi righe e gruppi richiudibili come nel Profilo del sito. */
 .settings-head { display: flex; align-items: center; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
@@ -2045,7 +2066,14 @@ dialog .onboarding-import > section { background: var(--surface-2); }
 .import-day-titles[open] .import-day-hide { display: inline; }
 .import-day-titles[open] summary .material-icons-outlined { transform: rotate(180deg); }
 .import-day-titles p { max-height: 40vh; margin: 8px 0 0; padding: 10px 12px; overflow-y: auto; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); font-size: .8rem; line-height: 1.55; overscroll-behavior: contain; }
-.import-dates-meter { display: grid; gap: 8px; padding: 14px; border-radius: var(--radius-lg); background: var(--accent-wash); }
+.import-callout { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--accent-wash-strong); line-height: 1.45; }
+.import-callout > .material-icons-outlined { margin-top: 1px; color: var(--accent); font-size: 20px; }
+.import-callout p { margin: 0; font-size: .88rem; }
+.import-callout > div { display: grid; gap: 6px; }
+.import-callout strong { color: var(--ink); }
+.import-callout .help-text { font-size: .8rem; }
+.import-dates-status { margin: 0; color: var(--ink); font-size: .85rem; font-weight: 600; line-height: 1.45; }
+.import-dates-meter { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .import-dates-bar { height: 10px; overflow: hidden; border-radius: 999px; background: var(--surface-3); }
 .import-dates-bar span { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .3s ease; }
 .import-dates-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .82rem; }

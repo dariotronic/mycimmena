@@ -170,7 +170,11 @@
       <button class="text-button mode-banner-later" type="button" data-banner-later>Più tardi</button>
     </div>
     <main id="app" class="page-content" tabindex="-1"></main>
-    <p id="completion-indicator" class="completion-indicator" role="status" hidden></p>
+    <!-- Lavori in sottofondo (schede da OMDb, locandine dei titoli importati): una striscia fissa in alto, in ogni pagina. -->
+    <div id="completion-indicator" class="progress-banner" role="status" hidden>
+      <p class="progress-banner-text" data-progress-text></p>
+      <div class="progress-banner-bar" aria-hidden="true"><span data-progress-bar></span></div>
+    </div>
     <dialog id="action-dialog" class="action-dialog" aria-labelledby="action-dialog-title">
       <form id="action-dialog-form" class="action-dialog-form">
         <p class="eyebrow">myCimmena</p>

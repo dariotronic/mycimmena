@@ -110,7 +110,7 @@ export function datesMeter(job) {
 				<span class="import-dates-dated"><i></i><b data-import-dated>${dated}</b> con la data</span>
 				<span class="import-dates-undated"><i></i><b data-import-undated>${undated}</b> senza</span>
 			</div>
-			<p class="help-text" role="status" data-import-dates-status>${escapeHtml(datesStatus(job))}</p>
+			<p class="import-dates-status" role="status" data-import-dates-status>${escapeHtml(datesStatus(job))}</p>
 		</div>
 	`;
 }
@@ -166,7 +166,13 @@ export function renderDateChoices(job) {
 	return `
 		<fieldset class="import-dates">
 			<legend>Le date</legend>
-			<p class="help-text">${escapeHtml(lead)}${busy.length ? ` In ${plural(busy.length, 'giorno', 'giorni')} hai ${imdb ? 'votato' : 'segnato'} ${BUSY_DAY} o più titoli insieme: li avrai recuperati. Accendi solo i giorni in cui li hai visti davvero, gli altri restano senza data.` : ''}</p>
+			<div class="import-callout">
+				${icon('info')}
+				<div>
+					<p><strong>${busy.length ? 'Accendi solo i giorni in cui li hai visti davvero' : 'Tieni le date solo se sono quelle delle visioni'}</strong>: ${busy.length ? 'gli altri titoli restano senza data.' : 'spente, i titoli restano senza data.'}</p>
+					<p class="help-text">${escapeHtml(lead)}${busy.length ? ` In ${plural(busy.length, 'giorno', 'giorni')} hai ${imdb ? 'votato' : 'segnato'} ${BUSY_DAY} o più titoli insieme: li avrai recuperati.` : ''}</p>
+				</div>
+			</div>
 			${busy.length ? `
 				<div class="import-days-head">
 					<h3>${busy.length === 1 ? 'Il giorno affollato' : `${busy.length} giorni affollati`}</h3>
@@ -220,7 +226,7 @@ function seriesNote(job, matched) {
 	if (job.kind !== 'diary' || job.source !== 'imdb') return '';
 	const series = matched.filter(item => (item.movie?.type || item.type) === 'series').length;
 	if (!series) return '';
-	return `<p class="help-text">${series === 1 ? 'Di una serie' : `Di ${series} serie`} IMDb dà solo il tuo voto, non quali episodi hai visto: nel diario entra il voto alla serie, e gli episodi li segni dalla scheda della serie.</p>`;
+	return `<div class="import-callout">${icon('info')}<p><strong>${series === 1 ? 'Di una serie entra solo il voto' : `Di ${series} serie entra solo il voto`}</strong>: IMDb non dice quali episodi hai visto. Nel diario c'è il voto alla serie; gli episodi li segni dalla sua scheda.</p></div>`;
 }
 
 export function renderImportBody({ job, phase, progress = null, error = '', kind = 'watchlist', offer = null }) {

@@ -138,7 +138,8 @@ test('finds the catch-up days and lets the user keep the dates day by day', asyn
 	assert.deepEqual(first.viewings, [{ date: null, rating: 8, notes: '' }], 'il segno "marked" non si salva');
 	assert.deepEqual(series.viewings, [{ date: null, rating: 7, notes: '', scope: 'series', round: 1 }]);
 	const html = renderDateChoices(job);
-	assert.match(html, /IMDb dà il giorno del voto, non quello della visione\. In 1 giorno hai votato 5 o più titoli insieme: li avrai recuperati\. Accendi solo i giorni/);
+	// In evidenza cosa fare, sotto il perché.
+	assert.match(html, /class="import-callout"[\s\S]*<strong>Accendi solo i giorni in cui li hai visti davvero<\/strong>: gli altri titoli restano senza data\.[\s\S]*IMDb dà il giorno del voto, non quello della visione\. In 1 giorno hai votato 5 o più titoli insieme: li avrai recuperati\./);
 	// Ogni giorno affollato: il foglietto del calendario, quanti titoli, l'interruttore (spento) e i primi titoli.
 	assert.match(html, /<h3>Il giorno affollato<\/h3>/);
 	assert.match(html, /<b>11<\/b><small>giu<\/small><small>2017<\/small>[\s\S]*<strong>5 titoli<\/strong>[\s\S]*<input class="import-switch" type="checkbox" role="switch" aria-label="11 giugno 2017, 5 titoli: li ho visti quel giorno" data-import-keep-day="2017-06-11">/);
@@ -330,7 +331,7 @@ test('opens the import window on the matching when the files are already chosen 
 		assert.doesNotMatch(shown[0], /class="import-progress"|Scegli i file|<h2>Letterboxd<\/h2>/, 'senza abbinamento e senza la scelta del file');
 		assert.deepEqual(searched, []);
 		// Il riepilogo dice che delle serie arriva solo il voto.
-		assert.match(shown[0], /Di 2 serie IMDb dà solo il tuo voto/);
+		assert.match(shown[0], /class="import-callout"[\s\S]*<strong>Di 2 serie entra solo il voto<\/strong>: IMDb non dice quali episodi hai visto/);
 		// Da Letterboxd i titoli si cercano: si apre sull'abbinamento, poi il riepilogo.
 		dialog.close();
 		shown.length = 0;

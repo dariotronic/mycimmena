@@ -134,7 +134,10 @@ export function showToast(key, details = {}, action = null) {
 	const avoid = [...document.querySelectorAll('[data-toast-avoid]:not([hidden])')]
 		.map(item => item.getBoundingClientRect().top)
 		.filter(top => top > 0 && top < window.innerHeight);
-	element.style.bottom = avoid.length ? `${Math.round(window.innerHeight - Math.min(...avoid) + 12)}px` : '';
+	// Nel benvenuto i pulsanti per andare avanti stanno in fondo: lì il toast compare in alto.
+	const onTop = document.getElementById('onboarding')?.hidden === false;
+	element.classList.toggle('toast-top', onTop);
+	element.style.bottom = avoid.length && !onTop ? `${Math.round(window.innerHeight - Math.min(...avoid) + 12)}px` : '';
 	// Riaperto ogni volta per finire sopra un eventuale dialog aperto nel frattempo.
 	if (isPopoverOpen(element)) element.hidePopover();
 	if (element.popover) element.showPopover();

@@ -77,7 +77,7 @@ const posterTheme = createPosterTheme({
 	}
 });
 // Le locandine scaricate in sottofondo compaiono al ridisegno successivo, senza interrompere chi sta scrivendo.
-const posters = createPosters({ store, onSaved: () => { rebuildData(); renderWhenIdle(); posterTheme.sync(); } });
+const posters = createPosters({ store, onSaved: () => { rebuildData(); renderSoon(); posterTheme.sync(); } });
 // Dettagli da OMDb (modalità completa): quando arrivano si rileggono i dati e si aggiornano vista e scheda aperta.
 const details = createDetails({
 	store,
@@ -208,7 +208,7 @@ const lookups = createTitleLookups({
 	onSaved: movie => posters.ensure([movie]),
 	onBatch: async () => {
 		await loadData();
-		renderWhenIdle();
+		renderSoon();
 		refreshMovieInfo();
 	},
 	onProgress: progress => settings.showProgress(progress, 'Locandine e attori')
@@ -362,7 +362,13 @@ function render() {
 	app.querySelectorAll('dialog[open]').forEach(dialog => closeDialogNow(dialog));
 	// La pagina corrente, per gli stili di una vista sola (il Randomizer a tutto schermo).
 	app.dataset.page = views[route()] ? route() : 'home';
+	// Le file che scorrono di lato (il carosello della Home) restano dove le si era lasciate, se la pagina è la stessa.
+	const sideScroll = new Map([...app.querySelectorAll('[data-keep-scroll]')].map(element => [element.dataset.keepScroll, element.scrollLeft]));
 	app.innerHTML = (views[route()] || viewRenderer.renderHome)();
+	app.querySelectorAll('[data-keep-scroll]').forEach(element => {
+		const left = sideScroll.get(element.dataset.keepScroll);
+		if (left) element.scrollLeft = left;
+	});
 	hydrateIcons(app);
 	document.querySelectorAll('.touch-nav a').forEach(link => {
 		if (link.getAttribute('href') === `#${PARENT_ROUTES[route()] || route()}`) link.setAttribute('aria-current', 'page');
@@ -379,14 +385,35 @@ function render() {
 	updateScrolled();
 }
 
-// Ridisegno in sottofondo (locandine appena salvate, schede da OMDb): non mentre si scrive, con una finestra aperta o
-// mentre girano i rulli del randomizer (il ridisegno rimpiazzerebbe la slot a metà giro), e alla stessa altezza della pagina.
+// Ridisegno in sottofondo (locandine appena salvate, schede da OMDb): non mentre si scrive, con una finestra aperta,
+// mentre girano i rulli del randomizer (il ridisegno rimpiazzerebbe la slot a metà giro) o mentre si tocca e si scorre
+// la pagina (anche il carosello della Home: tornava all'inizio a ogni locandina arrivata), e alla stessa altezza.
 let renderPending = false;
+let touching = false;
+let touchedAt = 0;
+const TOUCH_QUIET_MS = 1200;
+const noteTouch = () => { touchedAt = Date.now(); };
+document.addEventListener('pointerdown', () => { touching = true; noteTouch(); }, { passive: true });
+document.addEventListener('pointerup', () => { touching = false; noteTouch(); }, { passive: true });
+document.addEventListener('pointercancel', () => { touching = false; noteTouch(); }, { passive: true });
+// Lo scorrimento non risale fino al documento: si ascolta in cattura, per il carosello e per la pagina.
+document.addEventListener('scroll', noteTouch, { capture: true, passive: true });
 function userIsBusy() {
 	const active = document.activeElement;
 	return Boolean(document.querySelector('dialog[open]'))
 		|| Boolean(active?.closest?.('input, textarea, select, [contenteditable="true"]'))
-		|| randomizer.isSpinning();
+		|| randomizer.isSpinning()
+		|| touching
+		|| Date.now() - touchedAt < TOUCH_QUIET_MS;
+}
+// Tanti ridisegni in sottofondo ravvicinati (una locandina dopo l'altra) diventano uno solo.
+let soonTimer = null;
+function renderSoon() {
+	if (soonTimer) return;
+	soonTimer = window.setTimeout(() => {
+		soonTimer = null;
+		renderWhenIdle();
+	}, 600);
 }
 function renderWhenIdle() {
 	if (userIsBusy()) {

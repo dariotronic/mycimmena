@@ -176,6 +176,9 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 
 	// Film, interruttore o colori cambiati, o colori appena letti dalla locandina (updateColors da script.js): la riga si
 	// aggiorna sul posto, perché "Chi sei?" non si ridisegna (si perderebbe quello che si sta scrivendo).
+	// Dopo aver scelto il film del cuore, appena l'anteprima dei colori è pronta la pagina scorre fin lì: stava sotto,
+	// fuori dallo schermo, con le pastiglie e "Rimescola colori".
+	let revealColors = false;
 	function updateColors() {
 		const row = root.querySelector('[data-ob-colors]');
 		if (!row) return;
@@ -184,12 +187,17 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		const panel = row.querySelector('[data-ob-colors-panel]');
 		panel.innerHTML = colorsPanel();
 		hydrateIcons(panel);
+		if (revealColors && (panel.querySelector('.poster-preview') || !colorsOn())) {
+			revealColors = false;
+			row.scrollIntoView({ block: 'end', behavior: 'smooth' });
+		}
 	}
 
 	// Film del cuore scelto o tolto: va subito nel profilo, e la prima volta accende i colori dalla locandina.
 	async function saveFavorite(movieId) {
 		await store.updateKv('profile', { favoriteMovieId: movieId });
 		if (movieId && getData().settings?.posterTheme === undefined) await store.updateKv('settings', { posterTheme: true });
+		revealColors = Boolean(movieId);
 		await refresh();
 		updateColors();
 	}
@@ -198,12 +206,13 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		welcome: () => frame(`
 			<img class="onboarding-logo" src="assets/logo.svg" alt="">
 			<h1 tabindex="-1">Ti do il benvenuto in myCimmena</h1>
-			<p class="onboarding-lead">Film e serie da vedere e già visti, con i tuoi voti. Tutto resta sul tuo telefono.</p>
+			<p class="onboarding-lead">Cimmena, non cinema: quello di casa, senza biglietto e con il divano al posto della poltrona.</p>
 			<ul class="onboarding-features">
-				<li>${icon('movie')}<span><strong>La watchlist</strong> di film e serie, con l’Hypometro per i più attesi</span></li>
-				<li>${icon('casino')}<span><strong>Le serate</strong> in programma, e il Randomizer quando non sapete cosa guardare</span></li>
-				<li>${icon('inventory_2')}<span><strong>Il diario</strong> di quello che hai visto: voti, episodi e statistiche</span></li>
+				<li>${icon('movie')}<span><strong>Cosa vuoi vedere</strong><small>Film e serie in watchlist, con l’Hypometro per dire quanta voglia hai di ognuno.</small></span></li>
+				<li>${icon('casino')}<span><strong>Cosa guardare stasera</strong><small>La serata in programma, o il Randomizer che pesca per voi quando non vi decidete.</small></span></li>
+				<li>${icon('inventory_2')}<span><strong>Cosa hai visto</strong><small>Il diario con voti, note ed episodi, e le statistiche su quanto e cosa guardi.</small></span></li>
 			</ul>
+			<p class="onboarding-privacy">Niente account e niente pubblicità: tutto resta sul tuo telefono.</p>
 		`, { showBack: false, nextLabel: 'Iniziamo', extra: '<button class="button secondary" type="button" data-ob-restore>Ho un backup: ripristinalo</button>' }),
 		who: () => frame(`
 			<h1 tabindex="-1">Chi sei?</h1>

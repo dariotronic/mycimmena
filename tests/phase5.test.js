@@ -239,6 +239,10 @@ test('signs the shared evening image as myCimmena, not as the Club', () => {
 
 test('does not redraw the page in the background while the randomizer reels are spinning', () => {
 	const script = readFileSync(new URL('../www/script.js', import.meta.url), 'utf8');
-	assert.match(script, /\|\| randomizer\.isSpinning\(\);/);
+	assert.match(script, /\|\| randomizer\.isSpinning\(\)\s/);
+	// Né mentre si tocca o si scorre (il carosello della Home tornava all'inizio), e i ridisegni ravvicinati sono uno solo.
+	assert.match(script, /\|\| touching\s+\|\| Date\.now\(\) - touchedAt < TOUCH_QUIET_MS;/);
+	assert.match(script, /const posters = createPosters\(\{ store, onSaved: \(\) => \{ rebuildData\(\); renderSoon\(\);/);
+	assert.match(script, /element\.scrollLeft = left;/);
 	assert.match(readFileSync(new URL('../www/assets/js/randomizer.js', import.meta.url), 'utf8'), /isSpinning: \(\) => Boolean\(rouletteTimer\)/);
 });

@@ -51,14 +51,20 @@ export function createSettings({ store, details, getData, refresh, onProfileSave
 		if (event.target.closest('[data-banner-open]')) openKeyDialog();
 	});
 
-	// "Completamento schede: 12/40" mentre details.js scarica i dettagli in sottofondo, "Locandine e attori: 30/478"
-	// mentre title-lookups.js cerca quelli dei titoli importati da IMDb; insieme, uno dopo l'altro.
+	// La striscia in alto, uguale in ogni pagina: "Completamento schede 12/40" mentre details.js scarica i dettagli in
+	// sottofondo, "Locandine e attori 30/478" mentre title-lookups.js cerca quelli dei titoli importati da IMDb; insieme,
+	// uno dopo l'altro, con una barra sola. Il corpo della pagina ha la classe has-progress, che fa posto alla striscia.
 	const progressByLabel = new Map();
 	function showProgress(progress, label = 'Completamento schede') {
 		if (progress) progressByLabel.set(label, progress);
 		else progressByLabel.delete(label);
-		indicator.hidden = !progressByLabel.size;
-		indicator.textContent = [...progressByLabel].map(([name, value]) => `${name}: ${value.done}/${value.total}`).join(' · ');
+		const entries = [...progressByLabel.values()];
+		const done = entries.reduce((sum, value) => sum + value.done, 0);
+		const total = entries.reduce((sum, value) => sum + value.total, 0);
+		indicator.hidden = !entries.length;
+		document.body.classList.toggle('has-progress', entries.length > 0);
+		indicator.querySelector('[data-progress-text]').textContent = [...progressByLabel].map(([name, value]) => `${name} ${value.done}/${value.total}`).join(' · ');
+		indicator.querySelector('[data-progress-bar]').style.width = `${total ? Math.round((done / total) * 1000) / 10 : 0}%`;
 	}
 
 	async function setMode(mode) {

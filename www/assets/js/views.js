@@ -276,7 +276,7 @@ export function createViews(context) {
 					<h2 class="home-section-title">${escapeHtml(title)}</h2>
 					<a class="home-section-link" href="${href}">${escapeHtml(linkText)}</a>
 				</div>
-				<div class="${variant === 'carousel' ? 'home-carousel' : 'home-mini-list'}">${rows}</div>
+				<div class="${variant === 'carousel' ? 'home-carousel' : 'home-mini-list'}"${variant === 'carousel' ? ` data-keep-scroll="home-${escapeHtml(href.slice(1))}"` : ''}>${rows}</div>
 			</section>
 		`;
 	}
