@@ -1889,7 +1889,7 @@ html[data-onboarding="true"] .site-shell { flex: none; min-height: 0; margin: 0;
 .mode-banner[hidden] { display: none; }
 .mode-banner-open { flex: 1; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; font-weight: 600; text-align: left; }
 .mode-banner-later { flex: none; font-size: .8rem; }
-.completion-indicator { position: fixed; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; z-index: 13; margin: 0; padding: 7px 14px; border-radius: 999px; background: var(--surface-strong); box-shadow: var(--shadow-md); color: var(--muted); font-size: .75rem; font-weight: 600; white-space: nowrap; transform: translateX(-50%); }
+.completion-indicator { position: fixed; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; z-index: 13; max-width: calc(100% - 32px); margin: 0; padding: 7px 14px; overflow: hidden; border-radius: 999px; background: var(--surface-strong); box-shadow: var(--shadow-md); color: var(--muted); font-size: .75rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; transform: translateX(-50%); }
 .completion-indicator[hidden] { display: none; }
 
 /* Impostazioni: il profilo in testa, poi righe e gruppi richiudibili come nel Profilo del sito. */

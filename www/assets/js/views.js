@@ -675,14 +675,14 @@ export function createViews(context) {
 		return getData().movies.filter(movie => (!type || contentType(movie) === type)
 			&& matchesVotes(movie, votesFilter)
 			&& (!myVote || (watchlistVotes(movie).mine === null) === (myVote === 'todo'))
-			&& [movie.title, movie.director, movie.stars, movie.year].some(value => String(value || '').toLocaleLowerCase('it').includes(query)));
+			&& [movie.title, movie.other_titles, movie.director, movie.stars, movie.year].some(value => String(value || '').toLocaleLowerCase('it').includes(query)));
 	}
 
 	// "Stai guardando" nella Watchlist segue la ricerca: scrivendo un titolo restano solo le serie che corrispondono, così
 	// i risultati non finiscono sotto la tastiera.
 	function renderWatchingMatches() {
 		const query = getWatchlistQuery().trim().toLocaleLowerCase('it');
-		return renderWatching((getData().watching || []).filter(({ movie }) => [movie.title, movie.director, movie.stars, movie.year]
+		return renderWatching((getData().watching || []).filter(({ movie }) => [movie.title, movie.other_titles, movie.director, movie.stars, movie.year]
 			.some(value => String(value || '').toLocaleLowerCase('it').includes(query))));
 	}
 

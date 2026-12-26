@@ -51,10 +51,14 @@ export function createSettings({ store, details, getData, refresh, onProfileSave
 		if (event.target.closest('[data-banner-open]')) openKeyDialog();
 	});
 
-	// "Completamento schede: 12/40" mentre details.js scarica i dettagli in sottofondo.
-	function showProgress(progress) {
-		indicator.hidden = !progress;
-		if (progress) indicator.textContent = `Completamento schede: ${progress.done}/${progress.total}`;
+	// "Completamento schede: 12/40" mentre details.js scarica i dettagli in sottofondo, "Locandine e attori: 30/478"
+	// mentre title-lookups.js cerca quelli dei titoli importati da IMDb; insieme, uno dopo l'altro.
+	const progressByLabel = new Map();
+	function showProgress(progress, label = 'Completamento schede') {
+		if (progress) progressByLabel.set(label, progress);
+		else progressByLabel.delete(label);
+		indicator.hidden = !progressByLabel.size;
+		indicator.textContent = [...progressByLabel].map(([name, value]) => `${name}: ${value.done}/${value.total}`).join(' · ');
 	}
 
 	async function setMode(mode) {

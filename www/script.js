@@ -35,6 +35,7 @@ import { createOnboarding } from './assets/js/onboarding.js';
 import { createSettings } from './assets/js/settings.js';
 import { createBackupUi } from './assets/js/backup-ui.js';
 import { createImportUi } from './assets/js/import-ui.js';
+import { createTitleLookups } from './assets/js/title-lookups.js';
 import { createUpdates } from './assets/js/update-ui.js';
 import { createFeedbackUi } from './assets/js/feedback-ui.js';
 import { createNotifications } from './assets/js/notifications.js';
@@ -199,11 +200,25 @@ const notifications = createNotifications({ getData });
 const askNotifications = () => notifications.sync({ ask: true }).then(updateNotifyStatus);
 const settings = createSettings({ store, details, getData, refresh, onProfileSaved: () => getData().profile?.birthday && askNotifications() });
 const feedback = createFeedbackUi({ store, getData, refresh: loadData });
+// Titoli arrivati dai file di IMDb: locandina, attori e titolo internazionale si cercano in sottofondo; le locandine si
+// scaricano man mano, il resto compare ogni tanto, senza interrompere chi sta scrivendo.
+const lookups = createTitleLookups({
+	store,
+	getState: () => state,
+	onSaved: movie => posters.ensure([movie]),
+	onBatch: async () => {
+		await loadData();
+		renderWhenIdle();
+		refreshMovieInfo();
+	},
+	onProgress: progress => settings.showProgress(progress, 'Locandine e attori')
+});
 // Dopo un ripristino o un'importazione: locandine e dettagli dei titoli nuovi in sottofondo.
 const completeNewTitles = ids => {
 	if (!state) return;
 	posters.ensure([...state.movies.values()].filter(movie => !ids || ids.includes(movie.id)));
 	details.complete(ids);
+	lookups.start();
 };
 // Esito dell'ultimo ripristino fatto dalle Impostazioni: avviso in cima alla pagina finché non si cambia vista.
 let restoreNotice = null;
@@ -457,6 +472,15 @@ function bindViewEvents() {
 		showToast('backupReminderChanged', { on });
 	});
 	document.querySelectorAll('[data-open-import]').forEach(button => button.addEventListener('click', () => importer.open({ kind: button.dataset.openImport || 'watchlist' })));
+	// "Uniforma i titoli": i titoli dei file di IMDb prendono il nome internazionale, o tornano come nel file.
+	document.querySelector('[data-imported-titles]')?.addEventListener('click', async event => {
+		const on = event.currentTarget.getAttribute('aria-checked') !== 'true';
+		const mode = on ? 'imdb' : 'file';
+		await store.updateKv('settings', { importedTitles: mode });
+		const count = await store.setImportedTitles(mode);
+		await refresh();
+		showToast('importedTitlesChanged', { on, count });
+	});
 }
 
 // Cambio di vista accessibile: <main> non è una regione aria-live (lo screen reader rileggerebbe tutta la pagina
@@ -483,8 +507,12 @@ window.addEventListener('hashchange', () => {
 		heading.focus({ preventScroll: true });
 	}
 });
-// Tornando online si scaricano le locandine rimaste indietro.
-window.addEventListener('online', () => state && posters.ensure([...state.movies.values()]));
+// Tornando online si scaricano le locandine rimaste indietro, e si riprendono le ricerche dei titoli importati.
+window.addEventListener('online', () => {
+	if (!state) return;
+	posters.ensure([...state.movies.values()]);
+	lookups.start();
+});
 
 // Apertura: le locandine già salvate, poi i dati, poi la vista. Intanto si chiede al sistema di non cancellare i dati
 // per fare spazio, e si scaricano in sottofondo le locandine che mancano.
@@ -506,6 +534,8 @@ window.addEventListener('online', () => state && posters.ensure([...state.movies
 	if (state) posters.ensure([...state.movies.values()]);
 	// Modalità completa: si completano in sottofondo le schede dei titoli salvati senza dettagli.
 	details.complete();
+	// Titoli dei file di IMDb ancora senza locandina e attori (importazione interrotta chiudendo l'app).
+	lookups.start();
 	// Aggiornamenti: subito, poi ogni ora e al ritorno in primo piano. Promemoria del backup se è vecchio.
 	updates.start();
 	backup.maybeRemind().catch(error => console.warn('Promemoria del backup non disponibile.', error));

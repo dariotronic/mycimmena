@@ -4,7 +4,10 @@
 // Store (versione 2 dello schema):
 // - movies     catalogo dei titoli conosciuti, per id IMDb: { id, title, year, type, posterUrl, stars, details (OMDb),
 //              detailsFetchedAt, seasons (struttura delle stagioni delle serie, vedi series.js), seenHype (l'Hypometro che
-//              aveva quando lo si è visto: la voce della watchlist sparisce, il voto resta qui per "Hype e realtà") }
+//              aveva quando lo si è visto: la voce della watchlist sparisce, il voto resta qui per "Hype e realtà") }.
+//              Dai file di IMDb (2.0): fileTitle (il titolo del file, nella lingua del profilo di IMDb), imdbTitle (quello
+//              internazionale, dalla ricerca), facts ({ genre, director, runtime, imdbRating, originalTitle } del file) e
+//              lookup (true: locandina e attori ancora da cercare, title-lookups.js)
 // - watchlist  { movieId, addedAt, hype (0–5 o null), note, source ('app' | 'letterboxd' | 'imdb'), updatedAt }
 // - viewings   il diario: { id, movieId, date, rating (0,5–10 o null), notes (HTML filtrato), createdAt, updatedAt;
 //              per le serie anche episodes [{ s, e }], scope ('episodes' | 'season' | 'series'), season, round }
@@ -55,6 +58,15 @@ const done = tx => new Promise((resolve, reject) => {
 export const newId = () => (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
 const nowIso = () => new Date().toISOString();
 
+const FACTS = ['genre', 'director', 'runtime', 'imdbRating', 'originalTitle'];
+// I dati di un file di IMDb (watchlist-import.js, imdbFacts): solo testi brevi; null se non c'è niente.
+function cleanFacts(facts) {
+	if (!facts || typeof facts !== 'object') return null;
+	const clean = Object.fromEntries(FACTS.map(name => [name, String(facts[name] ?? '').trim().slice(0, 300)]).filter(([, value]) => value));
+	return Object.keys(clean).length ? clean : null;
+}
+const shortText = value => String(value || '').trim().slice(0, 300);
+
 // Dati di un titolo da salvare nel catalogo, presi da un risultato di ricerca o da un import: solo i campi noti.
 export function normalizeMovie(movie) {
 	if (!IMDB_ID.test(String(movie?.id || ''))) throw new Error('Titolo senza un ID IMDb valido.');
@@ -71,9 +83,46 @@ export function normalizeMovie(movie) {
 		details: movie.details && typeof movie.details === 'object' ? movie.details : null,
 		detailsFetchedAt: movie.detailsFetchedAt || null,
 		seasons: movie.seasons && typeof movie.seasons === 'object' ? movie.seasons : null,
-		...(Number.isInteger(movie.seenHype) && movie.seenHype >= 0 && movie.seenHype <= 5 ? { seenHype: movie.seenHype } : {})
+		...(Number.isInteger(movie.seenHype) && movie.seenHype >= 0 && movie.seenHype <= 5 ? { seenHype: movie.seenHype } : {}),
+		...(shortText(movie.fileTitle) ? { fileTitle: shortText(movie.fileTitle) } : {}),
+		...(shortText(movie.imdbTitle) ? { imdbTitle: shortText(movie.imdbTitle) } : {}),
+		...(cleanFacts(movie.facts) ? { facts: cleanFacts(movie.facts) } : {}),
+		...(movie.lookup === true ? { lookup: true } : {})
 	};
 }
+
+// Un titolo già nel catalogo che arriva di nuovo (una ricerca, un'importazione, il film del cuore): i dati nuovi
+// prendono il posto dei vecchi, ma niente si perde per uno più povero. Restano i dettagli di OMDb e le stagioni già
+// scaricati, la locandina e gli attori se il nuovo non li ha, e il titolo del file di IMDb (o quello uniformato) se il
+// nuovo viene da una ricerca. Un'importazione da IMDb porta il titolo del file e si ricorda quello di prima come titolo
+// internazionale. `lookup` resta solo se manca ancora qualcosa da cercare.
+export function withKnown(known, fields) {
+	if (!known) return fields;
+	const fromFile = Boolean(fields.fileTitle);
+	const next = {
+		...known,
+		...fields,
+		title: fromFile || !known.fileTitle ? fields.title : known.title,
+		posterUrl: fields.posterUrl || known.posterUrl || '',
+		stars: fields.stars || known.stars || '',
+		details: known.details || fields.details,
+		detailsFetchedAt: known.detailsFetchedAt || fields.detailsFetchedAt,
+		seasons: known.seasons || fields.seasons
+	};
+	const imdbTitle = fields.imdbTitle || known.imdbTitle || (fromFile && !known.fileTitle ? known.title : '');
+	if (imdbTitle) next.imdbTitle = imdbTitle;
+	const fileTitle = fields.fileTitle || known.fileTitle;
+	if (fileTitle) next.fileTitle = fileTitle;
+	const facts = fields.facts || known.facts;
+	if (facts) next.facts = facts;
+	if ((fields.lookup || known.lookup) && !(next.posterUrl && next.stars && (next.imdbTitle || !next.fileTitle))) next.lookup = true;
+	else delete next.lookup;
+	return next;
+}
+
+// Il titolo da mostrare per un titolo del file di IMDb: quello del file, o quello internazionale se si sono uniformati
+// i titoli (impostazione importedTitles 'imdb') e si conosce già.
+const titleFor = (movie, mode) => (mode === 'imdb' ? movie.imdbTitle || movie.title : movie.fileTitle || movie.title);
 
 const validRating = value => (value === null || value === undefined || value === '' ? null
 	: (Number.isFinite(Number(value)) && Number(value) >= 0.5 && Number(value) <= 10 && Number(value) * 2 === Math.round(Number(value) * 2) ? Number(value) : undefined));
@@ -222,9 +271,44 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 		const item = normalizeMovie(movie);
 		return transaction('movies', 'readwrite', async ({ movies }) => {
 			const known = await request(movies.get(item.id));
-			const next = known ? { ...known, ...item, details: known.details || item.details, detailsFetchedAt: known.detailsFetchedAt || item.detailsFetchedAt, seasons: known.seasons || item.seasons } : item;
+			const next = withKnown(known, item);
 			await request(movies.put(next));
 			return next;
+		});
+	}
+
+	// Quello che la ricerca di IMDb sa di un titolo arrivato da un file (title-lookups.js): locandina, attori, titolo
+	// internazionale e tipo, se mancava. Senza risultato resta com'è. Dopo, non c'è più niente da cercare.
+	// `useImdbTitle`: i titoli sono uniformati (importedTitles 'imdb'), quindi si mostra subito quello internazionale.
+	async function saveLookup(movieId, { posterUrl = '', stars = '', imdbTitle = '', type = '', useImdbTitle = false } = {}) {
+		return transaction('movies', 'readwrite', async ({ movies }) => {
+			const movie = await request(movies.get(movieId));
+			if (!movie) return null;
+			const next = { ...movie };
+			delete next.lookup;
+			if (/^https:\/\//.test(String(posterUrl)) && !next.posterUrl) next.posterUrl = String(posterUrl);
+			if (shortText(stars) && !next.stars) next.stars = shortText(stars);
+			if (shortText(imdbTitle)) next.imdbTitle = shortText(imdbTitle);
+			if (!next.type && ['movie', 'series'].includes(type)) next.type = type;
+			if (useImdbTitle && next.fileTitle) next.title = titleFor(next, 'imdb');
+			await request(movies.put(next));
+			return next;
+		});
+	}
+
+	// "Uniforma i titoli" (Impostazioni): i titoli arrivati dai file di IMDb prendono il nome internazionale di IMDb
+	// ('imdb'), come quelli aggiunti cercando, o tornano come nel file ('file'). Restituisce quanti sono cambiati.
+	async function setImportedTitles(mode) {
+		return transaction('movies', 'readwrite', async ({ movies }) => {
+			let changed = 0;
+			for (const movie of await request(movies.getAll())) {
+				if (!movie.fileTitle) continue;
+				const title = titleFor(movie, mode);
+				if (title === movie.title) continue;
+				await request(movies.put({ ...movie, title }));
+				changed += 1;
+			}
+			return changed;
 		});
 	}
 
@@ -513,7 +597,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 				const known = await request(movies.get(movie.id));
 				// I dettagli già scaricati restano: un nuovo risultato di ricerca non li cancella.
 				const { addedAt, source, ...fields } = movie;
-				await request(movies.put(known ? { ...known, ...fields, details: known.details || fields.details, detailsFetchedAt: known.detailsFetchedAt || fields.detailsFetchedAt, seasons: known.seasons || fields.seasons } : fields));
+				await request(movies.put(withKnown(known, fields)));
 				if (await request(watchlist.get(movie.id))) continue;
 				const stamp = nowIso();
 				await request(watchlist.put({ movieId: movie.id, addedAt: DATE.test(String(addedAt || '').slice(0, 10)) ? addedAt : stamp, hype: null, note: null, source: ['letterboxd', 'imdb'].includes(source) ? source : 'app', updatedAt: stamp }));
@@ -644,7 +728,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 			const base = Date.now();
 			for (const { movie, viewings } of prepared) {
 				const known = await request(movies.get(movie.id));
-				await request(movies.put(known ? { ...known, ...movie, details: known.details || movie.details, detailsFetchedAt: known.detailsFetchedAt || movie.detailsFetchedAt, seasons: known.seasons || movie.seasons } : movie));
+				await request(movies.put(withKnown(known, movie)));
 				const existing = await request(store.index('movieId').getAll(movie.id));
 				for (const input of viewings) {
 					const sameScope = viewing => (viewing.scope || null) === (input.scope || null);
@@ -792,7 +876,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	}
 
 	return {
-		open, close, loadAll, updateKv, saveMovie, saveDetails, saveSeasons, markEpisodes, resolveSeriesViewing, unmarkEpisodes, updateEpisodeDay, setSeriesVote, setSeriesNote, setSeriesStatus, simplifySeries, addToWatchlist, removeFromWatchlist, setHype, savePlanned, clearPlanned, completePlanned,
+		open, close, loadAll, updateKv, saveMovie, saveLookup, setImportedTitles, saveDetails, saveSeasons, markEpisodes, resolveSeriesViewing, unmarkEpisodes, updateEpisodeDay, setSeriesVote, setSeriesNote, setSeriesStatus, simplifySeries, addToWatchlist, removeFromWatchlist, setHype, savePlanned, clearPlanned, completePlanned,
 		addViewing, updateViewing, deleteViewing, getPoster, savePoster, posterIds, requestPersistence, importViewings, getImportJob, saveImportJob, clearImportJob, exportData, restoreData, STORES
 	};
 }

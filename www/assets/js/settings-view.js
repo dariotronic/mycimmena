@@ -63,6 +63,8 @@ export function createSettingsViews(context) {
 		const birthdayOn = hasBirthday && data.settings?.notifyBirthday !== false;
 		const eveningOn = data.settings?.notifyEvening !== false;
 		const posterThemeOn = data.settings?.posterTheme === true;
+		const titles = data.importedTitles || { count: 0 };
+		const titlesUniform = data.settings?.importedTitles === 'imdb';
 		const notice = getRestoreNotice();
 		return `
 			${pageHeader(profile.name ? `Ciao, ${profile.name}` : 'Impostazioni', 'Profilo, schede, backup e notifiche.')}
@@ -137,6 +139,18 @@ export function createSettingsViews(context) {
 							: '<button class="button secondary" type="button" data-open-import="watchlist">Importa watchlist</button><button class="button secondary" type="button" data-open-import="diary">Importa diario e voti</button>'}
 					</div>
 				`)}
+				${titles.count ? group('titles', 'Titoli importati', titlesUniform ? 'Internazionali' : 'Come nel file', `
+					${switchRow({
+						id: 'imported-titles',
+						label: 'Uniforma i titoli',
+						help: `${titles.count === 1 ? 'Il titolo arrivato' : `I ${titles.count} titoli arrivati`} dai file di IMDb ${titles.count === 1 ? 'ha' : 'hanno'} il nome del file, nella lingua del tuo profilo di IMDb; quelli che aggiungi cercando hanno il nome internazionale. Acceso, anche i titoli importati hanno il nome internazionale (${titles.example ? `«${escapeHtml(titles.example.file)}» diventa «${escapeHtml(titles.example.imdb)}»` : '«Mi chiamo Sam» diventa «I Am Sam»'}); spento, tornano come nel file. Nelle liste li trovi con tutti e due i nomi.`,
+						on: titlesUniform,
+						attributes: 'data-imported-titles'
+					})}
+					${titles.pending
+						? `<p class="help-text">${titles.pending === 1 ? 'Un titolo non ha' : `${titles.pending} titoli non hanno`} ancora il nome internazionale: arriva con locandina e attori, in sottofondo.</p>`
+						: (titles.differ ? '' : '<p class="help-text">Per ora i nomi del file e quelli internazionali coincidono.</p>')}
+				`) : ''}
 				${group('notifications', 'Notifiche', birthdayOn || eveningOn ? 'Attive' : 'Spente', `
 					${switchRow({ id: 'notify-evening', label: 'La serata in programma', help: 'Promemoria alle 9 del giorno stesso.', on: eveningOn, attributes: 'data-notify="notifyEvening"' })}
 					${switchRow({ id: 'notify-birthday', label: 'Il tuo compleanno', help: hasBirthday ? 'Gli auguri alle 9 del mattino.' : 'Aggiungi la data in «Il tuo profilo».', on: birthdayOn, attributes: 'data-notify="notifyBirthday"', disabled: !hasBirthday })}

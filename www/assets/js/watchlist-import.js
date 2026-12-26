@@ -1,5 +1,7 @@
 // Importazione della watchlist da Letterboxd e IMDb (PIANO.md, §9): lettura del file, riconoscimento del formato
 // dalle colonne, abbinamento dei titoli con la ricerca di IMDb. Qui solo la logica; la finestra sta in import-ui.js.
+// I file di IMDb hanno già l'id e tutto il resto (titolo, anno, tipo, generi, regista, durata, voto IMDb): i loro titoli
+// non si cercano, si salvano subito con il titolo del file. Locandina e attori arrivano dopo (title-lookups.js).
 //
 // Un'importazione in corso è un "lavoro" salvato nel negozio dati (store.getImportJob), così si può interrompere
 // e riprendere: { source, fileName, startedAt, items: [{ key, title, year, type, imdbId, addedAt, status, movie, candidates }] }
@@ -58,6 +60,25 @@ export function imdbTitleType(value) {
 	return 'movie';
 }
 
+// Quello che una riga di IMDb sa di un titolo oltre a titolo, anno e tipo, per la scheda e le statistiche anche senza
+// OMDb: { genre, director, runtime ('148 min'), imdbRating ('7.6'), originalTitle (se è diverso dal titolo) }.
+export function imdbFacts(row) {
+	const minutes = Number.parseInt(row['Runtime (mins)'], 10);
+	const rating = Number.parseFloat(String(row['IMDb Rating'] || '').replace(',', '.'));
+	const original = String(row['Original Title'] || '').trim();
+	return {
+		genre: String(row.Genres || '').trim(),
+		director: String(row.Directors || '').trim(),
+		runtime: minutes > 0 && minutes < 10000 ? `${minutes} min` : '',
+		imdbRating: rating > 0 && rating <= 10 ? String(rating) : '',
+		originalTitle: original && original !== String(row.Title || '').trim() ? original : ''
+	};
+}
+
+// Il titolo come lo dà il file di IMDb, pronto da salvare: il titolo del file (nella lingua del profilo di IMDb) resta
+// anche in `fileTitle`, per tornarci dopo aver uniformato i titoli; `lookup`: locandina e attori da cercare.
+export const fileMovie = entry => ({ id: entry.imdbId, title: entry.title, year: entry.year, type: entry.type, poster: '', stars: '', fileTitle: entry.title, facts: entry.facts || null, lookup: true });
+
 // Quota di titoli con il tuo voto oltre la quale una lista di IMDb è di film visti.
 export const IMDB_SEEN_SHARE = 0.5;
 
@@ -101,6 +122,7 @@ export function entriesFromCsv(text, fileName = '') {
 			year: String(row.Year || '').slice(0, 4),
 			type: imdbTitleType(row['Title Type']),
 			addedAt: addedAt(row.Created),
+			facts: imdbFacts(row),
 			// Con il tuo voto: l'hai già visto (il voto arriva nel diario con il file dei voti).
 			...(row['Your Rating'] ? { seen: true } : {})
 		})).filter(entry => entry.imdbId && entry.title && entry.type !== 'other');
@@ -178,8 +200,9 @@ export async function readWatchlistFiles(files) {
 }
 
 // Nuovo lavoro di importazione. I titoli già nella watchlist (per id, quando c'è) e quelli ripetuti nel file
-// si segnano subito, senza cercarli. `seenIds`: i titoli già visti nei file del diario scelti insieme (i voti e le liste
-// di film visti di IMDb), che nella watchlist non vanno, come quelli che nella watchlist hanno il tuo voto.
+// si segnano subito, senza cercarli. Quelli di IMDb, con l'id, sono già abbinati: si salvano come nel file
+// (fileMovie). `seenIds`: i titoli già visti nei file del diario scelti insieme (i voti e le liste di film visti di
+// IMDb), che nella watchlist non vanno, come quelli che nella watchlist hanno il tuo voto.
 export function createJob({ source, entries }, { fileName = '', watchlistIds = new Set(), seenIds = new Set(), now = new Date() } = {}) {
 	const seen = new Set();
 	const items = entries.map((entry, index) => {
@@ -188,6 +211,7 @@ export function createJob({ source, entries }, { fileName = '', watchlistIds = n
 		if (seen.has(key)) status = 'skipped';
 		else if (entry.imdbId && watchlistIds.has(entry.imdbId)) status = 'duplicate';
 		seen.add(key);
+		if (status === 'pending' && entry.imdbId) return { key: `${index}`, ...entry, status: 'matched', movie: fileMovie(entry), candidates: [] };
 		return { key: `${index}`, ...entry, status, movie: null, candidates: [] };
 	});
 	return { source, fileName, startedAt: now.toISOString(), items };

@@ -229,7 +229,7 @@ export function createDiaryViews(context) {
 	function matchesFilters(viewing, filters, query, neverRated) {
 		const { movie } = viewing;
 		const date = String(viewing.date || '');
-		if (query && ![movie.title, movie.director, movie.stars].some(value => String(value || '').toLocaleLowerCase('it').includes(query))) return false;
+		if (query && ![movie.title, movie.other_titles, movie.director, movie.stars].some(value => String(value || '').toLocaleLowerCase('it').includes(query))) return false;
 		if (filters.years.length && !filters.years.includes(date.slice(0, 4))) return false;
 		if (filters.months.length && !filters.months.includes(date.slice(5, 7))) return false;
 		if (filters.type && (contentType(movie) === 'series' ? 'series' : 'movie') !== filters.type) return false;

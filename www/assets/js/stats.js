@@ -20,12 +20,13 @@ const minutesOf = runtime => {
 // "Horror, Sci-Fi" → ['Horror', 'Sci-Fi']; per i registi lo stesso con le virgole.
 const splitList = value => String(value || '').split(',').map(item => item.trim()).filter(item => item && item !== 'N/A');
 
-// Generi di OMDb in italiano (quelli che non sono qui restano come sono).
+// Generi di OMDb in italiano, con i nomi che usa IMDb in italiano (quelli dei file importati, che arrivano già così):
+// le due fonti finiscono nelle stesse barre. Quelli che non sono qui restano come sono.
 export const GENRES_IT = {
-	Action: 'Azione', Adventure: 'Avventura', Animation: 'Animazione', Biography: 'Biografico', Comedy: 'Commedia', Crime: 'Crimine',
-	Documentary: 'Documentario', Drama: 'Drammatico', Family: 'Famiglia', Fantasy: 'Fantasy', 'Film-Noir': 'Noir', History: 'Storico',
-	Horror: 'Horror', Music: 'Musica', Musical: 'Musical', Mystery: 'Mistero', Romance: 'Romantico', 'Sci-Fi': 'Fantascienza',
-	Sport: 'Sport', Thriller: 'Thriller', War: 'Guerra', Western: 'Western', Short: 'Corto', 'Talk-Show': 'Talk show', 'Reality-TV': 'Reality', News: 'Notizie', 'Game-Show': 'Quiz'
+	Action: 'Azione', Adventure: 'Avventura', Animation: 'Animazione', Biography: 'Biografico', Comedy: 'Commedia', Crime: 'Poliziesco',
+	Documentary: 'Documentario', Drama: 'Drammatico', Family: 'Per famiglie', Fantasy: 'Fantastico', 'Film-Noir': 'Noir', History: 'Storico',
+	Horror: 'Horror', Music: 'Musica', Musical: 'Musical', Mystery: 'Giallo', Romance: 'Sentimentale', 'Sci-Fi': 'Fantascienza',
+	Sport: 'Sportivo', Thriller: 'Thriller', War: 'Guerra', Western: 'Western', Short: 'Cortometraggio', 'Talk-Show': 'Talk show', 'Reality-TV': 'Reality', News: 'Notizie', 'Game-Show': 'Quiz'
 };
 
 // Anni che compaiono nel diario, dal più recente: per il filtro.
@@ -230,7 +231,8 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 		genres,
 		directors,
 		decades,
-		detailsShare: titles.length ? titles.filter(item => item.movie.has_details).length / titles.length : 0,
+		// Quanti titoli hanno genere e regista: dalla scheda completa di OMDb o dal file di IMDb da cui sono arrivati.
+		detailsShare: titles.length ? titles.filter(item => item.movie.has_details || item.movie.genre || item.movie.director).length / titles.length : 0,
 		pending: watchlist.length,
 		pendingHours: Math.round(pendingMinutes / 60),
 		best,

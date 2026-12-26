@@ -1,6 +1,7 @@
 // Finestra dell'importazione (PIANO.md, §9 e Fase 5), per la watchlist (kind 'watchlist') o per diario e voti
 // (kind 'diary', history-import.js): come scaricare il file da Letterboxd o IMDb, scelta del file, abbinamento con
 // l'indicatore "Abbinamento 34/120 · ancora circa 2 minuti", riepilogo con i titoli da controllare, salvataggio.
+// I file di IMDb non hanno abbinamento (hanno già tutto, watchlist-import.js): si passa subito al riepilogo.
 // Si può chiudere a metà: il lavoro resta salvato (con il suo kind) e alla riapertura si riprende.
 import { escapeHtml, formatDate, movieName } from './domain.js';
 import { searchImdb } from './imdb.js';
@@ -212,7 +213,9 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 	}
 	const doubts = job.items.filter(item => item.status === 'doubt');
 	const matched = job.items.filter(item => item.status === 'matched');
-	const parts = [`${summary.matched} ${summary.matched === 1 ? 'trovato' : 'trovati'}`];
+	// Dai file di IMDb i titoli non si cercano: sono quelli del file.
+	const fromFile = matched.length > 0 && matched.every(item => item.movie?.fileTitle);
+	const parts = [fromFile ? `${summary.matched} ${summary.matched === 1 ? 'titolo' : 'titoli'}` : `${summary.matched} ${summary.matched === 1 ? 'trovato' : 'trovati'}`];
 	if (summary.doubts) parts.push(`${summary.doubts} da controllare`);
 	if (summary.duplicates) parts.push(`${summary.duplicates} già nella tua watchlist`);
 	if (summary.seen) parts.push(`${summary.seen} già ${summary.seen === 1 ? 'visto, lasciato fuori' : 'visti, lasciati fuori'}`);
@@ -221,6 +224,7 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 	if (summary.skipped) parts.push(`${summary.skipped} ${summary.skipped === 1 ? 'saltato' : 'saltati'}`);
 	return `
 		<p class="import-summary"><strong>${escapeHtml(parts.join(', '))}.</strong></p>
+		${fromFile ? '<p class="help-text">Entrano subito, con i titoli del file. Locandine e attori arrivano dopo, in sottofondo: li cerco su IMDb mentre usi l’app.</p>' : ''}
 		${doubts.length ? `
 			<section class="import-doubts" aria-labelledby="import-doubts-title">
 				<h3 id="import-doubts-title">Da controllare</h3>
@@ -240,7 +244,7 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 		${seriesNote(job, matched)}
 		${matched.length ? `
 			<details class="import-found">
-				<summary>Titoli trovati (${matched.length})</summary>
+				<summary>${fromFile ? 'I titoli' : 'Titoli trovati'} (${matched.length})</summary>
 				<ul>${matched.map(item => `<li>${escapeHtml(movieName(item.movie))}</li>`).join('')}</ul>
 			</details>
 		` : ''}
@@ -287,15 +291,16 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		offerRest = rest;
 		error = '';
 		offer = null;
-		// File già scelti: si leggono prima di aprire la finestra, che si apre già sull'abbinamento. Prima mostrava per
-		// un attimo la scelta del file, con le istruzioni di Letterboxd e IMDb.
+		// File già scelti: si leggono prima di aprire la finestra, che si apre già sull'abbinamento (o sul riepilogo).
+		// Prima mostrava per un attimo la scelta del file, con le istruzioni di Letterboxd e IMDb.
 		if (files.length && phase !== 'matching') {
 			kind = wanted;
-			const ready = await prepare(files);
-			if (ready) phase = 'matching';
+			// Da IMDb non c'è niente da abbinare: la finestra si apre sul riepilogo.
+			const toMatch = await prepare(files) && jobSummary(job).pending > 0;
+			if (toMatch) phase = 'matching';
 			draw();
 			if (!dialog.open) dialog.showModal();
-			if (ready) await match();
+			if (toMatch) await match();
 			return;
 		}
 		if (phase !== 'matching') job = await store.getImportJob();
@@ -365,7 +370,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	// I file scelti si smistano: quelli per l'importazione aperta si importano, gli altri si propongono alla fine. Se
 	// sono tutti per l'altra (il file dei voti scelto da "Importa watchlist"), si importano per quella.
 	async function chooseFiles(files) {
-		if (await prepare(files)) await match();
+		if (await prepare(files) && jobSummary(job).pending) await match();
 		else draw();
 	}
 
@@ -402,10 +407,17 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		draw();
 	}
 
+	// Titoli uniformati nelle Impostazioni: anche quelli appena arrivati da un file prendono il nome internazionale,
+	// se si conosce già (gli altri lo prendono con la locandina, title-lookups.js).
+	const keepTitlesUniform = async () => {
+		if (getData().settings?.importedTitles === 'imdb') await store.setImportedTitles('imdb');
+	};
+
 	async function commit() {
 		const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 		if (job.kind === 'diary') {
 			const result = await store.importViewings(viewingsToImport(job));
+			await keepTitlesUniform();
 			const ids = job.items.filter(item => item.status === 'matched').map(item => item.movie.id);
 			await store.clearImportJob();
 			job = null;
@@ -418,6 +430,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		}
 		const movies = moviesToImport(job);
 		const added = await store.addToWatchlist(movies);
+		await keepTitlesUniform();
 		await store.clearImportJob();
 		job = null;
 		await refresh();

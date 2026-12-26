@@ -165,6 +165,7 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 			return;
 		}
 		const rows = [
+			['Titolo originale', movie.original_title],
 			['Regista', movie.director],
 			['Attori', movie.actors_full],
 			['Trama', movie.plot],

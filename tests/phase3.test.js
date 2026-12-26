@@ -149,7 +149,7 @@ test('matches a whole file slowly, can stop and resume, and imports with the ori
 	assert.equal(await store.getImportJob(), null);
 	// Titoli ripetuti nel file e già nella watchlist (IMDb, per id) non si cercano nemmeno.
 	const imdbJob = createJob(entriesFromCsv(IMDB + '3,tt0078748,2023-07-01,,,Alien,,,Movie,,,1979,,,,,,\n'), { watchlistIds: new Set(['tt11280740']) });
-	assert.deepEqual(imdbJob.items.map(item => item.status), ['pending', 'duplicate', 'skipped']);
+	assert.deepEqual(imdbJob.items.map(item => item.status), ['matched', 'duplicate', 'skipped'], 'con l’id di IMDb non c’è niente da cercare');
 	assert.match(renderImportBody({ job: imdbJob, phase: 'matching', progress: { done: 2, total: 3 } }), /Abbinamento 2\/3<[\s\S]*data-import-stop/);
 	// Con il passo misurato, quanto manca.
 	assert.match(renderImportBody({ job: imdbJob, phase: 'matching', progress: { done: 2, total: 3, secondsLeft: 250 } }), /Abbinamento 2\/3 · ancora circa 4 minuti</);

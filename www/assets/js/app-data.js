@@ -5,9 +5,12 @@ import { episodeDays, episodeDetails, episodeTitle, formatEpisodes, nextEpisode,
 
 // Un titolo del catalogo nel formato delle viste: `poster` è l'URL di IMDb, `poster_local` la copia sul telefono.
 // I dettagli (regista, trama…) arrivano da OMDb in modalità completa; in light ci sono gli attori principali di IMDb.
+// I titoli arrivati da un file di IMDb hanno anche genere, regista, durata e voto IMDb del file (`facts`), che valgono
+// finché OMDb non dà i suoi.
 export function viewMovie(movie, posterUrlFor = () => '') {
 	if (!movie) return null;
 	const details = movie.details || {};
+	const facts = movie.facts || {};
 	return {
 		id: movie.id,
 		title: movie.title,
@@ -16,19 +19,36 @@ export function viewMovie(movie, posterUrlFor = () => '') {
 		poster: movie.posterUrl || '',
 		poster_local: posterUrlFor(movie.id) || '',
 		stars: movie.stars || '',
-		director: details.director || null,
+		director: details.director || facts.director || null,
 		writer: details.writer || null,
 		actors_full: details.actors || null,
 		plot: details.plot || null,
-		runtime: details.runtime || null,
-		genre: details.genre || null,
+		runtime: details.runtime || facts.runtime || null,
+		genre: details.genre || facts.genre || null,
 		awards: details.awards || null,
-		imdb_rating: details.imdbRating || null,
+		imdb_rating: details.imdbRating || facts.imdbRating || null,
+		original_title: facts.originalTitle && facts.originalTitle !== movie.title ? facts.originalTitle : null,
+		// Gli altri nomi del titolo (quello del file di IMDb, quello internazionale, l'originale), per le ricerche nelle liste.
+		other_titles: [...new Set([movie.fileTitle, movie.imdbTitle, facts.originalTitle])].filter(name => name && name !== movie.title).join(' · '),
 		box_office: details.boxOffice || null,
 		has_details: Boolean(movie.details),
 		seasons: movie.seasons || null,
 		// L'Hypometro che aveva quando lo si è visto (store.js, keepHype), null se non c'era.
 		seen_hype: movie.seenHype ?? null
+	};
+}
+
+// Titoli arrivati dai file di IMDb (store.js, fileTitle), per "Uniforma i titoli" nelle Impostazioni: quanti sono, quanti
+// hanno un nome internazionale diverso da quello del file (con il primo per esempio), quanti aspettano ancora locandina,
+// attori e nome internazionale (title-lookups.js).
+export function importedTitlesOf(catalog) {
+	const imported = [...catalog.values()].filter(movie => movie.fileTitle);
+	const differ = imported.filter(movie => movie.imdbTitle && movie.imdbTitle !== movie.fileTitle);
+	return {
+		count: imported.length,
+		differ: differ.length,
+		pending: imported.filter(movie => movie.lookup).length,
+		example: differ[0] ? { file: differ[0].fileTitle, imdb: differ[0].imdbTitle } : null
 	};
 }
 
@@ -120,6 +140,7 @@ export function buildAppData(state, { posterUrlFor = () => '' } = {}) {
 		meta: state?.meta || {},
 		// Importazione della watchlist lasciata a metà (watchlist-import.js): solo quanto serve alle Impostazioni.
 		importJob: state?.importJob ? { source: state.importJob.source, kind: state.importJob.kind || 'watchlist', total: state.importJob.items?.length || 0 } : null,
+		importedTitles: importedTitlesOf(catalog),
 		favorite: state?.profile?.favoriteMovieId ? movieFor(state.profile.favoriteMovieId) : null,
 		movieById: id => movies.find(movie => movie.id === id) || movieFor(id),
 		seriesOf: id => seriesProgress(state, id)

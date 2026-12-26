@@ -19,7 +19,7 @@
 // visione. Su IMDb capita di votare in un giorno solo decine di film visti negli anni. Prima di salvare si sceglie
 // giorno per giorno, per i giorni con almeno BUSY_DAY titoli, se tenere la data (di partenza no: visti senza data,
 // store.js); le date degli altri giorni si tengono, a meno di toglierle tutte insieme (keepsDate).
-import { csvRecords as records, imdbFileKind, imdbTitleType, letterboxdKind, normalizeTitle } from './watchlist-import.js';
+import { csvRecords as records, imdbFacts, imdbFileKind, imdbTitleType, letterboxdKind, normalizeTitle } from './watchlist-import.js';
 import { isZip, readZipEntry, zipEntries } from './zip.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -90,7 +90,7 @@ export function letterboxdHistory(files) {
 export function imdbHistory(ratings = [], lists = []) {
 	const titles = new Map();
 	const title = row => {
-		if (!titles.has(row.Const)) titles.set(row.Const, { imdbId: /^tt\d{1,20}$/.test(row.Const || '') ? row.Const : '', title: row.Title, year: String(row.Year || '').slice(0, 4), type: imdbTitleType(row['Title Type']), addedAt: null, viewings: [] });
+		if (!titles.has(row.Const)) titles.set(row.Const, { imdbId: /^tt\d{1,20}$/.test(row.Const || '') ? row.Const : '', title: row.Title, year: String(row.Year || '').slice(0, 4), type: imdbTitleType(row['Title Type']), facts: imdbFacts(row), addedAt: null, viewings: [] });
 		return titles.get(row.Const);
 	};
 	for (const row of ratings) {

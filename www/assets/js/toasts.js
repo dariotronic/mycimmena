@@ -62,6 +62,7 @@ export const TOASTS = {
 	importMatched: { enabled: true, message: 'Abbinamento finito: apri Impostazioni → Importa watchlist per il riepilogo' },
 	diaryImported: { enabled: true, duration: 4000, message: ({ added, skipped }) => `${added === 1 ? '1 visione aggiunta' : `${added} visioni aggiunte`} al diario${skipped ? ` (${skipped} già c’erano)` : ''}` },
 	watchlistImported: { enabled: true, message: ({ count }) => count === 1 ? '1 titolo importato nella watchlist' : `${count} titoli importati nella watchlist` },
+	importedTitlesChanged: { enabled: true, message: ({ on, count }) => `${on ? 'Titoli internazionali' : 'Titoli come nel file'}${count ? ` (${count === 1 ? '1 cambiato' : `${count} cambiati`})` : ''}` },
 
 	// Segnalazioni e notifiche
 	feedbackSent: { enabled: true, duration: 4000, message: 'Segnalazione inviata, grazie!' },

@@ -489,7 +489,7 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 		return `${filter}<div class="empty-state"><p>${year ? `Nel ${escapeHtml(year)} non ci sono ${what} nel diario.` : `Nel diario non ci sono ancora ${what}: le statistiche arrivano con le prime visioni.`}</p></div>`;
 	}
 	const needsDetails = stats.detailsShare < 1;
-	const detailsNote = needsDetails ? ` Solo ${series ? 'dalle serie' : 'dai film'} con la scheda completa.` : '';
+	const detailsNote = needsDetails ? ` Solo ${series ? 'dalle serie' : 'dai film'} con la scheda completa o importati da IMDb.` : '';
 	return `
 		${filter}
 		<div class="stat-tiles">
