@@ -2,6 +2,7 @@
 // (sul sito era la risposta del server). Niente DOM, così si testa da solo.
 import { detailModeOf } from './details.js';
 import { episodeDays, episodeDetails, episodeTitle, formatEpisodes, nextEpisode, progress, watchedEpisodes } from './series.js';
+import { listText } from './watchlist-import.js';
 
 // Un titolo del catalogo nel formato delle viste: `poster` è l'URL di IMDb, `poster_local` la copia sul telefono.
 // I dettagli (regista, trama…) arrivano da OMDb in modalità completa; in light ci sono gli attori principali di IMDb.
@@ -19,12 +20,12 @@ export function viewMovie(movie, posterUrlFor = () => '') {
 		poster: movie.posterUrl || '',
 		poster_local: posterUrlFor(movie.id) || '',
 		stars: movie.stars || '',
-		director: details.director || facts.director || null,
+		director: details.director || listText(facts.director) || null,
 		writer: details.writer || null,
 		actors_full: details.actors || null,
 		plot: details.plot || null,
 		runtime: details.runtime || facts.runtime || null,
-		genre: details.genre || facts.genre || null,
+		genre: details.genre || listText(facts.genre) || null,
 		awards: details.awards || null,
 		imdb_rating: details.imdbRating || facts.imdbRating || null,
 		original_title: facts.originalTitle && facts.originalTitle !== movie.title ? facts.originalTitle : null,

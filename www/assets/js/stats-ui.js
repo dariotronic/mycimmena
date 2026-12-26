@@ -283,7 +283,7 @@ function imdbCard(stats) {
 	return posterScatter({
 		id: 'stats-imdb',
 		title: 'Io e IMDb',
-		subtitle: `Il tuo voto contro quello di IMDb, tra i titoli votati con la scheda completa: per ora sono ${points.length}. Il voto IMDb è quello di quando la scheda è stata scaricata.`,
+		subtitle: `Il tuo voto contro quello di IMDb, tra i titoli votati di cui si conosce il voto IMDb (dalla scheda completa o dal file di IMDb): per ora sono ${points.length}. È il voto IMDb di quando la scheda è stata scaricata o il file esportato.`,
 		kind: 'imdb',
 		from,
 		to,

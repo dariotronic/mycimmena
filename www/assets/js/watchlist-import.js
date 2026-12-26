@@ -62,13 +62,16 @@ export function imdbTitleType(value) {
 
 // Quello che una riga di IMDb sa di un titolo oltre a titolo, anno e tipo, per la scheda e le statistiche anche senza
 // OMDb: { genre, director, runtime ('148 min'), imdbRating ('7.6'), originalTitle (se è diverso dal titolo) }.
+// Generi e registi: nei file di IMDb a volte senza lo spazio dopo la virgola ("Regista Uno,Regista Due").
+export const listText = value => String(value || '').split(',').map(item => item.trim()).filter(Boolean).join(', ');
+
 export function imdbFacts(row) {
 	const minutes = Number.parseInt(row['Runtime (mins)'], 10);
 	const rating = Number.parseFloat(String(row['IMDb Rating'] || '').replace(',', '.'));
 	const original = String(row['Original Title'] || '').trim();
 	return {
-		genre: String(row.Genres || '').trim(),
-		director: String(row.Directors || '').trim(),
+		genre: listText(row.Genres),
+		director: listText(row.Directors),
 		runtime: minutes > 0 && minutes < 10000 ? `${minutes} min` : '',
 		imdbRating: rating > 0 && rating <= 10 ? String(rating) : '',
 		originalTitle: original && original !== String(row.Title || '').trim() ? original : ''

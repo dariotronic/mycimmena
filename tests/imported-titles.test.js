@@ -30,6 +30,7 @@ test('reads genre, director, runtime, IMDb rating and original title from the IM
 	assert.deepEqual(entries[0].facts, { genre: 'Drammatico, Sentimentale', director: 'Regista Uno', runtime: '132 min', imdbRating: '7.6', originalTitle: 'The First Film' });
 	assert.deepEqual(entries[1].facts, { genre: 'Giallo', director: '', runtime: '45 min', imdbRating: '8.1', originalTitle: '' }, 'l’originale uguale al titolo non serve');
 	assert.deepEqual(imdbFacts({ 'Runtime (mins)': '', 'IMDb Rating': '' }), { genre: '', director: '', runtime: '', imdbRating: '', originalTitle: '' });
+	assert.equal(imdbFacts({ Directors: 'Regista Uno,Regista Due' }).director, 'Regista Uno, Regista Due', 'IMDb a volte non mette lo spazio');
 	const { entries: rated } = historyFromCsvs([{ text: RATINGS }]);
 	assert.equal(rated[0].facts.director, 'Regista Due, Regista Tre');
 	// Entrano già abbinati, con il titolo del file e "da cercare".
@@ -155,6 +156,8 @@ test('shows the file facts on the card, finds the titles by any name, and counts
 	const view = viewMovie(movie);
 	assert.deepEqual([view.director, view.runtime, view.genre, view.imdb_rating, view.original_title, view.has_details], ['Regista Uno', '132 min', 'Drammatico, Sentimentale', '7.6', 'Le Premier Film', false]);
 	assert.equal(view.other_titles, 'The First Film · Le Premier Film');
+	// Anche quelli già salvati senza lo spazio dopo la virgola.
+	assert.equal(viewMovie({ ...movie, facts: { director: 'Regista Uno,Regista Due' } }).director, 'Regista Uno, Regista Due');
 	// OMDb, quando c'è, ha la precedenza.
 	assert.equal(viewMovie({ ...movie, details: { director: 'Da OMDb' } }).director, 'Da OMDb');
 	// Le statistiche contano i generi del file (nei nomi italiani di IMDb).
