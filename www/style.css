@@ -1808,6 +1808,8 @@ html[data-webview-too-old="true"] .site-shell { display: none; }
 
 /* Benvenuto al primo avvio (onboarding.js): occupa tutto lo schermo, i pulsanti sempre in fondo. Il resto dell'app si
    nasconde finché non è finito, ma non le finestre: backup e importazione si aprono anche da lì. */
+/* Fino al primo disegno (boot.js, data-booting) non si vede niente: né la barra in basso né la pagina vuota. */
+html[data-booting] .site-shell { visibility: hidden; }
 html[data-onboarding="true"] .site-shell > :not(dialog) { display: none; }
 html[data-onboarding="true"] .site-shell { flex: none; min-height: 0; margin: 0; padding: 0; }
 .onboarding { flex: none; min-height: 100dvh; padding: calc(20px + env(safe-area-inset-top)) 22px max(40px, calc(28px + env(safe-area-inset-bottom))); }

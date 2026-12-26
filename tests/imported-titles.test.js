@@ -8,7 +8,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { createStore, withKnown } from '../www/assets/js/store.js';
 import { createJob, entriesFromCsv, fileMovie, imdbFacts, moviesToImport } from '../www/assets/js/watchlist-import.js';
 import { historyFromCsvs, viewingsToImport } from '../www/assets/js/history-import.js';
-import { createTitleLookups, LOOKUP_REFRESH_EVERY } from '../www/assets/js/title-lookups.js';
+import { createTitleLookups, LOOKUP_REFRESH_EVERY, LOOKUP_RETRY_MS } from '../www/assets/js/title-lookups.js';
 import { buildAppData, importedTitlesOf, viewMovie } from '../www/assets/js/app-data.js';
 import { computeStats } from '../www/assets/js/stats.js';
 import { contentType, escapeHtml, meetingMovies, movieName } from '../www/assets/js/domain.js';
@@ -132,19 +132,41 @@ test('looks up posters and cast in the background, a few at a time, and stops wi
 	await broken.addToWatchlist(['tt0000401', 'tt0000402', 'tt0000403'].map(id => fileMovie({ imdbId: id, title: id, year: '2001', type: 'movie' })));
 	let brokenState = await broken.loadAll();
 	let calls = 0;
-	const offline = createTitleLookups({ store: broken, getState: () => brokenState, search: async () => { calls += 1; return []; }, online: () => false, wait: async () => {} });
+	const retries = [];
+	const cancelled = [];
+	const later = (fn, ms) => { const timer = Symbol('tentativo'); retries.push({ fn, ms, timer }); return timer; };
+	const offline = createTitleLookups({ store: broken, getState: () => brokenState, search: async () => { calls += 1; throw new Error('Offline'); }, online: () => false, wait: async () => {}, later });
 	await offline.start();
 	assert.equal(calls, 0);
+	assert.deepEqual(retries, [], 'senza rete non si programma niente: si riparte quando torna');
 	const warn = console.warn;
 	console.warn = () => {};
 	try {
-		await createTitleLookups({ store: broken, getState: () => brokenState, search: async () => { calls += 1; throw new Error('Rete assente'); }, wait: async () => {} }).start();
+		let failing = true;
+		const failingLookups = createTitleLookups({
+			store: broken, getState: () => brokenState, wait: async () => {}, later, cancel: timer => cancelled.push(timer),
+			search: async id => { calls += 1; if (failing) throw new Error('Rete assente'); return [found(id, `Title ${id}`)]; }
+		});
+		await failingLookups.start();
+		assert.equal(calls, 2, 'una per ciascuno dei due che lavorano, poi stop');
+		brokenState = await broken.loadAll();
+		assert.ok([...brokenState.movies.values()].every(item => item.lookup), 'restano da cercare');
+		// IMDb non risponde (o la rete è caduta a metà): si riprova da soli, aspettando sempre di più.
+		assert.deepEqual(retries.map(item => item.ms), [LOOKUP_RETRY_MS[0]]);
+		await retries.shift().fn();
+		assert.deepEqual(retries.map(item => item.ms), [LOOKUP_RETRY_MS[1]], 'il secondo errore di fila aspetta di più');
+		// Ripartendo prima (tornando all'app) il tentativo in programma si annulla.
+		failing = false;
+		await failingLookups.start();
+		assert.deepEqual(cancelled, [retries[0].timer]);
+		brokenState = await broken.loadAll();
+		assert.ok([...brokenState.movies.values()].every(item => !item.lookup), 'poi arrivano');
+		assert.equal(retries.length, 1, 'e non si riprova più');
 	} finally {
 		console.warn = warn;
 	}
-	assert.equal(calls, 2, 'una per ciascuno dei due che lavorano, poi stop');
+	for (const movie of brokenState.movies.values()) await broken.saveMovie({ ...movie, lookup: true, posterUrl: '', stars: '', imdbTitle: '' });
 	brokenState = await broken.loadAll();
-	assert.ok([...brokenState.movies.values()].every(item => item.lookup), 'restano da cercare');
 	// IMDb non conosce più l'id: non si cerca all'infinito.
 	await createTitleLookups({ store: broken, getState: () => brokenState, search: async () => [], wait: async () => {} }).start();
 	brokenState = await broken.loadAll();

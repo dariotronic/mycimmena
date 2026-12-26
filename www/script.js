@@ -360,6 +360,8 @@ function render() {
 		informazioni: viewRenderer.renderInfo
 	};
 	onboarding.render();
+	// Il primo disegno: da qui la pagina si vede (boot.js la tiene nascosta all'avvio, vedi data-booting).
+	delete document.documentElement.dataset.booting;
 	settings.updateBanner();
 	// I fogli della pagina (filtri, probabilità, elenchi delle statistiche) spariscono con lei: si chiudono prima.
 	app.querySelectorAll('dialog[open]').forEach(dialog => closeDialogNow(dialog));
@@ -502,6 +504,8 @@ function bindViewEvents() {
 		showToast('backupReminderChanged', { on });
 	});
 	document.querySelectorAll('[data-open-import]').forEach(button => button.addEventListener('click', () => importer.open({ kind: button.dataset.openImport || 'watchlist' })));
+	// Da dove importare, come nel benvenuto: i passaggi per quel servizio, poi i file (watchlist, e diario e voti).
+	document.querySelectorAll('[data-open-import-source]').forEach(button => button.addEventListener('click', () => importer.open({ source: button.dataset.openImportSource })));
 	// "Uniforma i titoli": i titoli dei file di IMDb prendono il nome internazionale, o tornano come nel file.
 	document.querySelector('[data-imported-titles]')?.addEventListener('click', async event => {
 		const on = event.currentTarget.getAttribute('aria-checked') !== 'true';
@@ -543,11 +547,17 @@ window.addEventListener('hashchange', () => {
 		heading.focus({ preventScroll: true });
 	}
 });
-// Tornando online si scaricano le locandine rimaste indietro, e si riprendono le ricerche dei titoli importati.
-window.addEventListener('online', () => {
+// Tornando online, o tornando all'app (dopo un'altra app o con il telefono uscito dalla sospensione, quando le
+// richieste in corso possono essere andate a vuoto), si scaricano le locandine rimaste indietro e si riprendono le
+// ricerche dei titoli importati, senza aspettare la prossima apertura.
+function resumeBackgroundWork() {
 	if (!state) return;
 	posters.ensure([...state.movies.values()]);
 	lookups.start();
+}
+window.addEventListener('online', resumeBackgroundWork);
+document.addEventListener('visibilitychange', () => {
+	if (!document.hidden) resumeBackgroundWork();
 });
 
 // Apertura: le locandine già salvate, poi i dati, poi la vista. Intanto si chiede al sistema di non cancellare i dati

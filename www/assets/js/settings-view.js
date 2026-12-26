@@ -143,7 +143,7 @@ export function createSettingsViews(context) {
 					<div class="button-row">
 						${data.importJob
 							? `<button class="button secondary" type="button" data-open-import>${t('Riprendi l’importazione')}</button>`
-							: `<button class="button secondary" type="button" data-open-import="watchlist">${t('Importa watchlist')}</button><button class="button secondary" type="button" data-open-import="diary">${t('Importa diario e voti')}</button>`}
+							: `<button class="button secondary" type="button" data-open-import-source="letterboxd">${t('Da Letterboxd')}</button><button class="button secondary" type="button" data-open-import-source="imdb">${t('Da IMDb')}</button>`}
 					</div>
 				`)}
 				${titles.count ? group('titles', t('Titoli importati'), titlesUniform ? t('Internazionali') : t('Come nel file'), `

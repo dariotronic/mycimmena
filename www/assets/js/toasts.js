@@ -60,7 +60,7 @@ export const TOASTS = {
 	backupRestored: { enabled: true, message: ({ mode }) => mode === 'replace' ? t('Backup ripristinato') : t('Backup unito ai tuoi dati') },
 	backupReminderChanged: { enabled: true, message: ({ on }) => on ? t('Promemoria del backup attivo') : t('Promemoria del backup spento') },
 	backupReminder: { enabled: true, message: t('È da un po’ che non fai un backup: i dati stanno solo su questo telefono.') },
-	importMatched: { enabled: true, message: t('Abbinamento finito: apri Impostazioni → Importa watchlist per il riepilogo') },
+	importMatched: { enabled: true, message: t('Abbinamento finito: apri Impostazioni → Importa da Letterboxd o IMDb per il riepilogo') },
 	diaryImported: { enabled: true, duration: 4000, message: ({ added, skipped }) => (skipped ? tn(added, '{count} visione aggiunta al diario ({skipped} già c’erano)', '{count} visioni aggiunte al diario ({skipped} già c’erano)', { skipped }) : tn(added, '{count} visione aggiunta al diario', '{count} visioni aggiunte al diario')) },
 	watchlistImported: { enabled: true, message: ({ count }) => tn(count, '{count} titolo importato nella watchlist', '{count} titoli importati nella watchlist') },
 	importedTitlesChanged: { enabled: true, message: ({ on, count }) => `${on ? t('Titoli internazionali') : t('Titoli come nel file')}${count ? ` (${tn(count, '{count} cambiato', '{count} cambiati')})` : ''}` },

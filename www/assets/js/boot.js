@@ -3,6 +3,7 @@
 //    film del cuore se ci sono (poster-theme-ui.js li calcola e li salva; qui si applicano soltanto).
 // 2. Controlla che la WebView regga l'app: le regole di style.css usano :has(), le container query, le unità dvh e
 //    color-mix() (Chromium 111, marzo 2023). Se mancano mostra la schermata "Serve un aggiornamento" al posto di una pagina rotta.
+// 3. Se la regge, tiene nascosta la pagina fino al primo disegno (data-booting, tolto da script.js).
 (function () {
 	'use strict';
 	try {
@@ -32,7 +33,15 @@
 		&& CSS.supports('height: 1dvh')
 		&& CSS.supports('color', 'color-mix(in srgb, red, blue)')
 		&& typeof HTMLDialogElement === 'function';
-	if (supported) return;
+	if (supported) {
+		// Riaprendo l'app (per esempio dopo il cambio di lingua) si vedevano la barra in basso e la Home vuota, anche
+		// prima del benvenuto. Se lo script non arriva, dopo qualche secondo si mostra comunque quello che c'è.
+		document.documentElement.setAttribute('data-booting', 'true');
+		setTimeout(function () {
+			document.documentElement.removeAttribute('data-booting');
+		}, 8000);
+		return;
+	}
 	document.documentElement.dataset.webviewTooOld = 'true';
 	document.addEventListener('DOMContentLoaded', function () {
 		var notice = document.getElementById('webview-too-old');

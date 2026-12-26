@@ -6,7 +6,7 @@ Stato al 26 dicembre 2026. Serve a riprendere il lavoro da un altro computer sen
 
 - `main` è alla **1.1.0**, l'ultima versione pubblicata.
 - La **2.0** è pronta sulla branch `allinea-sito` e non è ancora unita.
-- I 212 test automatici passano.
+- I 213 test automatici passano.
 - Il collaudo sul telefono è finito e i difetti trovati sono corretti.
 - **Si aspetta l'utente:** sta provando di persona l'app di prova, ripartita da zero (senza dati, dal benvenuto). Dopo le sue impressioni deciderà se unire e pubblicare. Finché prova, non cambiare i dati dell'app sul telefono.
 
@@ -49,6 +49,7 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
 13. **Dopo la seconda importazione dell'utente** (26 dicembre, la prima parte provata sul telefono con i suoi dati): titoli in italiano, locandine e attori arrivati per tutti; i registi del file, attaccati dalla virgola, si mostrano con lo spazio. La scelta delle date è rifatta nella grafica (foglietti del calendario, interruttori, barra delle visioni con la data); nella Home "Da vedere" mostra 8 titoli a caso a ogni visita (con voti nell'Hypometro restano "I più attesi"). Dettagli in PIANO.md, §6 e §9.
 14. **Benvenuto, avanzamento e toast** (26 dicembre, provati sul telefono): il primo passaggio del benvenuto spiega cosa fa l'app, sotto un «Sì, hai letto bene» per il nome. Scelto il film del cuore, la pagina scorre fino all'anteprima dei colori. Nella scelta delle date le istruzioni stanno in un riquadro evidenziato. I lavori in sottofondo (schede, locandine e attori) sono una striscia fissa in alto, uguale in ogni pagina, con la barra di avanzamento. I loro ridisegni non riportano più all'inizio il carosello della Home. I toast sono più piccoli e nel benvenuto compaiono in alto, lontano dai pulsanti.
 15. **Italiano e inglese** (26 dicembre, provata nel browser in tutte le pagine con dati inventati e sul telefono dalle Impostazioni; lo switch del benvenuto è da provare sul telefono): switch IT | EN nel primo passaggio del benvenuto e nelle Impostazioni; senza una scelta l'app segue la lingua del telefono. Tutti i testi dell'app sono tradotti, compresi notifiche, immagine da condividere, file del calendario e testi fissi della pagina. Le parole scelte per l'inglese e come aggiungere un testo nuovo sono in PIANO.md, §19.
+16. **Dopo le prove dell'utente sul benvenuto** (26 dicembre, provati nel browser e in parte sul telefono): sotto il titolo del benvenuto solo «Sì, hai letto bene.». Cambiando lingua la pagina resta vuota finché non è pronta (prima si vedevano la barra in basso e la Home, anche nel benvenuto). Le ricerche di locandine e attori dopo un errore di IMDb riprovano da sole (15 s, 30 s, 1, 2, 5 minuti) e ripartono tornando all'app; prima si fermavano fino alla prossima apertura. Il cambio di lingua da solo non le fermava: provato sul telefono e nel browser. L'import nelle Impostazioni è come nel benvenuto: "Da Letterboxd" o "Da IMDb", i passaggi solo per quel servizio, tutti i file insieme, dopo la watchlist i voti (da IMDb, se mancavano, come scaricarli).
 
 ## Cosa è stato provato
 

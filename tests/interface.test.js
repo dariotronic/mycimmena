@@ -8,7 +8,7 @@ import { birthdayFromParts, birthdayMonthDay, isBirthday, profileValues } from '
 import { renderSeriesSection, renderWatchingRow } from '../www/assets/js/series-ui.js';
 import { customStructure } from '../www/assets/js/series.js';
 import { STEPS } from '../www/assets/js/onboarding.js';
-import { importHowTo } from '../www/assets/js/import-ui.js';
+import { imdbRatingsHowTo, importHowTo } from '../www/assets/js/import-ui.js';
 import { createViews } from '../www/assets/js/views.js';
 
 const NOW = '2026-11-22T10:00:00.000Z';
@@ -57,7 +57,8 @@ test('the welcome asks where the watchlist is, shows only that service and offer
 	assert.match(onboarding, /const sorted = await sortImportFiles\(files\);\s+lastFiles = sorted\.diary;/);
 	assert.match(onboarding, /if \(lastFiles\.length \|\| state\(\)\.importSource === 'imdb'\) return goTo\('import', \{ imported, offerDiary: true \}\);/);
 	assert.match(onboarding, /openImport\(\{ files, kind: 'diary', afterImport: diaryImported, offerRest: false \}\)/);
-	assert.match(onboarding, /IMDB_RATINGS_HOW_TO\.replace\('<h2>IMDb<\/h2>', `<h2>\$\{t\('Come scaricare i voti'\)\}<\/h2>`\)/);
+	assert.match(onboarding, /\$\{imdb && !ready \? imdbRatingsHowTo\(\) : ''\}/);
+	assert.match(imdbRatingsHowTo(), /<h2>Come scaricare i voti<\/h2>[\s\S]*Your Ratings/);
 	const importUi = read('../www/assets/js/import-ui.js');
 	assert.match(importUi, /onDone\(\{ kind: 'watchlist', count: added\.length \}\)/);
 	assert.match(importUi, /onDone\(\{ kind: 'diary', \.\.\.result \}\)/);

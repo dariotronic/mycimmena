@@ -349,3 +349,74 @@ test('opens the import window on the matching when the files are already chosen 
 		globalThis.Element = saved.Element;
 	}
 });
+
+test('imports from Settings like the welcome: the chosen service, then the watchlist, then how to get the IMDb ratings', async () => {
+	// La finestra senza file: i passaggi solo per il servizio scelto, e il pulsante dei file giusti.
+	const imdb = renderImportBody({ job: null, source: 'imdb' });
+	assert.match(imdb, /<h2>Come scaricare il file<\/h2>[\s\S]*Your exports[\s\S]*Scegli i file \.csv/);
+	assert.doesNotMatch(imdb, /Letterboxd<\/h2>/);
+	assert.match(renderImportBody({ job: null, source: 'letterboxd' }), /Export your data[\s\S]*Scegli il file \.zip/);
+	// Nelle Impostazioni si sceglie da dove, come nel benvenuto.
+	const settingsView = readFileSync(new URL('../www/assets/js/settings-view.js', import.meta.url), 'utf8');
+	assert.match(settingsView, /data-open-import-source="letterboxd">\$\{t\('Da Letterboxd'\)\}[\s\S]*data-open-import-source="imdb">\$\{t\('Da IMDb'\)\}/);
+
+	// Una pagina finta che registra i tocchi e i file scelti, quanto basta alla finestra.
+	const listeners = {};
+	const element = () => ({ innerHTML: '', textContent: '', querySelector: () => null, querySelectorAll: () => [], addEventListener(type, listener) { listeners[type] = listener; } });
+	const body = element();
+	const dialog = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
+	const title = element();
+	const elements = { 'import-dialog': dialog, 'import-body': body, 'import-title': title, 'import-close': { addEventListener() {} } };
+	const tap = selector => listeners.click({ target: { closest: wanted => (wanted === selector ? {} : null) } });
+	const pick = files => listeners.change({ target: { closest: wanted => (wanted === '[data-import-file]' ? { files } : null) } });
+	const until = async check => { for (let index = 0; index < 50 && !check(); index += 1) await new Promise(resolve => setTimeout(resolve, 5)); assert.ok(check()); };
+	const saved = { document: globalThis.document, Element: globalThis.Element };
+	globalThis.Element = class {};
+	const { createImportUi } = await import('../www/assets/js/import-ui.js');
+	let state = null;
+	// La finestra prende i suoi elementi quando nasce; dopo, senza pagina, i toast non si mostrano (toasts.js).
+	const makeUi = store => {
+		globalThis.document = { getElementById: id => elements[id], visibilityState: 'visible' };
+		const ui = createImportUi({ store, getData: () => ({ movies: [...state.movies.values()], settings: {} }), refresh: async () => { state = await store.loadAll(); }, askConfirmation: async () => true });
+		globalThis.document = undefined;
+		return ui;
+	};
+	try {
+		const store = createStore({ indexedDB: new IDBFactory(), name: 'settings-import' });
+		state = await store.loadAll();
+		const ui = makeUi(store);
+		await ui.open({ source: 'imdb' });
+		assert.equal(title.textContent, 'Importa da IMDb');
+		assert.match(body.innerHTML, /Scegli i file \.csv/);
+		// La sola watchlist: riepilogo, salvataggio, e poi come scaricare i voti (come nel benvenuto).
+		pick([fileOf('a1.csv', WATCHLIST)]);
+		await until(() => /data-import-commit/.test(body.innerHTML));
+		assert.equal(title.textContent, 'Importa watchlist');
+		assert.doesNotMatch(body.innerHTML, /data-import-skip/, 'senza i voti non c’è niente a cui saltare');
+		await tap('[data-import-commit]');
+		assert.ok(dialog.open, 'resta aperta');
+		assert.match(body.innerHTML, /<strong>Watchlist importata: 2 titoli\.<\/strong>[\s\S]*<h2>Come scaricare i voti<\/h2>[\s\S]*Scegli i file dei voti \.csv[\s\S]*data-import-close>No, grazie/);
+		// I voti scelti da lì vanno nel diario, con la scelta delle date.
+		pick([fileOf('b2.csv', RATINGS)]);
+		await until(() => /class="import-dates"/.test(body.innerHTML));
+		assert.equal(title.textContent, 'Importa diario e voti');
+		await tap('[data-import-commit]');
+		assert.equal(dialog.open, false, 'finito il diario si chiude');
+		assert.equal(state.viewings.length > 0, true);
+
+		// Watchlist e voti scelti insieme: dal riepilogo della watchlist si può saltare dritti ai voti.
+		const other = createStore({ indexedDB: new IDBFactory(), name: 'settings-import-skip' });
+		state = await other.loadAll();
+		const skipping = makeUi(other);
+		await skipping.open({ source: 'imdb' });
+		pick([fileOf('a1.csv', WATCHLIST), fileOf('b2.csv', RATINGS)]);
+		await until(() => /data-import-skip/.test(body.innerHTML));
+		await tap('[data-import-skip]');
+		await until(() => /class="import-dates"/.test(body.innerHTML));
+		assert.equal(state.watchlist.length, 0, 'la watchlist non è entrata');
+		assert.equal(await other.getImportJob().then(job => job.kind), 'diary');
+	} finally {
+		globalThis.document = saved.document;
+		globalThis.Element = saved.Element;
+	}
+});

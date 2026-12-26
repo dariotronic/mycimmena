@@ -9,7 +9,7 @@ import { showErrorToast } from './toasts.js';
 import { bindKeySetup, renderKeySetup } from './key-setup.js';
 import { bindMoviePicker, renderMoviePicker } from './movie-picker.js';
 import { birthdayFields, profileValues } from './profile.js';
-import { fileInput, IMDB_RATINGS_HOW_TO, importHowTo } from './import-ui.js';
+import { fileInput, imdbRatingsHowTo, importHowTo } from './import-ui.js';
 import { posterColorsPanel } from './poster-theme-ui.js';
 import { IMPORT_SOURCES, sortImportFiles } from './watchlist-import.js';
 import { t, tn } from './i18n.js';
@@ -310,7 +310,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		return frame(`
 			<h1 tabindex="-1">${t('Watchlist importata ✓')}</h1>
 			<p class="onboarding-lead">${arrived}${lead}</p>
-			${imdb && !ready ? `<div class="onboarding-import">${IMDB_RATINGS_HOW_TO.replace('<h2>IMDb</h2>', `<h2>${t('Come scaricare i voti')}</h2>`)}</div>` : ''}
+			${imdb && !ready ? imdbRatingsHowTo() : ''}
 			<p class="help-text">${imdb
 				? t('Ogni voto entra nel diario. IMDb però dà il giorno del voto, non della visione: prima di importare scegli tu quali date tenere.')
 				: t('Ogni visione entra nel diario con la sua data e il suo voto (le stelle di Letterboxd raddoppiate: 3½ stelle = 7 spipe).')}</p>
