@@ -102,6 +102,23 @@ test('matches Letterboxd titles by title and year, and leaves the doubtful ones 
 	assert.equal(twins.status, 'doubt');
 	assert.deepEqual(twins.candidates.map(candidate => candidate.id), ['tt0069293', 'tt9']);
 	assert.deepEqual(matchEntry({ title: 'Niente', year: '1990' }, []), { status: 'doubt', candidates: [] });
+	// Tra titoli uguali: l'unico film vero (l'altro è un video), o quello di gran lunga più popolare su IMDb.
+	// Titoli e id inventati, con posizioni in classifica come quelle vere.
+	const giant = [
+		{ id: 'tt9200001', title: 'Il gigante di vetro', year: '1999', type: 'movie', kind: 'movie', rank: 344 },
+		{ id: 'tt9200002', title: 'Il gigante di vetro', year: '1999', type: 'movie', kind: 'video', rank: 254684 }
+	];
+	assert.equal(matchEntry({ title: 'Il gigante di vetro', year: '1999' }, [...giant].reverse()).movie.id, 'tt9200001');
+	const crossing = [
+		{ id: 'tt9200011', title: 'La traversata', year: '2026', type: 'movie', kind: 'movie', rank: 6148 },
+		{ id: 'tt9200012', title: 'La traversata', year: '2026', type: 'movie', kind: 'movie', rank: 20 },
+		{ id: 'tt9200013', title: 'La traversata', year: '2026', type: 'movie', kind: 'movie', rank: 30917 }
+	];
+	assert.equal(matchEntry({ title: 'La traversata', year: '2026' }, crossing).movie.id, 'tt9200012');
+	// Due film vicini in classifica restano da scegliere, il più popolare per primo.
+	const close = matchEntry({ title: 'La traversata', year: '2026' }, [{ ...crossing[0], rank: 40 }, crossing[1]]);
+	assert.equal(close.status, 'doubt');
+	assert.deepEqual(close.candidates.map(candidate => candidate.id), ['tt9200012', 'tt9200011']);
 	assert.equal(matchEntry({ title: 'Solaris', year: '1972' }, [{ id: 'tt1', title: 'Solaris', year: '1972', type: 'episode' }]).status, 'doubt', 'mai un episodio');
 	// IMDb: l'id è sicuro, anche se la ricerca non lo trova.
 	assert.deepEqual(matchEntry({ imdbId: 'tt5', title: 'X', year: '2001', type: 'series' }, []).movie, { id: 'tt5', title: 'X', year: '2001', type: 'series', poster: '', stars: '' });

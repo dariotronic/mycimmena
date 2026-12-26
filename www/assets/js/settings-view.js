@@ -139,7 +139,7 @@ export function createSettingsViews(context) {
 					${switchRow({ id: 'backup-reminder', label: t('Ricordamelo dopo 30 giorni senza backup'), on: reminderOn, attributes: 'data-backup-reminder' })}
 				`)}
 				${group('import', t('Importa da Letterboxd o IMDb'), data.importJob ? t('A metà') : '', `
-					<p class="help-text">${data.importJob ? t(data.importJob.kind === 'diary' ? 'Importazione del diario da {source} lasciata a metà.' : 'Importazione della watchlist da {source} lasciata a metà.', { source: escapeHtml(IMPORT_SOURCES[data.importJob.source] || '') }) : t('Watchlist, diario e voti dai file che esporti da Letterboxd o IMDb.')}</p>
+					<p class="help-text">${data.importJob ? t(data.importJob.kind === 'letterboxd' ? 'Importazione da {source} lasciata a metà.' : data.importJob.kind === 'diary' ? 'Importazione del diario da {source} lasciata a metà.' : 'Importazione della watchlist da {source} lasciata a metà.', { source: escapeHtml(IMPORT_SOURCES[data.importJob.source] || '') }) : t('Watchlist, diario e voti dai file che esporti da Letterboxd o IMDb.')}</p>
 					<div class="button-row">
 						${data.importJob
 							? `<button class="button secondary" type="button" data-open-import>${t('Riprendi l’importazione')}</button>`

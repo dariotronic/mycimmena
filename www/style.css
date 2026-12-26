@@ -2088,6 +2088,45 @@ dialog .onboarding-import > section { background: var(--surface-2); }
 .import-dates-legend b { color: var(--ink); font-weight: 700; }
 .import-dates-legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-3); }
 .import-dates-dated i { background: var(--accent); }
+
+/* Importazione da Letterboxd, a passi (import-ui.js): la barra dei passi in cima, il titolo del passo, le schede dei
+   film con il cuore (Watchlist | Diario) e i dubbi già risolti, con "Cambia". */
+.import-steps { display: grid; gap: 8px; }
+.import-steps-bar { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.import-steps-bar li { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-3); transition: background .25s ease; }
+.import-steps-bar li.done { background: var(--accent-border); }
+.import-steps-bar li.active { background: var(--accent); }
+.import-step-label { margin: 0; color: var(--muted); font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+#import-body > .import-steps + .import-step-title, #import-body > .import-steps + .import-dates { margin-top: -6px; }
+#import-body > .import-steps + .import-dates legend { font-size: 1.3rem; }
+.import-step-title { margin: 0; font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
+.import-day-head.is-static { cursor: default; }
+.import-nav { align-items: center; }
+.import-nav .button[disabled] { cursor: not-allowed; opacity: .5; }
+.import-link { display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; font: inherit; font-size: .78rem; font-weight: 600; }
+.import-link .material-icons-outlined { color: currentColor; font-size: 15px; }
+.import-link:active { background: var(--surface-3); }
+.import-doubt-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.import-doubt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.import-doubt-head p { margin: 0; }
+.import-doubt.is-resolved { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.import-doubt-choice { display: flex; align-items: center; gap: 8px; }
+.import-doubt-choice .import-candidate { flex: 1; min-width: 0; cursor: default; }
+.import-candidate.is-chosen { background: var(--accent-wash); }
+.import-candidate.is-chosen > .material-icons-outlined { margin-left: auto; color: var(--accent); font-size: 20px; }
+.import-candidate-poster { flex: none; width: 36px; height: 54px; border-radius: 6px; object-fit: cover; background: var(--clay-wash); }
+.import-doubt-skipped { flex: 1; color: var(--muted); font-size: .88rem; }
+.import-likes { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.import-like { display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-areas: "poster copy" "poster switch"; align-items: center; gap: 6px 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); transition: border-color .2s ease, background .2s ease; }
+.import-like.is-watchlist, .import-like.is-diary { border-color: var(--accent-border); background: var(--accent-wash); }
+.import-like-poster { grid-area: poster; align-self: start; width: 48px; height: 72px; border-radius: 8px; object-fit: cover; background: var(--clay-wash); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.import-like-copy { grid-area: copy; display: grid; gap: 2px; min-width: 0; }
+.import-like-copy strong { overflow: hidden; font-size: .95rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.import-like-copy small { color: var(--muted); font-size: .78rem; font-weight: 600; }
+.import-like.is-watchlist .import-like-copy small, .import-like.is-diary .import-like-copy small { color: var(--accent); }
+.import-like-switch { grid-area: switch; justify-self: start; }
+.import-like-switch .pill-switch-option { gap: 5px; }
+.import-like-switch .pill-switch-option .material-icons-outlined { color: currentColor; font-size: 16px; }
 .feedback-tech summary { color: var(--rust); cursor: pointer; font-size: .88rem; font-weight: 600; }
 .import-found { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .import-found summary { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; cursor: pointer; font-size: .92rem; font-weight: 600; list-style: none; -webkit-tap-highlight-color: transparent; }

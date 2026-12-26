@@ -63,6 +63,16 @@ export const TOASTS = {
 	importMatched: { enabled: true, message: t('Abbinamento finito: apri Impostazioni → Importa da Letterboxd o IMDb per il riepilogo') },
 	diaryImported: { enabled: true, duration: 4000, message: ({ added, skipped }) => (skipped ? tn(added, '{count} visione aggiunta al diario ({skipped} già c’erano)', '{count} visioni aggiunte al diario ({skipped} già c’erano)', { skipped }) : tn(added, '{count} visione aggiunta al diario', '{count} visioni aggiunte al diario')) },
 	watchlistImported: { enabled: true, message: ({ count }) => tn(count, '{count} titolo importato nella watchlist', '{count} titoli importati nella watchlist') },
+	letterboxdImported: {
+		enabled: true,
+		duration: 4000,
+		message: ({ watchlist, diary }) => t('Da Letterboxd: {items}', {
+			items: [
+				watchlist ? tn(watchlist, '{count} titolo nella watchlist', '{count} titoli nella watchlist') : '',
+				diary ? tn(diary, '{count} visione nel diario', '{count} visioni nel diario') : ''
+			].filter(Boolean).join(t(' e ')) || t('niente di nuovo, c’era già tutto')
+		})
+	},
 	importedTitlesChanged: { enabled: true, message: ({ on, count }) => `${on ? t('Titoli internazionali') : t('Titoli come nel file')}${count ? ` (${tn(count, '{count} cambiato', '{count} cambiati')})` : ''}` },
 
 	// Segnalazioni e notifiche

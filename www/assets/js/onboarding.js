@@ -12,6 +12,7 @@ import { birthdayFields, profileValues } from './profile.js';
 import { fileInput, imdbRatingsHowTo, importHowTo } from './import-ui.js';
 import { posterColorsPanel } from './poster-theme-ui.js';
 import { IMPORT_SOURCES, sortImportFiles } from './watchlist-import.js';
+import { readLetterboxdExport } from './letterboxd-import.js';
 import { t, tn } from './i18n.js';
 
 export const STEPS = ['welcome', 'who', 'cards', 'key', 'import', 'end'];
@@ -61,7 +62,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 	let unbindKey = () => {};
 	// L'ultimo passaggio disegnato: un ridisegno in sottofondo che non cambia niente non lo rifà (render).
 	let lastHtml = '';
-	// I file con diario e voti scelti insieme alla watchlist: lo .zip di Letterboxd (ha tutto), o i voti di IMDb.
+	// I file con i voti di IMDb scelti insieme alla watchlist, per dopo (lo .zip di Letterboxd ha un percorso suo, a passi).
 	let lastFiles = [];
 
 	const state = () => getData().onboarding || {};
@@ -259,7 +260,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 					<h1 tabindex="-1">${t('Hai già una watchlist altrove?')}</h1>
 					<p class="onboarding-lead">${t('Se tieni i film da vedere su Letterboxd o IMDb, puoi portarli in myCimmena.')}</p>
 					<div class="onboarding-sources">
-						<button class="onboarding-source" type="button" data-ob-source="letterboxd"><strong>${t('Sì, su Letterboxd')}</strong><span>${t('Con la watchlist arrivano anche diario e voti')}</span></button>
+						<button class="onboarding-source" type="button" data-ob-source="letterboxd"><strong>${t('Sì, su Letterboxd')}</strong><span>${t('Watchlist, diario, voti e cuori: ti guido passo per passo')}</span></button>
 						<button class="onboarding-source" type="button" data-ob-source="imdb"><strong>${t('Sì, su IMDb')}</strong><span>${t('La Watchlist, e se vuoi anche i voti')}</span></button>
 						<button class="onboarding-source" type="button" data-ob-next><strong>${t('No, parto da zero')}</strong><span>${t('Si può importare anche dopo, dalle Impostazioni')}</span></button>
 					</div>
@@ -323,14 +324,28 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		});
 	}
 
+	// Quanto è arrivato, sommato a quello di prima, per il saluto: { watchlist, diary }.
+	function importedSoFar(result) {
+		const before = state().imported || {};
+		const letterboxd = result?.kind === 'letterboxd';
+		return {
+			...before,
+			watchlist: (before.watchlist || 0) + (letterboxd ? result.watchlist || 0 : result?.kind === 'watchlist' ? result.count || 0 : 0),
+			diary: (before.diary || 0) + (letterboxd ? result.diary || 0 : result?.kind === 'diary' ? result.added || 0 : 0)
+		};
+	}
+	// Da Letterboxd arriva tutto insieme (il percorso a passi): si va dritti al saluto.
+	const letterboxdImported = result => next({ imported: importedSoFar(result), offerDiary: false });
+
 	// Fine di un'importazione partita dal benvenuto: si contano i titoli e le visioni arrivati, per il saluto.
-	// Poi diario e voti: sempre da IMDb, da Letterboxd se c'erano nel file (lo .zip).
+	// Poi diario e voti di IMDb (gli stessi file, o come scaricarli).
 	async function watchlistImported(result) {
-		const imported = { ...state().imported, watchlist: (state().imported?.watchlist || 0) + (result?.count || 0) };
+		if (result?.kind === 'letterboxd') return letterboxdImported(result);
+		const imported = importedSoFar(result);
 		if (lastFiles.length || state().importSource === 'imdb') return goTo('import', { imported, offerDiary: true });
 		return next({ imported });
 	}
-	const diaryImported = result => next({ imported: { ...state().imported, diary: (state().imported?.diary || 0) + (result?.added || 0) }, offerDiary: false });
+	const diaryImported = result => next({ imported: importedSoFar(result), offerDiary: false });
 	const importDiary = files => openImport({ files, kind: 'diary', afterImport: diaryImported, offerRest: false });
 
 	// Risposte del modulo del passaggio corrente (nome, compleanno e film del cuore).
@@ -459,6 +474,11 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		if (!files.length) return;
 		input.value = '';
 		try {
+			// Lo .zip di Letterboxd (anche scelto di nuovo dalla proposta del diario): il percorso a passi, con tutto.
+			if (await readLetterboxdExport(files)) {
+				lastFiles = [];
+				return void openImport({ files, offerRest: false, afterImport: result => letterboxdImported(result).catch(showErrorToast) });
+			}
 			if (input.matches('[data-ob-diary-file]')) {
 				lastFiles = files;
 				return void importDiary(files);

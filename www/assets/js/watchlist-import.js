@@ -41,7 +41,8 @@ export function parseCsv(text) {
 	return rows.filter(cells => cells.some(cell => cell.trim()));
 }
 
-const addedAt = value => (DATE.test(String(value || '')) ? `${String(value).slice(0, 10)}T12:00:00.000Z` : null);
+// La data di un file ("2024-01-05") come data di aggiunta, a mezzogiorno.
+export const addedAt = value => (DATE.test(String(value || '')) ? `${String(value).slice(0, 10)}T12:00:00.000Z` : null);
 
 // Le righe di un CSV come oggetti, per nome di colonna (spazi tolti).
 export function csvRecords(text) {
@@ -233,9 +234,26 @@ export function normalizeTitle(title) {
 }
 
 const MAX_CANDIDATES = 5;
+// Quante volte più in alto nella classifica di popolarità di IMDb deve stare un titolo, tra più titoli con lo stesso
+// nome e anno, per sceglierlo da solo (un film molto atteso sta fra i primi cento, un omonimo dello stesso anno oltre il
+// millesimo posto).
+export const POPULARITY_GAP = 10;
+const byRank = (first, second) => (first.rank ?? Infinity) - (second.rank ?? Infinity);
+
+// Tra più titoli con lo stesso nome e anno, quello che non lascia dubbi: l'unico film vero (gli altri sono video,
+// corti, film per la TV…), oppure quello di gran lunga più popolare su IMDb. null se non ce n'è uno così.
+export function clearChoice(results) {
+	if (results.length === 1) return results[0];
+	const features = results.filter(result => result.kind === 'movie');
+	if (features.length === 1) return features[0];
+	const pool = [...(features.length ? features : results)].sort(byRank);
+	const [best, next] = pool;
+	return best?.rank && (!next.rank || best.rank * POPULARITY_GAP <= next.rank) ? best : null;
+}
 
 // Abbinamento di una voce con i risultati della ricerca IMDb (già nel formato di parseImdbResults).
-// Restituisce { status: 'matched', movie } oppure { status: 'doubt', candidates } (anche vuoto: nessun risultato).
+// Restituisce { status: 'matched', movie } oppure { status: 'doubt', candidates } (anche vuoto: nessun risultato),
+// con i candidati dal più popolare.
 export function matchEntry(entry, results) {
 	const usable = results.filter(result => result.type !== 'episode');
 	if (entry.imdbId) {
@@ -247,36 +265,45 @@ export function matchEntry(entry, results) {
 	const year = Number(entry.year) || 0;
 	const sameTitle = usable.filter(result => normalizeTitle(result.title) === wanted);
 	const exact = sameTitle.filter(result => year && Number(result.year) === year);
-	if (exact.length === 1) return { status: 'matched', movie: exact[0] };
 	const close = sameTitle.filter(result => year && Math.abs(Number(result.year) - year) <= 1);
-	if (!exact.length && close.length === 1) return { status: 'matched', movie: close[0] };
-	if (!year && sameTitle.length === 1) return { status: 'matched', movie: sameTitle[0] };
-	const candidates = (exact.length ? exact : close.length ? close : sameTitle.length ? sameTitle : usable).slice(0, MAX_CANDIDATES);
+	const clear = exact.length ? clearChoice(exact) : close.length ? clearChoice(close) : !year && sameTitle.length ? clearChoice(sameTitle) : null;
+	if (clear) return { status: 'matched', movie: clear };
+	const candidates = [...(exact.length ? exact : close.length ? close : sameTitle.length ? sameTitle : usable)].sort(byRank).slice(0, MAX_CANDIDATES);
 	return { status: 'doubt', candidates };
 }
 
 // Ricerche da fare per una voce, nell'ordine: con IMDb l'id; con Letterboxd titolo e anno, poi solo il titolo.
 export const queriesFor = entry => (entry.imdbId ? [entry.imdbId] : [entry.year ? `${entry.title} ${entry.year}` : '', entry.title].filter(Boolean));
 
-// Abbina le voci ancora da fare, una ricerca alla volta con una pausa tra l'una e l'altra.
+// Abbina le voci ancora da fare, `parallel` ricerche alla volta con una pausa tra l'una e l'altra. `only`: le voci
+// che servono (Letterboxd: quelle delle parti scelte); conta solo quelle anche l'avanzamento.
 // Si ferma quando shouldStop() risponde true o se la rete non va: il lavoro resta salvato e si riprende dopo.
-export async function runMatching(job, { search, wait, delayMs = 500, watchlistIds = new Set(), shouldStop = () => false, onProgress = () => {}, save = async () => {} }) {
-	const total = job.items.length;
-	const finished = () => job.items.filter(item => item.status !== 'pending').length;
+export async function runMatching(job, { search, wait, delayMs = 500, watchlistIds = new Set(), shouldStop = () => false, onProgress = () => {}, save = async () => {}, only = () => true, parallel = 1 }) {
+	const scope = job.items.filter(only);
+	const total = scope.length;
+	const finished = () => scope.filter(item => item.status !== 'pending').length;
+	const queue = scope.filter(item => item.status === 'pending');
 	let sinceSave = 0;
-	try {
-		for (const item of job.items) {
-			if (item.status !== 'pending') continue;
-			if (shouldStop()) break;
+	let failure = null;
+	const worker = async () => {
+		while (queue.length && !failure && !shouldStop()) {
+			const item = queue.shift();
 			let outcome = null;
-			for (const query of queriesFor(item)) {
-				const attempt = matchEntry(item, await search(query));
-				// Tra due ricerche senza un risultato certo si tengono i candidati della prima che ne ha.
-				if (attempt.status === 'matched' || !outcome?.candidates?.length) outcome = attempt;
-				if (outcome.status === 'matched') break;
-				await wait(delayMs);
+			try {
+				for (const query of queriesFor(item)) {
+					const attempt = matchEntry(item, await search(query));
+					// Tra due ricerche senza un risultato certo si tengono i candidati della prima che ne ha.
+					if (attempt.status === 'matched' || !outcome?.candidates?.length) outcome = attempt;
+					if (outcome.status === 'matched') break;
+					await wait(delayMs);
+				}
+			} catch (error) {
+				// La voce resta da abbinare; gli altri che lavorano si fermano dopo la loro.
+				failure ||= error;
+				return;
 			}
 			Object.assign(item, outcome);
+			if (item.status === 'doubt') item.wasDoubt = true;
 			if (item.status === 'matched') markDuplicate(job, item, watchlistIds);
 			onProgress({ done: finished(), total });
 			sinceSave += 1;
@@ -286,10 +313,14 @@ export async function runMatching(job, { search, wait, delayMs = 500, watchlistI
 			}
 			await wait(delayMs);
 		}
+	};
+	try {
+		await Promise.all(Array.from({ length: Math.max(1, parallel) }, worker));
 	} finally {
 		// Anche quando la rete si interrompe: quello già abbinato resta.
 		await save(job);
 	}
+	if (failure) throw failure;
 	return job;
 }
 

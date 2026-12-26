@@ -32,6 +32,8 @@ const iconMap = Object.freeze({
 	inventory_2: 'inventory_2',
 	light_mode: 'light_mode',
 	link: 'link',
+	favorite: 'favorite',
+	open_in_new: 'open_in_new',
 	more_vert: 'more_vert',
 	movie: 'movie',
 	notifications_active: 'notifications_active',

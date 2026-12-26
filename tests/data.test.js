@@ -55,16 +55,16 @@ test('searches IMDb suggestions and keeps only titles', async () => {
 	assert.equal(imdbSearchUrl('  Alien  Romulus '), 'https://v2.sg.media-imdb.com/suggestion/a/alien%20romulus.json');
 	assert.equal(imdbSearchUrl('È stata la mano di Dio'), 'https://v2.sg.media-imdb.com/suggestion/x/%C3%A8%20stata%20la%20mano%20di%20dio.json');
 	const payload = { d: [
-		{ id: 'tt0078748', l: 'Alien', y: 1979, qid: 'movie', s: 'Sigourney Weaver, Tom Skerritt', i: { imageUrl: 'https://m.media-amazon.com/images/M/x._V1_.jpg' } },
+		{ id: 'tt0078748', l: 'Alien', y: 1979, qid: 'movie', rank: 512, s: 'Sigourney Weaver, Tom Skerritt', i: { imageUrl: 'https://m.media-amazon.com/images/M/x._V1_.jpg' } },
 		{ id: 'tt13623632', l: 'Alien: Earth', y: 2025, qid: 'tvSeries', s: 'Sydney Chandler' },
 		{ id: 'in0000265', l: 'Alien', s: 'Franchise' },
 		{ id: 'nm0000244', l: 'Sigourney Weaver' },
 		{ id: 'tt1', l: 'Insicuro', i: { imageUrl: 'http://esempio.it/a.jpg' } }
 	] };
 	assert.deepEqual(parseImdbResults(payload), [
-		{ id: 'tt0078748', title: 'Alien', year: '1979', type: 'movie', poster: 'https://m.media-amazon.com/images/M/x._V1_.jpg', stars: 'Sigourney Weaver, Tom Skerritt' },
-		{ id: 'tt13623632', title: 'Alien: Earth', year: '2025', type: 'series', poster: '', stars: 'Sydney Chandler' },
-		{ id: 'tt1', title: 'Insicuro', year: '', type: '', poster: '', stars: '' }
+		{ id: 'tt0078748', title: 'Alien', year: '1979', type: 'movie', poster: 'https://m.media-amazon.com/images/M/x._V1_.jpg', stars: 'Sigourney Weaver, Tom Skerritt', kind: 'movie', rank: 512 },
+		{ id: 'tt13623632', title: 'Alien: Earth', year: '2025', type: 'series', poster: '', stars: 'Sydney Chandler', kind: 'tvSeries', rank: null },
+		{ id: 'tt1', title: 'Insicuro', year: '', type: '', poster: '', stars: '', kind: '', rank: null }
 	]);
 	const calls = [];
 	const ok = await searchImdb('alien', { fetchImpl: async url => { calls.push(url); return { ok: true, json: async () => payload }; } });

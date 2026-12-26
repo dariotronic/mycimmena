@@ -13,8 +13,11 @@ export function imdbSearchUrl(query) {
 	return `${IMDB_SUGGESTION_URL}/${first}/${encodeURIComponent(cleaned)}.json`;
 }
 
-// Un risultato IMDb ({ id, l, y, qid, s, i: { imageUrl } }) nel formato dei titoli dell'app.
-// Restano fuori persone, franchise e pagine (id che non iniziano con "tt").
+// Un risultato IMDb ({ id, l, y, qid, s, rank, i: { imageUrl } }) nel formato dei titoli dell'app.
+// Restano fuori persone, franchise e pagine (id che non iniziano con "tt"). `kind`: il tipo come lo scrive IMDb
+// ('movie' è un film vero; 'video', 'short', 'tvMovie'…), `rank`: la posizione nella classifica di popolarità di IMDb
+// (1 = il più cercato; null se IMDb non la dà). Servono a scegliere tra titoli uguali (watchlist-import.js, matchEntry);
+// nel catalogo non si salvano (store.js, normalizeMovie).
 export function parseImdbResults(payload) {
 	return (Array.isArray(payload?.d) ? payload.d : [])
 		.filter(item => /^tt[0-9]{1,20}$/.test(item?.id || '') && item.l)
@@ -25,7 +28,9 @@ export function parseImdbResults(payload) {
 			year: item.y ? String(item.y) : '',
 			type: contentType(item),
 			poster: /^https:\/\//.test(item.i?.imageUrl || '') ? item.i.imageUrl : '',
-			stars: item.s ? String(item.s) : ''
+			stars: item.s ? String(item.s) : '',
+			kind: item.qid ? String(item.qid) : '',
+			rank: Number.isFinite(Number(item.rank)) && Number(item.rank) > 0 ? Number(item.rank) : null
 		}));
 }
 

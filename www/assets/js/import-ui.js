@@ -5,6 +5,8 @@
 // Dalle Impostazioni si parte come nel benvenuto: prima da dove (`source`), con i passaggi solo per quel servizio, poi
 // tutti i file insieme; dopo la watchlist, diario e voti (gli stessi file, o per IMDb come scaricare i voti).
 // Si può chiudere a metà: il lavoro resta salvato (con il suo kind) e alla riapertura si riprende.
+// Da Letterboxd (kind 'letterboxd', letterboxd-import.js) lo zip intero, a passi: cosa c'è nel file e cosa portare,
+// ricerca su IMDb, i dubbi (con "Vedi su Letterboxd"), i film con il cuore, le date, il riepilogo.
 import { escapeHtml, formatDate, movieName } from './domain.js';
 import { searchImdb } from './imdb.js';
 import { hydrateIcons, icon } from './icons.js';
@@ -12,6 +14,8 @@ import { showErrorToast, showToast } from './toasts.js';
 import { createJob, IMPORT_SOURCES, jobSummary, moviesToImport, readWatchlistFiles, resolveDoubt, runMatching, sortImportFiles } from './watchlist-import.js';
 import { createBackgroundTask } from './background-task.js';
 import { BUSY_DAY, busyDays, markedCount, readHistoryFiles, undatedCount, viewingCount, viewingsToImport } from './history-import.js';
+import { createLetterboxdJob, diaryView, exportCounts, letterboxdPlan, letterboxdSteps, likedItems, likedOnly, nextStep, previousStep, readLetterboxdExport, searchCounts, wanted } from './letterboxd-import.js';
+import { openExternal } from './key-setup.js';
 import { t, tn } from './i18n.js';
 
 // Passaggi per scaricare diario e voti.
@@ -248,9 +252,231 @@ function seriesNote(job, matched) {
 	return `<div class="import-callout">${icon('info')}<p><strong>${tn(series, 'Di una serie entra solo il voto', 'Di {count} serie entra solo il voto')}</strong>: ${t('IMDb non dice quali episodi hai visto. Nel diario c’è il voto alla serie; gli episodi li segni dalla sua scheda.')}</p></div>`;
 }
 
+// ——— Letterboxd, a passi (letterboxd-import.js) ———
+
+// In cima a ogni passo: la barra dei passi e "Passo 2 di 5".
+function stepHeader(job, step) {
+	const steps = letterboxdSteps(job);
+	const index = Math.max(0, steps.indexOf(step));
+	return `
+		<div class="import-steps">
+			<ol class="import-steps-bar" aria-hidden="true">${steps.map((id, at) => `<li${at < index ? ' class="done"' : at === index ? ' class="active"' : ''}></li>`).join('')}</ol>
+			<p class="import-step-label">${t('Passo {step} di {steps}', { step: index + 1, steps: steps.length })}</p>
+		</div>
+	`;
+}
+
+// I pulsanti in fondo: avanti, indietro (non dal primo passo) e annulla.
+function stepNav(step, { label = t('Avanti'), attribute = 'data-lb-next', disabled = false } = {}) {
+	return `
+		<div class="button-row import-nav">
+			<button class="button" type="button" ${attribute}${disabled ? ' disabled' : ''}>${escapeHtml(label)}</button>
+			${step !== 'found' ? `<button class="button secondary" type="button" data-lb-back>${t('Indietro')}</button>` : ''}
+			<button class="text-button" type="button" data-import-discard>${t('Annulla l’importazione')}</button>
+		</div>
+	`;
+}
+
+// Una riga con l'icona nel riquadro, il titolo e i dettagli; con `part`, l'interruttore per portarla o no.
+function partRow({ part = '', iconName, title, detail = '', checked = false }) {
+	const tag = part ? 'label' : 'div';
+	return `
+		<li class="import-day">
+			<${tag} class="import-day-head${part ? '' : ' is-static'}">
+				<span class="import-day-tile import-day-tile-icon" aria-hidden="true">${icon(iconName)}</span>
+				<span class="import-day-copy"><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</span>
+				${part ? `<input class="import-switch" type="checkbox" role="switch" aria-label="${escapeHtml(title)}" data-lb-part="${part}"${checked ? ' checked' : ''}>` : ''}
+			</${tag}>
+		</li>
+	`;
+}
+
+// 1. Cosa c'è nel file, con un interruttore per parte.
+function letterboxdFound(job, error) {
+	const counts = exportCounts(job);
+	const { total, pending } = searchCounts(job);
+	const diary = [
+		tn(counts.films, '{count} film visto', '{count} film visti'),
+		counts.viewings > counts.films ? tn(counts.viewings, '{count} visione', '{count} visioni') : '',
+		counts.ratings ? tn(counts.ratings, '{count} voto', '{count} voti') : '',
+		counts.notes ? tn(counts.notes, '{count} con una nota', '{count} con una nota') : ''
+	].filter(Boolean).join(' · ');
+	const rows = [
+		counts.watchlist ? partRow({ part: 'watchlist', iconName: 'movie', title: t('Watchlist'), detail: tn(counts.watchlist, '{count} film da vedere@uno', '{count} film da vedere'), checked: job.parts.watchlist }) : '',
+		counts.films ? partRow({ part: 'diary', iconName: 'inventory_2', title: t('Diario e voti'), detail: diary, checked: job.parts.diary }) : '',
+		counts.likes ? partRow({ part: 'likes', iconName: 'favorite', title: t('Cuori'), detail: tn(counts.likes, '{count} film con il cuore che non è tra i visti: scegli tu dove va', '{count} film con il cuore che non sono tra i visti: scegli tu dove vanno'), checked: job.parts.likes }) : ''
+	].join('');
+	return `
+		<h3 class="import-step-title">${t('Ecco cosa c’è nel file')}</h3>
+		<p>${t('Scegli cosa portare in myCimmena.')}</p>
+		<ul class="import-days">${rows}</ul>
+		<p class="help-text">${t('Restano fuori il profilo, i commenti, le liste e quello che hai cancellato su Letterboxd.')}</p>
+		<div class="import-callout">
+			${icon('info')}
+			<p>${t('Nei file di Letterboxd non c’è l’id di IMDb: cerco ogni film su IMDb per titolo e anno. Se un titolo ha più risultati possibili, poi scegli tu.')}</p>
+		</div>
+		${error ? `<p class="status-message error" role="alert">${escapeHtml(error)}</p>` : ''}
+		${stepNav('found', {
+			label: !total ? t('Scegli almeno una parte') : pending ? tn(pending, 'Cerca {count} film su IMDb@uno', 'Cerca {count} film su IMDb') : t('Avanti'),
+			attribute: 'data-lb-start',
+			disabled: !total
+		})}
+	`;
+}
+
+// 2. La ricerca su IMDb, con l'avanzamento; interrotta, si riprende.
+function letterboxdSearch(job, { phase, progress, error }) {
+	const { total, pending } = searchCounts(job);
+	const done = progress?.done ?? total - pending;
+	const matching = phase === 'matching';
+	return `
+		<h3 class="import-step-title">${t('Ricerca su IMDb')}</h3>
+		<p>${t('Cerco ogni film su IMDb per titolo e anno, due alla volta.')}</p>
+		<div class="import-progress">
+			<progress max="${total}" value="${done}"></progress>
+			<p role="status">${escapeHtml(progressLabel({ done, total, secondsLeft: matching ? progress?.secondsLeft ?? null : null }))}</p>
+		</div>
+		${error ? `<p class="status-message error" role="alert">${escapeHtml(error)}</p>` : ''}
+		<div class="button-row">
+			${matching
+				? `<button class="button secondary" type="button" data-import-stop>${t('Interrompi')}</button><p class="help-text">${t('Tieni lo schermo acceso finché non ha finito: con lo schermo spento il telefono mette in pausa l’abbinamento. Finché resti qui lo schermo non si spegne da solo; puoi anche usare altre app, e a che punto è lo dice la notifica. Se lo interrompi, quello già abbinato resta e riprendi quando vuoi.')}</p>`
+				: `<button class="button" type="button" data-import-resume>${t('Riprendi l’abbinamento')}</button><button class="button secondary" type="button" data-lb-back>${t('Indietro')}</button><button class="text-button" type="button" data-import-discard>${t('Annulla l’importazione')}</button>`}
+		</div>
+	`;
+}
+
+const posterThumb = (movie, className) => (movie?.poster
+	? `<img class="${className}" src="${escapeHtml(movie.poster.replace(/\._V1_.*\.jpg$/, '._V1_SX120.jpg'))}" alt="" loading="lazy">`
+	: `<span class="${className} is-empty" aria-hidden="true"></span>`);
+
+// Un titolo dubbio: i candidati, oppure la scelta fatta con "Cambia". Il link porta alla pagina del film su
+// Letterboxd, dove c'è il regista.
+function letterboxdDoubt(item) {
+	const link = item.url ? `<button class="import-link" type="button" data-lb-open="${escapeHtml(item.url)}">${t('Vedi su Letterboxd')}${icon('open_in_new')}</button>` : '';
+	const head = `<div class="import-doubt-head"><p><strong>${escapeHtml(item.title)}</strong>${item.year ? ` (${escapeHtml(item.year)})` : ''}</p>${link}</div>`;
+	if (item.status === 'doubt') {
+		return `
+			<li class="import-doubt">
+				${head}
+				${item.candidates.length ? `<div class="import-candidates">${item.candidates.map(candidate => candidateButton(item, candidate)).join('')}</div>` : `<p class="help-text">${t('Nessun risultato su IMDb: potrai cercarlo a mano.')}</p>`}
+				<button class="text-button" type="button" data-import-pick="${escapeHtml(item.key)}" data-movie-id="">${t('Salta')}</button>
+			</li>
+		`;
+	}
+	const chosen = item.status === 'matched'
+		? `<span class="import-candidate is-chosen">${posterThumb(item.movie, 'import-candidate-poster')}<span><strong>${escapeHtml(movieName(item.movie))}</strong>${item.movie.stars ? `<small>${escapeHtml(item.movie.stars)}</small>` : ''}</span>${icon('check')}</span>`
+		: `<span class="import-doubt-skipped">${t('Saltato: resta fuori')}</span>`;
+	return `
+		<li class="import-doubt is-resolved">
+			${head}
+			<div class="import-doubt-choice">${chosen}<button class="text-button" type="button" data-lb-change="${escapeHtml(item.key)}">${t('Cambia')}</button></div>
+		</li>
+	`;
+}
+
+// 3. I dubbi: tutti quelli trovati dalla ricerca, anche quando sono già risolti (si possono cambiare).
+function letterboxdDoubts(job) {
+	const items = job.items.filter(item => wanted(job, item) && item.wasDoubt);
+	const open = items.filter(item => item.status === 'doubt').length;
+	return `
+		<h3 class="import-step-title">${t('Da controllare')}</h3>
+		<p>${tn(items.length, 'Per questo film IMDb ha più risultati possibili, o nessuno: scegli quello giusto. Nel dubbio guardalo su Letterboxd, dove c’è il regista.', 'Per questi film IMDb ha più risultati possibili, o nessuno: scegli quelli giusti. Nel dubbio guardali su Letterboxd, dove c’è il regista.')}</p>
+		<ul class="import-doubt-list">${items.map(letterboxdDoubt).join('')}</ul>
+		${open ? `<p class="help-text">${tn(open, 'Ne manca {count}: se non scegli, resta fuori.', 'Ne mancano {count}: quelli che non scegli restano fuori.')}</p>` : ''}
+		${stepNav('doubts')}
+	`;
+}
+
+// 4. I film con il cuore che non sono tra i visti: uno per uno, nella watchlist o nel diario.
+function letterboxdLike(item) {
+	const option = (choice, iconName, label) => `<button class="pill-switch-option${item.choice === choice ? ' active' : ''}" type="button" aria-pressed="${item.choice === choice}" data-lb-like="${escapeHtml(item.key)}" data-choice="${choice}">${icon(iconName)}${escapeHtml(label)}</button>`;
+	const state = item.choice === 'watchlist' ? t('Va nella watchlist') : item.choice === 'diary' ? t('Va nel diario, visto senza data') : t('Resta fuori');
+	return `
+		<li class="import-like${item.choice ? ` is-${item.choice}` : ''}">
+			${posterThumb(item.movie, 'import-like-poster')}
+			<div class="import-like-copy">
+				<strong>${escapeHtml(movieName(item.movie))}</strong>
+				<small>${escapeHtml(state)}</small>
+			</div>
+			<div class="pill-switch import-like-switch" role="group" aria-label="${escapeHtml(t('Dove va {title}', { title: movieName(item.movie) }))}">
+				${option('watchlist', 'movie', t('Watchlist'))}${option('diary', 'inventory_2', t('Diario'))}
+			</div>
+		</li>
+	`;
+}
+
+function letterboxdLikes(job) {
+	const items = likedItems(job);
+	return `
+		<h3 class="import-step-title">${t('I cuori')}</h3>
+		<p>${tn(items.length, 'Questo film ha il cuore su Letterboxd, ma non l’hai segnato come visto: dove lo metto?', 'Questi film hanno il cuore su Letterboxd, ma non li hai segnati come visti: dove li metto?')}</p>
+		${items.length > 1 ? `
+			<div class="import-days-all">
+				<button class="import-chip" type="button" data-lb-likes-all="watchlist">${t('Tutti nella watchlist')}</button>
+				<button class="import-chip" type="button" data-lb-likes-all="diary">${t('Tutti nel diario')}</button>
+			</div>
+		` : ''}
+		<ul class="import-likes">${items.map(letterboxdLike).join('')}</ul>
+		<p class="help-text">${t('Nel diario entrano come visti senza data. Tocca di nuovo la scelta per lasciare fuori un film.')}</p>
+		${stepNav('likes')}
+	`;
+}
+
+// 6. Il riepilogo: cosa entra, cosa resta fuori, e i titoli trovati con il nome che hanno su Letterboxd.
+function letterboxdSummary(job, watchlistIds) {
+	const plan = letterboxdPlan(job, { watchlistIds });
+	const rows = [];
+	if (job.parts.watchlist || plan.fromLikes) {
+		rows.push(partRow({
+			iconName: 'movie',
+			title: tn(plan.watchlist.length, '{count} titolo nella watchlist', '{count} titoli nella watchlist'),
+			detail: [plan.fromLikes ? tn(plan.fromLikes, '{count} dai cuori', '{count} dai cuori') : '', plan.already ? tn(plan.already, '{count} c’era già', '{count} c’erano già') : ''].filter(Boolean).join(' · ')
+		}));
+	}
+	if (job.parts.diary || plan.likedSeen) {
+		rows.push(partRow({
+			iconName: 'inventory_2',
+			title: tn(plan.viewingCount, '{count} visione nel diario', '{count} visioni nel diario'),
+			detail: [plan.undated ? tn(plan.undated, '{count} senza data', '{count} senza data') : plan.viewingCount ? t('tutte con la data') : '', plan.likedSeen ? tn(plan.likedSeen, '{count} dai cuori', '{count} dai cuori') : ''].filter(Boolean).join(' · ')
+		}));
+	}
+	if (plan.left) rows.push(partRow({ iconName: 'remove', title: tn(plan.left, '{count} film resta fuori', '{count} film restano fuori'), detail: t('Non trovati su IMDb, saltati o senza una scelta') }));
+	// I titoli che entrano: non i cuori lasciati fuori.
+	const found = job.items.filter(item => item.status === 'matched' && wanted(job, item) && !(likedOnly(item) && !item.choice));
+	const nothing = !plan.watchlist.length && !plan.viewingCount;
+	return `
+		<h3 class="import-step-title">${t('Riepilogo')}</h3>
+		<p>${nothing ? t('Con le scelte fatte non entra niente: torna indietro per cambiarle.') : t('Ecco cosa entra in myCimmena. Le visioni già nel diario si saltano.')}</p>
+		<ul class="import-days">${rows.join('')}</ul>
+		${found.length ? `
+			<details class="import-found">
+				<summary><span>${t('Titoli trovati')} (${found.length})</span>${icon('expand_more')}</summary>
+				<ul>${found.map(item => `<li>${escapeHtml(movieName(item.movie))}${movieName(item.movie) !== movieName(item) ? ` <small>· ${t('su Letterboxd {title}', { title: escapeHtml(movieName(item)) })}</small>` : ''}</li>`).join('')}</ul>
+			</details>
+		` : ''}
+		${stepNav('summary', { label: t('Importa'), attribute: 'data-import-commit', disabled: nothing })}
+	`;
+}
+
+// Il passo del lavoro di Letterboxd. `watchlistIds`: i titoli già nella tua watchlist, per il riepilogo.
+function renderLetterboxd({ job, phase, progress, error, watchlistIds }) {
+	const steps = letterboxdSteps(job);
+	const step = phase === 'matching' ? 'search' : steps.includes(job.step) ? job.step : 'summary';
+	const views = {
+		found: () => letterboxdFound(job, error),
+		search: () => letterboxdSearch(job, { phase, progress, error }),
+		doubts: () => letterboxdDoubts(job),
+		likes: () => letterboxdLikes(job),
+		dates: () => `${renderDateChoices(diaryView(job))}${stepNav('dates')}`,
+		summary: () => letterboxdSummary(job, watchlistIds)
+	};
+	return `${stepHeader(job, step)}${views[step]()}`;
+}
+
 // `source`: il servizio scelto nelle Impostazioni (i passaggi solo per quello). `skipToDiary`: tra i file scelti ci sono
 // anche diario e voti, e dal riepilogo della watchlist si può saltare a quelli.
-export function renderImportBody({ job, phase, progress = null, error = '', kind = 'watchlist', offer = null, source = '', skipToDiary = false }) {
+export function renderImportBody({ job, phase, progress = null, error = '', kind = 'watchlist', offer = null, source = '', skipToDiary = false, watchlistIds = new Set() }) {
+	if (job?.kind === 'letterboxd') return renderLetterboxd({ job, phase, progress, error, watchlistIds });
 	if (!job && offer) return renderOffer(offer);
 	if (!job && IMPORT_SOURCES[source]) {
 		return `
@@ -357,25 +583,39 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	// Il servizio scelto nelle Impostazioni ('letterboxd' o 'imdb'), per i passaggi e il titolo della finestra.
 	let source = '';
 
-	// Per il diario i titoli già nella watchlist non sono doppioni: contano le visioni.
-	const watchlistIds = () => (kind === 'diary' ? new Set() : new Set((getData().movies || []).map(movie => movie.id)));
+	// Per il diario i titoli già nella watchlist non sono doppioni: contano le visioni. Da Letterboxd neanche durante la
+	// ricerca (un film visto può essere nella tua watchlist): quelli della watchlist si contano nel riepilogo.
+	const watchlistMovieIds = () => new Set((getData().movies || []).map(movie => movie.id));
+	const watchlistIds = () => (kind === 'watchlist' ? watchlistMovieIds() : new Set());
 	const title = document.getElementById('import-title');
+	const letterboxd = () => job?.kind === 'letterboxd';
+	// Le voci che contano per l'abbinamento: da Letterboxd solo quelle delle parti scelte.
+	const scope = () => (letterboxd() ? { ...job, items: job.items.filter(item => wanted(job, item)) } : job);
 
 	function draw() {
 		const choosing = !job && !offer && IMPORT_SOURCES[source];
-		title.textContent = choosing ? t('Importa da {source}', { source: IMPORT_SOURCES[source] }) : kind === 'diary' ? t('Importa diario e voti') : t('Importa watchlist');
+		title.textContent = choosing ? t('Importa da {source}', { source: IMPORT_SOURCES[source] }) : letterboxd() ? t('Importa da {source}', { source: 'Letterboxd' }) : kind === 'diary' ? t('Importa diario e voti') : t('Importa watchlist');
 		const skipToDiary = offerRest && kind === 'watchlist' && aside.length > 0;
-		body.innerHTML = renderImportBody({ job, phase, progress, error, kind, offer, source, skipToDiary });
+		body.innerHTML = renderImportBody({ job, phase, progress, error, kind, offer, source, skipToDiary, watchlistIds: watchlistMovieIds() });
 		hydrateIcons(body);
 	}
 
+	// Da un passo all'altro (Letterboxd): si salva, e la finestra torna in cima.
+	async function goToStep(step) {
+		job.step = step;
+		await store.saveImportJob(job);
+		draw();
+		const scroller = body.closest('.dialog-scroll');
+		if (scroller) scroller.scrollTop = 0;
+	}
+
 	// afterImport: per l'onboarding, che passa al passaggio successivo quando l'importazione è finita; riceve quanto è
-	// arrivato: { kind: 'watchlist', count } oppure { kind: 'diary', added, skipped }. Si aspetta prima di chiudere la
+	// arrivato: { kind: 'watchlist', count }, { kind: 'diary', added, skipped } o { kind: 'letterboxd', watchlist, diary }. Si aspetta prima di chiudere la
 	// finestra, così sotto c'è già il passaggio nuovo (senza, per un attimo si rivedeva quello vecchio).
 	// Un'importazione lasciata a metà si riprende, qualunque sia il suo tipo. Con `files` (già scelti, dall'onboarding)
 	// si parte subito con quelli; `offerRest: false` se dei file per l'altra importazione si occupa chi chiama.
 	// `source` (dalle Impostazioni): si parte dai passaggi per quel servizio, e i file scelti vanno prima nella watchlist.
-	async function open({ afterImport = () => {}, kind: wanted = 'watchlist', file = null, files = file ? [file] : [], offerRest: rest = true, source: from = '' } = {}) {
+	async function open({ afterImport = () => {}, kind: wantedKind = 'watchlist', file = null, files = file ? [file] : [], offerRest: rest = true, source: from = '' } = {}) {
 		onDone = afterImport;
 		offerRest = rest;
 		error = '';
@@ -384,9 +624,9 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		// File già scelti: si leggono prima di aprire la finestra, che si apre già sull'abbinamento (o sul riepilogo).
 		// Prima mostrava per un attimo la scelta del file, con le istruzioni di Letterboxd e IMDb.
 		if (files.length && phase !== 'matching') {
-			kind = wanted;
-			// Da IMDb non c'è niente da abbinare: la finestra si apre sul riepilogo.
-			const toMatch = await prepare(files) && jobSummary(job).pending > 0;
+			kind = wantedKind;
+			// Da IMDb non c'è niente da abbinare: la finestra si apre sul riepilogo. Da Letterboxd sul primo passo.
+			const toMatch = await prepare(files) && !letterboxd() && jobSummary(job).pending > 0;
 			if (toMatch) phase = 'matching';
 			draw();
 			if (!dialog.open) dialog.showModal();
@@ -394,7 +634,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 			return;
 		}
 		if (phase !== 'matching') job = await store.getImportJob();
-		kind = job?.kind || wanted;
+		kind = job?.kind || wantedKind;
 		draw();
 		if (!dialog.open) dialog.showModal();
 	}
@@ -407,8 +647,8 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		// Il passo si misura da quando si (ri)parte: dal primo titolo abbinato, il tempo medio per titolo.
 		let pace = null;
 		// Nell'app un servizio Android tiene sveglia la pagina con il telefono bloccato, con la notifica dell'avanzamento.
-		const task = createBackgroundTask({ title: kind === 'diary' ? t('Importo diario e voti') : t('Importo la watchlist') });
-		const before = jobSummary(job);
+		const task = createBackgroundTask({ title: letterboxd() ? t('Importo da Letterboxd') : kind === 'diary' ? t('Importo diario e voti') : t('Importo la watchlist') });
+		const before = jobSummary(scope());
 		await task.start(progressLabel({ done: before.total - before.pending, total: before.total }), before.total - before.pending, before.total);
 		try {
 			await runMatching(job, {
@@ -416,6 +656,8 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 				wait,
 				watchlistIds: watchlistIds(),
 				shouldStop: () => stopRequested,
+				// Da Letterboxd due ricerche alla volta, solo per le parti scelte.
+				...(letterboxd() ? { only: item => wanted(job, item), parallel: 2 } : {}),
 				onProgress: value => {
 					const now = Date.now();
 					if (!pace) pace = { at: now, done: value.done };
@@ -431,21 +673,29 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 				},
 				save: value => store.saveImportJob(value)
 			});
+			// Ricerca finita: da Letterboxd si passa da soli al passo dopo.
+			if (letterboxd() && !searchCounts(job).pending) {
+				job.step = nextStep(job, 'search');
+				await store.saveImportJob(job);
+			}
 		} catch (problem) {
 			error = `${problem.message} ${t('Quello già abbinato resta: riprendi quando vuoi.')}`;
 		} finally {
 			phase = 'idle';
 			progress = null;
 			// Finito mentre l'app non era sullo schermo: resta una notifica che lo dice.
-			const after = jobSummary(job);
+			const after = jobSummary(scope());
 			const away = globalThis.document?.visibilityState === 'hidden';
 			await task.stop(!away ? '' : error
 				? t('L’abbinamento si è interrotto: apri myCimmena per riprenderlo.')
 				: t('Abbinamento finito: {found}{doubts}. Apri myCimmena per salvare.', { found: tn(after.matched, '{count} trovato', '{count} trovati'), doubts: after.doubts ? t(', {count} da controllare', { count: after.doubts }) : '' }));
 		}
 		await refresh();
-		if (dialog.open) draw();
-		else if (!jobSummary(job).pending) showToast('importMatched');
+		if (dialog.open) {
+			draw();
+			const scroller = body.closest('.dialog-scroll');
+			if (scroller && letterboxd()) scroller.scrollTop = 0;
+		} else if (!jobSummary(scope()).pending) showToast('importMatched');
 	}
 
 	// I titoli già visti nei file del diario scelti insieme alla watchlist: nella watchlist non vanno.
@@ -460,7 +710,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	// I file scelti si smistano: quelli per l'importazione aperta si importano, gli altri si propongono alla fine. Se
 	// sono tutti per l'altra (il file dei voti scelto da "Importa watchlist"), si importano per quella.
 	async function chooseFiles(files) {
-		if (await prepare(files) && jobSummary(job).pending) await match();
+		if (await prepare(files) && !letterboxd() && jobSummary(job).pending) await match();
 		else draw();
 	}
 
@@ -469,6 +719,15 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		error = '';
 		offer = null;
 		try {
+			// Lo zip di Letterboxd (o i suoi CSV): un lavoro solo, a passi, con tutto quello che c'è.
+			const fromLetterboxd = await readLetterboxdExport(files);
+			if (fromLetterboxd) {
+				kind = 'letterboxd';
+				aside = [];
+				job = createLetterboxdJob(fromLetterboxd, { fileName: files.map(file => file.name || '').filter(Boolean).join(', ') });
+				await store.saveImportJob(job);
+				return true;
+			}
 			const sorted = await sortImportFiles(files);
 			const other = kind === 'diary' ? 'watchlist' : 'diary';
 			if (!sorted[kind].length && sorted[other].length) kind = other;
@@ -505,7 +764,24 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		if (getData().settings?.importedTitles === 'imdb') await store.setImportedTitles('imdb');
 	};
 
+	// Da Letterboxd, tutto insieme: la watchlist, poi le visioni.
+	async function commitLetterboxd() {
+		const plan = letterboxdPlan(job, { watchlistIds: watchlistMovieIds() });
+		const added = plan.watchlist.length ? await store.addToWatchlist(plan.watchlist) : [];
+		const result = plan.viewings.length ? await store.importViewings(plan.viewings) : { added: 0, skipped: 0 };
+		await keepTitlesUniform();
+		const ids = [...new Set([...added, ...plan.viewings.map(item => item.movie.id)])];
+		await store.clearImportJob();
+		job = null;
+		await refresh();
+		showToast('letterboxdImported', { watchlist: added.length, diary: result.added });
+		onImported(ids);
+		await Promise.resolve(onDone({ kind: 'letterboxd', watchlist: added.length, diary: result.added })).catch(showErrorToast);
+		dialog.close();
+	}
+
 	async function commit() {
+		if (letterboxd()) return void await commitLetterboxd();
 		if (job.kind === 'diary') {
 			const result = await store.importViewings(viewingsToImport(job));
 			await keepTitlesUniform();
@@ -533,10 +809,11 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	}
 
 	// Dopo una scelta cambiano solo la barra e la riga che dice cosa succede (i titoli aperti restano aperti).
+	const datesJob = () => (letterboxd() ? diaryView(job) : job);
 	function showDatesStatus() {
 		const status = body.querySelector('[data-import-dates-status]');
-		if (status) status.textContent = datesStatus(job);
-		const { dated, undated } = datesCounts(job);
+		if (status) status.textContent = datesStatus(datesJob());
+		const { dated, undated } = datesCounts(datesJob());
 		const bar = body.querySelector('[data-import-dates-bar]');
 		if (bar) bar.style.width = `${dated + undated ? Math.round((dated / (dated + undated)) * 1000) / 10 : 0}%`;
 		const datedText = body.querySelector('[data-import-dated]');
@@ -547,6 +824,11 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 
 	async function discard() {
 		if (!(await askConfirmation(t('L’importazione verrà annullata e i titoli abbinati finora andranno persi. Continuare?')))) return;
+		// Da Letterboxd si torna alla scelta del file di Letterboxd.
+		if (letterboxd()) {
+			source = 'letterboxd';
+			kind = 'watchlist';
+		}
 		await store.clearImportJob();
 		job = null;
 		await refresh();
@@ -580,13 +862,14 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 			const days = event.target.closest('[data-import-days]');
 			if (days && job) {
 				const keep = days.dataset.importDays === 'all';
-				job.keepDays = Object.fromEntries(busyDays(job).map(day => [day.date, keep]));
+				job.keepDays = Object.fromEntries(busyDays(datesJob()).map(day => [day.date, keep]));
 				job.keepOtherDays = keep;
 				body.querySelectorAll('[data-import-keep-day], [data-import-keep-other]').forEach(input => { input.checked = keep; });
 				await store.saveImportJob(job);
 				return void showDatesStatus();
 			}
 			if (event.target.closest('[data-import-resume]')) return void await match();
+			if (letterboxd() && await letterboxdClick(event)) return;
 			if (event.target.closest('[data-import-discard]')) return void await discard();
 			if (event.target.closest('[data-import-commit]')) return void await commit();
 			const pick = event.target.closest('[data-import-pick]');
@@ -599,7 +882,58 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 			showErrorToast(problem);
 		}
 	});
+	// I pulsanti dei passi di Letterboxd; true se il tocco era per uno di loro.
+	async function letterboxdClick(event) {
+		if (event.target.closest('[data-lb-start]')) {
+			if (searchCounts(job).pending) {
+				job.step = 'search';
+				await store.saveImportJob(job);
+				await match();
+			} else await goToStep(nextStep(job, 'search'));
+			return true;
+		}
+		const move = event.target.closest('[data-lb-next], [data-lb-back]');
+		if (move) {
+			await goToStep(move.matches('[data-lb-next]') ? nextStep(job) : previousStep(job));
+			return true;
+		}
+		const link = event.target.closest('[data-lb-open]');
+		if (link) {
+			if (/^https:\/\/(boxd\.it|letterboxd\.com)\//.test(link.dataset.lbOpen)) await openExternal(link.dataset.lbOpen);
+			return true;
+		}
+		const change = event.target.closest('[data-lb-change]');
+		const like = event.target.closest('[data-lb-like]');
+		const all = event.target.closest('[data-lb-likes-all]');
+		if (!change && !like && !all) return false;
+		if (change) {
+			const item = job.items.find(entry => entry.key === change.dataset.lbChange);
+			if (item) item.status = 'doubt';
+		}
+		// Toccare di nuovo la scelta fatta la toglie: il film resta fuori.
+		if (like) {
+			const item = job.items.find(entry => entry.key === like.dataset.lbLike);
+			if (item) item.choice = item.choice === like.dataset.choice ? null : like.dataset.choice;
+		}
+		if (all) for (const item of likedItems(job)) item.choice = all.dataset.lbLikesAll;
+		await store.saveImportJob(job);
+		draw();
+		// Il fuoco resta sul pulsante toccato (ridisegnato).
+		const again = like ? `[data-lb-like="${like.dataset.lbLike}"][data-choice="${like.dataset.choice}"]` : change ? `[data-lb-change="${change.dataset.lbChange}"], [data-import-pick="${change.dataset.lbChange}"]` : '';
+		if (again) body.querySelector(again)?.focus({ preventScroll: true });
+		return true;
+	}
+
 	body.addEventListener('change', async event => {
+		// Le parti da portare (Letterboxd, primo passo): cambia quanti film cercare.
+		const part = event.target.closest('[data-lb-part]');
+		if (part && letterboxd()) {
+			job.parts = { ...job.parts, [part.dataset.lbPart]: part.checked };
+			await store.saveImportJob(job);
+			draw();
+			body.querySelector(`[data-lb-part="${part.dataset.lbPart}"]`)?.focus({ preventScroll: true });
+			return;
+		}
 		// Le spunte delle date: si salvano e cambia solo la riga che dice cosa succede (i titoli aperti restano aperti).
 		const day = event.target.closest('[data-import-keep-day]');
 		const other = event.target.closest('[data-import-keep-other]');

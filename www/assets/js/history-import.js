@@ -7,7 +7,8 @@
 // - ratings.csv  il voto per film (Date = quando l'hai dato): finisce sulla visione più recente senza voto,
 //                o diventa una visione se il film non è nel diario
 // - watched.csv  i film segnati come visti senza diario: una visione con la data in cui li hai segnati
-// Le stelle diventano spipe raddoppiandole (3,5 stelle → 7 spipe).
+// Le stelle diventano spipe raddoppiandole (3,5 stelle → 7 spipe). I tag del diario finiscono in fondo alla nota come
+// hashtag (#visto-al-cinema). Lo zip intero, con watchlist e cuori, lo legge letterboxd-import.js.
 //
 // IMDb (i nomi dei file sono a caso: si riconoscono dalle colonne, watchlist-import.js imdbFileKind):
 // - il file dei voti ("Your Ratings" → ⋯ → Export): Const, Your Rating (1–10), Date Rated, Title, Title Type, Year…
@@ -47,44 +48,91 @@ export function reviewToHtml(text) {
 	return value.split(/\n{2,}/).map(paragraph => `<p>${escape(paragraph).replace(/\n/g, '<br>')}</p>`).join('');
 }
 
-// Dai file di Letterboxd (per nome: diary, reviews, ratings, watched) alle voci da abbinare, una per film,
-// ciascuna con le sue visioni.
-export function letterboxdHistory(files) {
+// I tag di una visione ("visto al cinema, con Anna") come hashtag, alla maniera di Letterboxd: #visto-al-cinema #con-anna.
+export const tagsOf = value => String(value || '').split(',').map(tag => tag.trim()).filter(Boolean);
+export function tagsToHtml(tags) {
+	const escape = part => part.replace(/[&<>"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character]);
+	return tags.length ? `<p>${tags.map(tag => `#${escape(tag.replace(/\s+/g, '-'))}`).join(' ')}</p>` : '';
+}
+
+// Solo i link di Letterboxd: si aprono dalla finestra dell'importazione ("Vedi su Letterboxd").
+const LETTERBOXD_URL = /^https:\/\/(boxd\.it|letterboxd\.com)\/[^\s"<>]+$/;
+
+// Dai file di Letterboxd (per nome: watchlist, diary, reviews, ratings, watched, likes) ai film, uno per titolo e anno:
+// { key, title, year, url, inWatchlist, addedAt, liked, likedAt, viewings }. `url`: il link del film su Letterboxd
+// (quello di diario e recensioni porta alla visione, e vale solo se manca l'altro).
+export function letterboxdFilms(files) {
 	const films = new Map();
 	const film = row => {
-		const key = `${normalizeTitle(row.Name)}|${row.Year}`;
-		if (!films.has(key)) films.set(key, { imdbId: '', title: row.Name, year: String(row.Year || '').slice(0, 4), type: 'movie', addedAt: null, viewings: [] });
+		const year = String(row.Year || '').slice(0, 4);
+		const key = `${normalizeTitle(row.Name)}|${year}`;
+		if (!films.has(key)) films.set(key, { key, title: row.Name, year, url: '', filmUrl: false, inWatchlist: false, addedAt: null, liked: false, likedAt: null, viewings: [] });
 		return films.get(key);
+	};
+	const link = (entry, row, ofFilm) => {
+		const url = String(row['Letterboxd URI'] || '').trim();
+		if (!LETTERBOXD_URL.test(url) || (entry.filmUrl && !ofFilm) || (entry.url && !ofFilm)) return;
+		entry.url = url;
+		entry.filmUrl = ofFilm;
 	};
 	const dateOf = row => (DATE.test(row['Watched Date'] || '') ? row['Watched Date'] : DATE.test(row.Date || '') ? row.Date : null);
 	for (const row of files.diary || []) {
 		const date = dateOf(row);
-		if (row.Name && date) film(row).viewings.push({ date, rating: stars(row.Rating), notes: '' });
+		if (!row.Name || !date) continue;
+		const entry = film(row);
+		link(entry, row, false);
+		entry.viewings.push({ date, rating: stars(row.Rating), review: '', tags: tagsOf(row.Tags) });
 	}
 	for (const row of files.reviews || []) {
 		const date = dateOf(row);
 		if (!row.Name || !date) continue;
 		const entry = film(row);
-		const notes = reviewToHtml(row.Review);
-		const same = entry.viewings.find(viewing => viewing.date === date && !viewing.notes);
-		if (same) same.notes = notes;
-		else entry.viewings.push({ date, rating: stars(row.Rating), notes });
+		link(entry, row, false);
+		const same = entry.viewings.find(viewing => viewing.date === date && !viewing.review);
+		if (same) {
+			same.review = row.Review;
+			same.tags = [...new Set([...same.tags, ...tagsOf(row.Tags)])];
+		} else entry.viewings.push({ date, rating: stars(row.Rating), review: row.Review, tags: tagsOf(row.Tags) });
 	}
 	for (const row of files.ratings || []) {
 		const rating = stars(row.Rating);
 		if (!row.Name || rating === null) continue;
 		const entry = film(row);
+		link(entry, row, true);
 		const unrated = [...entry.viewings].sort((a, b) => b.date.localeCompare(a.date)).find(viewing => viewing.rating === null);
 		if (unrated) unrated.rating = rating;
-		else if (!entry.viewings.length && DATE.test(row.Date || '')) entry.viewings.push({ date: row.Date, rating, notes: '', marked: true });
+		else if (!entry.viewings.length && DATE.test(row.Date || '')) entry.viewings.push({ date: row.Date, rating, review: '', tags: [], marked: true });
 	}
 	for (const row of files.watched || []) {
 		if (!row.Name || !DATE.test(row.Date || '')) continue;
 		const entry = film(row);
-		if (!entry.viewings.length) entry.viewings.push({ date: row.Date, rating: null, notes: '', marked: true });
+		link(entry, row, true);
+		if (!entry.viewings.length) entry.viewings.push({ date: row.Date, rating: null, review: '', tags: [], marked: true });
 	}
-	return [...films.values()].filter(entry => entry.viewings.length);
+	for (const row of files.watchlist || []) {
+		if (!row.Name) continue;
+		const entry = film(row);
+		link(entry, row, true);
+		entry.inWatchlist = true;
+		entry.addedAt = DATE.test(row.Date || '') ? row.Date : null;
+	}
+	for (const row of files.likes || []) {
+		if (!row.Name) continue;
+		const entry = film(row);
+		link(entry, row, true);
+		entry.liked = true;
+		entry.likedAt = DATE.test(row.Date || '') ? row.Date : null;
+	}
+	return [...films.values()].map(({ filmUrl, viewings, ...entry }) => ({
+		...entry,
+		viewings: viewings.map(({ review, tags, ...viewing }) => ({ ...viewing, notes: `${reviewToHtml(review)}${tagsToHtml(tags)}` }))
+	}));
 }
+
+// Il diario di Letterboxd come voci da abbinare, una per film, ciascuna con le sue visioni.
+export const letterboxdHistory = files => letterboxdFilms({ diary: files.diary, reviews: files.reviews, ratings: files.ratings, watched: files.watched })
+	.filter(entry => entry.viewings.length)
+	.map(entry => ({ imdbId: '', title: entry.title, year: entry.year, type: 'movie', addedAt: null, viewings: entry.viewings }));
 
 // Dai voti e dalle liste di film visti di IMDb alle voci da abbinare, una per titolo: prima i voti, poi dalle liste i
 // titoli che nei voti non ci sono (con il voto della lista, se c'è, e la data in cui li hai votati o messi nella lista).

@@ -332,14 +332,14 @@ test('opens the import window on the matching when the files are already chosen 
 		assert.deepEqual(searched, []);
 		// Il riepilogo dice che delle serie arriva solo il voto.
 		assert.match(shown[0], /class="import-callout"[\s\S]*<strong>Di 2 serie entra solo il voto<\/strong>: IMDb non dice quali episodi hai visto/);
-		// Da Letterboxd i titoli si cercano: si apre sull'abbinamento, poi il riepilogo.
+		// Da Letterboxd si parte dal primo passo del percorso (letterboxd-import.test.js): cosa c'è nel file, senza
+		// cercare ancora niente.
 		dialog.close();
 		shown.length = 0;
 		await ui.open({ files: [fileOf('diary.csv', 'Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n2024-11-01,Alien,1979,u,4,,,2024-10-31\n')], kind: 'diary', offerRest: false });
-		assert.match(shown[0], /class="import-progress"/, 'si apre sull’abbinamento');
-		assert.doesNotMatch(shown[0], /Scegli i file|<h2>Letterboxd<\/h2>/, 'senza la scelta del file');
-		assert.deepEqual(searched, ['Alien 1979']);
-		assert.match(body.innerHTML, /data-import-commit/, 'finito l’abbinamento, il riepilogo');
+		assert.match(shown[0], /Passo 1 di \d[\s\S]*Ecco cosa c’è nel file[\s\S]*data-lb-start/, 'si apre sul primo passo');
+		assert.doesNotMatch(shown[0], /Scegli i file|<h2>Letterboxd<\/h2>|class="import-progress"/, 'senza la scelta del file e senza abbinamento');
+		assert.deepEqual(searched, []);
 		// A importazione salvata, prima il passaggio dopo (sotto la finestra ancora aperta), poi la finestra si chiude.
 		const source = readFileSync(new URL('../www/assets/js/import-ui.js', import.meta.url), 'utf8');
 		assert.match(source, /await Promise\.resolve\(onDone\(\{ kind: 'diary', \.\.\.result \}\)\)\.catch\(showErrorToast\);\s+finish\(/);
