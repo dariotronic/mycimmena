@@ -163,21 +163,27 @@ export function previousStep(job, step = job.step) {
 export const likedItems = job => (job.parts.likes ? job.items.filter(item => likedOnly(item) && item.status === 'matched') : []);
 
 // Cosa si salva, con le scelte fatte: i titoli per la watchlist (quelli già visti restano fuori, se arriva anche il
-// diario; quelli già nella tua watchlist si contano in `already`), le visioni per il diario (le date come scelto, e i
-// film con il cuore messi nel diario come visti senza data), e quanti film restano fuori (non trovati o saltati, cuori
-// senza una scelta).
-export function letterboxdPlan(job, { watchlistIds = new Set() } = {}) {
+// diario, e così quelli già nel tuo diario, `seenIds`, contati in `seen`; quelli già nella tua watchlist si contano in
+// `already`), le visioni per il diario (le date come scelto, e i film con il cuore messi nel diario come visti senza
+// data), e quanti film restano fuori (non trovati o saltati, cuori senza una scelta). Un cuore messo nella watchlist
+// a mano ci va comunque.
+export function letterboxdPlan(job, { watchlistIds = new Set(), seenIds = new Set() } = {}) {
 	const { watchlist: wantsWatchlist, diary, likes } = job.parts;
 	const matched = job.items.filter(item => item.status === 'matched');
 	const watchlist = [];
 	const ids = new Set();
 	let already = 0;
+	let seen = 0;
 	let fromLikes = 0;
 	const toWatchlist = (item, at, liked = false) => {
 		if (ids.has(item.movie.id)) return;
 		ids.add(item.movie.id);
 		if (watchlistIds.has(item.movie.id)) {
 			already += 1;
+			return;
+		}
+		if (!liked && seenIds.has(item.movie.id)) {
+			seen += 1;
 			return;
 		}
 		watchlist.push({ ...item.movie, addedAt: at, source: 'letterboxd' });
@@ -194,5 +200,5 @@ export function letterboxdPlan(job, { watchlistIds = new Set() } = {}) {
 	}
 	const all = viewings.flatMap(item => item.viewings);
 	const left = job.items.filter(item => wanted(job, item) && (item.status !== 'matched' || (likedOnly(item) && !item.choice)) && item.status !== 'duplicate').length;
-	return { watchlist, already, fromLikes, viewings, viewingCount: all.length, undated: all.filter(viewing => !viewing.date).length, likedSeen: likedSeen.length, left };
+	return { watchlist, already, seen, fromLikes, viewings, viewingCount: all.length, undated: all.filter(viewing => !viewing.date).length, likedSeen: likedSeen.length, left };
 }

@@ -438,14 +438,14 @@ function letterboxdLikes(job) {
 }
 
 // 6. Il riepilogo: cosa entra, cosa resta fuori, e i titoli trovati con il nome che hanno su Letterboxd.
-function letterboxdSummary(job, watchlistIds) {
-	const plan = letterboxdPlan(job, { watchlistIds });
+function letterboxdSummary(job, watchlistIds, seenIds) {
+	const plan = letterboxdPlan(job, { watchlistIds, seenIds });
 	const rows = [];
 	if (job.parts.watchlist || plan.fromLikes) {
 		rows.push(partRow({
 			iconName: 'movie',
 			title: tn(plan.watchlist.length, '{count} titolo nella watchlist', '{count} titoli nella watchlist'),
-			detail: [plan.fromLikes ? tn(plan.fromLikes, '{count} dai cuori', '{count} dai cuori') : '', plan.already ? tn(plan.already, '{count} c’era già', '{count} c’erano già') : ''].filter(Boolean).join(' · ')
+			detail: [plan.fromLikes ? tn(plan.fromLikes, '{count} dai cuori', '{count} dai cuori') : '', plan.already ? tn(plan.already, '{count} c’era già', '{count} c’erano già') : '', plan.seen ? tn(plan.seen, '{count} già visto, lasciato fuori', '{count} già visti, lasciati fuori') : ''].filter(Boolean).join(' · ')
 		}));
 	}
 	if (job.parts.diary || plan.likedSeen) {
@@ -474,7 +474,7 @@ function letterboxdSummary(job, watchlistIds) {
 }
 
 // Il passo del lavoro di Letterboxd. `watchlistIds`: i titoli già nella tua watchlist, per il riepilogo.
-function renderLetterboxd({ job, phase, progress, error, watchlistIds }) {
+function renderLetterboxd({ job, phase, progress, error, watchlistIds, seenIds }) {
 	const steps = letterboxdSteps(job);
 	const step = phase === 'matching' ? 'search' : steps.includes(job.step) ? job.step : 'summary';
 	const views = {
@@ -483,16 +483,16 @@ function renderLetterboxd({ job, phase, progress, error, watchlistIds }) {
 		doubts: () => letterboxdDoubts(job),
 		likes: () => letterboxdLikes(job),
 		dates: () => `${renderDateChoices(diaryView(job))}${stepNav('dates')}`,
-		summary: () => letterboxdSummary(job, watchlistIds)
+		summary: () => letterboxdSummary(job, watchlistIds, seenIds)
 	};
 	return `${stepHeader(job, step)}${views[step]()}`;
 }
 
 // `source`: il servizio scelto nelle Impostazioni (i passaggi solo per quello). `skipToDiary`: tra i file scelti ci sono
 // anche diario e voti, e dal riepilogo della watchlist si può saltare a quelli. `chain`: il passo, se i file sono per
-// tutte e due le importazioni (chainHeader).
-export function renderImportBody({ job, phase, progress = null, error = '', kind = 'watchlist', offer = null, source = '', skipToDiary = false, chain = null, watchlistIds = new Set() }) {
-	if (job?.kind === 'letterboxd') return renderLetterboxd({ job, phase, progress, error, watchlistIds });
+// tutte e due le importazioni (chainHeader). `seenIds`: i titoli già nel diario, che nella watchlist non entrano.
+export function renderImportBody({ job, phase, progress = null, error = '', kind = 'watchlist', offer = null, source = '', skipToDiary = false, chain = null, watchlistIds = new Set(), seenIds = new Set() }) {
+	if (job?.kind === 'letterboxd') return renderLetterboxd({ job, phase, progress, error, watchlistIds, seenIds });
 	if (!job && offer) return renderOffer(offer);
 	if (!job && IMPORT_SOURCES[source]) {
 		return `
@@ -608,6 +608,8 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	// ricerca (un film visto può essere nella tua watchlist): quelli della watchlist si contano nel riepilogo.
 	const watchlistMovieIds = () => new Set((getData().movies || []).map(movie => movie.id));
 	const watchlistIds = () => (kind === 'watchlist' ? watchlistMovieIds() : new Set());
+	// I titoli già nel diario: nella watchlist non entrano, come quelli votati negli stessi file.
+	const diaryMovieIds = () => new Set((getData().viewings || []).map(viewing => viewing.movieId));
 	const title = document.getElementById('import-title');
 	const letterboxd = () => job?.kind === 'letterboxd';
 	// Le voci che contano per l'abbinamento: da Letterboxd solo quelle delle parti scelte.
@@ -620,7 +622,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		const from = choosing ? IMPORT_SOURCES[source] : letterboxd() ? 'Letterboxd' : chain ? IMPORT_SOURCES[job.source] : '';
 		title.textContent = from ? t('Importa da {source}', { source: from }) : kind === 'diary' ? t('Importa diario e voti') : t('Importa watchlist');
 		const skipToDiary = offerRest && kind === 'watchlist' && aside.length > 0;
-		body.innerHTML = renderImportBody({ job, phase, progress, error, kind, offer, source, skipToDiary, chain, watchlistIds: watchlistMovieIds() });
+		body.innerHTML = renderImportBody({ job, phase, progress, error, kind, offer, source, skipToDiary, chain, watchlistIds: watchlistMovieIds(), seenIds: diaryMovieIds() });
 		hydrateIcons(body);
 	}
 
@@ -760,7 +762,8 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 			const chosen = sorted[kind].length ? sorted[kind] : files;
 			aside = kind === 'watchlist' ? sorted.diary : sorted.watchlist.filter(file => !sorted.diary.includes(file));
 			const parsed = kind === 'diary' ? await readHistoryFiles(chosen) : await readWatchlistFiles(chosen);
-			const seenIds = kind === 'watchlist' && sorted.diary.length ? await seenIdsOf(sorted.diary) : new Set();
+			// Nella watchlist non entrano i titoli già visti: quelli nel diario e quelli nei voti scelti insieme.
+			const seenIds = kind === 'watchlist' ? new Set([...diaryMovieIds(), ...(sorted.diary.length ? await seenIdsOf(sorted.diary) : [])]) : new Set();
 			// I nomi a caso delle esportazioni di IMDb ("1a2b3c4d-5e6f….csv") non dicono niente: non si mostrano.
 			const fileName = chosen.map(file => file.name || '').filter(name => name && !/^[0-9a-f]{8}-[0-9a-f-]{8,}\.csv$/i.test(name)).join(', ');
 			job = { ...createJob(parsed, { fileName, watchlistIds: watchlistIds(), seenIds }), kind };
@@ -802,7 +805,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 
 	// Da Letterboxd, tutto insieme: la watchlist, poi le visioni.
 	async function commitLetterboxd() {
-		const plan = letterboxdPlan(job, { watchlistIds: watchlistMovieIds() });
+		const plan = letterboxdPlan(job, { watchlistIds: watchlistMovieIds(), seenIds: diaryMovieIds() });
 		const added = plan.watchlist.length ? await store.addToWatchlist(plan.watchlist) : [];
 		const result = plan.viewings.length ? await store.importViewings(plan.viewings) : { added: 0, skipped: 0 };
 		await keepTitlesUniform();

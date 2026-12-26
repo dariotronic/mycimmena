@@ -382,10 +382,11 @@ test('imports from Settings like the welcome: the chosen service, then the watch
 	globalThis.Element = class {};
 	const { createImportUi } = await import('../www/assets/js/import-ui.js');
 	let state = null;
-	// La finestra prende i suoi elementi quando nasce; dopo, senza pagina, i toast non si mostrano (toasts.js).
+	// La finestra prende i suoi elementi quando nasce; dopo, senza pagina, i toast non si mostrano (toasts.js). Come
+	// nell'app, `movies` sono i titoli della watchlist e `viewings` le visioni del diario.
 	const makeUi = store => {
 		globalThis.document = { getElementById: id => elements[id], visibilityState: 'visible' };
-		const ui = createImportUi({ store, getData: () => ({ movies: [...state.movies.values()], settings: {} }), refresh: async () => { state = await store.loadAll(); }, askConfirmation: async () => true });
+		const ui = createImportUi({ store, getData: () => ({ movies: state.watchlist.map(entry => state.movies.get(entry.movieId)), viewings: state.viewings, settings: {} }), refresh: async () => { state = await store.loadAll(); }, askConfirmation: async () => true });
 		globalThis.document = undefined;
 		return ui;
 	};
@@ -430,6 +431,19 @@ test('imports from Settings like the welcome: the chosen service, then the watch
 		await tap('[data-import-commit]');
 		assert.equal(dialog.open, false, 'finiti i voti si chiude');
 		assert.ok(state.watchlist.length > 0 && state.viewings.length > 0, 'entrati tutti e due');
+
+		// Un titolo già nel diario (da un'importazione di prima, per esempio da Letterboxd) nella watchlist non entra,
+		// come quelli votati negli stessi file.
+		const seenBefore = createStore({ indexedDB: new IDBFactory(), name: 'settings-import-seen' });
+		await seenBefore.importViewings([{ movie: { id: 'tt0000008', title: 'Ottavo', year: '1990', type: 'movie' }, viewings: [{ date: null, rating: 9, notes: '' }] }]);
+		state = await seenBefore.loadAll();
+		const afterDiary = makeUi(seenBefore);
+		await afterDiary.open({ source: 'imdb' });
+		pick([fileOf('a1.csv', WATCHLIST)]);
+		await until(() => /data-import-commit/.test(body.innerHTML));
+		assert.match(body.innerHTML, /<strong>1 titolo, 2 già visti, lasciati fuori\.<\/strong>/);
+		await tap('[data-import-commit]');
+		assert.deepEqual(state.watchlist.map(entry => entry.movieId), ['tt0000009']);
 
 		// Watchlist e voti scelti insieme: dal riepilogo della watchlist si può saltare dritti ai voti.
 		const other = createStore({ indexedDB: new IDBFactory(), name: 'settings-import-skip' });

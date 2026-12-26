@@ -186,6 +186,11 @@ test('the guided path: one search for everything, the doubts, the likes, the dat
 	assert.equal(plan.likedSeen, 1);
 	assert.equal(plan.left, 1, 'Ugetsu');
 	assert.deepEqual(plan.viewings.find(item => item.movie.id === 'tt9000009').viewings, [{ date: null, rating: null, notes: '' }]);
+	// Un film già nel tuo diario (da un'altra importazione) nella watchlist non entra.
+	const seenPlan = letterboxdPlan(job, { watchlistIds: new Set(['tt9000002']), seenIds: new Set(['tt9000001']) });
+	assert.deepEqual(seenPlan.watchlist, []);
+	assert.equal(seenPlan.seen, 1);
+	assert.match(renderImportBody({ job: { ...job, step: 'summary' }, phase: 'idle', watchlistIds: new Set(['tt9000002']), seenIds: new Set(['tt9000001']) }), /0 titoli nella watchlist[\s\S]*1 c’era già · 1 già visto, lasciato fuori/);
 	html = renderImportBody({ job: { ...job, step: 'summary' }, phase: 'idle', watchlistIds: new Set(['tt9000002']) });
 	assert.match(html, /1 titolo nella watchlist[\s\S]*1 c’era già[\s\S]*7 visioni nel diario[\s\S]*6 senza data · 1 dai cuori[\s\S]*1 film resta fuori[\s\S]*data-import-commit/);
 	assert.match(html, /Titoli trovati \(9\)[\s\S]*Cléo de 5 à 7/);
@@ -203,6 +208,7 @@ test('the guided path: one search for everything, the doubts, the likes, the dat
 	assert.equal(other.undated, 0);
 	assert.deepEqual(other.watchlist.map(item => [item.id, item.addedAt]), [['tt9000001', '2025-01-10T12:00:00.000Z'], ['tt9000002', '2025-01-11T12:00:00.000Z'], ['tt9000009', '2026-02-02T12:00:00.000Z']]);
 	assert.equal(other.fromLikes, 1);
+	assert.ok(letterboxdPlan(job, { seenIds: new Set(['tt9000009']) }).watchlist.some(item => item.id === 'tt9000009'), 'un cuore messo nella watchlist a mano ci va comunque');
 	// Senza il diario Persona va nella watchlist, come su Letterboxd.
 	job.parts = { ...job.parts, diary: false };
 	assert.ok(letterboxdPlan(job).watchlist.some(item => item.id === 'tt9000003'));
