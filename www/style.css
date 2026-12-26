@@ -2072,7 +2072,7 @@ dialog .onboarding-import > section { background: var(--surface-2); }
 .import-day-titles[open] .import-day-preview { display: none; }
 .import-day-titles[open] .import-day-hide { display: inline; }
 .import-day-titles[open] summary .material-icons-outlined { transform: rotate(180deg); }
-.import-day-titles p { max-height: 40vh; margin: 8px 0 0; padding: 10px 12px; overflow-y: auto; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); font-size: .8rem; line-height: 1.55; overscroll-behavior: contain; }
+.import-day-titles p { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); font-size: .8rem; line-height: 1.55; }
 .import-callout { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--accent-wash-strong); line-height: 1.45; }
 .import-callout > .material-icons-outlined { margin-top: 1px; color: var(--accent); font-size: 20px; }
 .import-callout p { margin: 0; font-size: .88rem; }
@@ -2133,7 +2133,9 @@ dialog .onboarding-import > section { background: var(--surface-2); }
 .import-found summary::-webkit-details-marker { display: none; }
 .import-found summary .material-icons-outlined { color: var(--accent); font-size: 22px; transition: transform .2s ease; }
 .import-found[open] summary .material-icons-outlined { transform: rotate(180deg); }
-.import-found ul { max-height: 50vh; margin: 0; padding: 10px 14px 12px 32px; overflow-y: auto; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; line-height: 1.6; overscroll-behavior: contain; }
+/* Elenchi senza uno scorrimento loro: scorrono con il foglio. Con overflow e overscroll-behavior: contain, al tocco il
+   foglio non scorreva più (anche con l'elenco troppo corto per scorrere), e il pulsante sotto restava irraggiungibile. */
+.import-found ul { margin: 0; padding: 10px 14px 12px 32px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; line-height: 1.6; }
 .update-notes { max-height: 40vh; margin: 8px 0; overflow: auto; font-size: .92rem; line-height: 1.55; white-space: pre-wrap; }
 .update-notes:focus { outline: none; }
 .update-progress[hidden], .update-status:empty { display: none; }
