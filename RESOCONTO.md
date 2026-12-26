@@ -5,7 +5,7 @@ Stato al 26 dicembre 2026. Serve a riprendere il lavoro da un altro computer sen
 ## A che punto siamo
 
 - La **2.0.0** è pubblicata (26 dicembre 2026, tag `v2.0.0`): `allinea-sito` è unita a `main`. Le note sono in `release-notes/2.0.0.md`.
-- I 237 test automatici passano.
+- I 238 test automatici passano.
 - **Versione web pubblicata** (26 dicembre, commit `474929e` e `690f128`, provata dall'utente sul suo Android, da provare su un iPhone vero): la stessa app su GitHub Pages, `https://dariotronic.github.io/mycimmena/`, che si "installa" dal browser. Serve per l'iPhone (senza App Store) e per i telefoni Android dove l'APK non si installa, come quello dell'amico dell'utente (Galaxy S8, Android 9). Vedi il punto 21.
 - Il collaudo sul telefono è finito e i difetti trovati sono corretti; l'utente ha provato di persona l'app di prova, dal benvenuto, con le sue importazioni vere da Letterboxd e IMDb.
 - **Aggiornamento dall'app provato dal vero** (26 dicembre): l'utente ha aggiornato l'app pubblicata sul suo telefono dalla 1.1.0 alla 2.0.0 dall'avviso "È disponibile myCimmena 2.0.0". L'APK della release ha lo stesso certificato della 1.1.0 e l'impronta calcolata da GitHub; dopo l'aggiornamento la versione è 2.0.0 (versionCode 20000), nessun crash, e profilo, impostazioni (versione completa con la chiave OMDb), watchlist con locandine e Hypometro e diario ci sono tutti (controllati dalle schermate: la build di release non si ispeziona).
@@ -55,6 +55,7 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
 22. **Prima prova dell'utente sulla versione web** (26 dicembre, sul suo telefono, installata da Brave): "IMDb non risponde" cercando il film del cuore e importando da Letterboxd, e testo un po' più grande che nell'APK.
     - IMDb risponde con CORS solo a `localhost` e ai suoi domini, quindi da GitHub Pages il browser blocca la risposta. Ora la versione web cerca attraverso `server/imdb.php` sul server del Club, provato in locale con l'IMDb vero e nei test con uno finto. Con l'ok dell'utente il sito è pubblicato (commit `261656e` del sito): `imdb.php` risponde all'app e rifiuta le altre origini, `data/` e `config.php` restano chiusi, `feedback.php` accetta l'origine di GitHub Pages.
     - Sul telefono dell'utente l'app web è stata aggiornata (sw.js nuovo attivato in 20 ms, poi ricaricata). Le ricerche vere dal suo telefono passano da `imdb.php` e trovano titoli e locandine. Il benvenuto è ripartito dal passaggio "Da Letterboxd"; l'importazione è da rifare dall'utente.
+    - Poi l'utente ha detto che sulla versione web funziona tutto. Ha chiesto che nelle Impostazioni si leggesse "versione web 2.0.0": fatto, anche in Informazioni (l'APK resta com'era).
     - Il telefono ha il carattere all'85%: l'APK lo segue, Brave no. La versione web ora chiede di seguirlo (`<meta name="text-scale">`, solo nella build web). Provato sulla pagina del telefono: il testo di base passa da 16 a 14 px.
 
 ## Cosa è stato provato

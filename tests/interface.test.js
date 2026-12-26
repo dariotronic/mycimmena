@@ -10,6 +10,7 @@ import { customStructure } from '../www/assets/js/series.js';
 import { STEPS } from '../www/assets/js/onboarding.js';
 import { imdbRatingsHowTo, importHowTo } from '../www/assets/js/import-ui.js';
 import { createViews } from '../www/assets/js/views.js';
+import { APP_VERSION } from '../www/assets/js/app-info.js';
 
 const NOW = '2026-11-22T10:00:00.000Z';
 const seasons = customStructure(null, [3, 2], NOW);
@@ -222,6 +223,7 @@ test('shows profile, detail mode, key actions, info page and credit in Settings'
 	assert.doesNotMatch(android, /backup-warning">L’app installata/);
 	assert.doesNotMatch(makeViews(buildAppData(state)).renderSettings(), /data-settings-group="install"/, 'installata, o nell’APK, il gruppo non c’è');
 	assert.match(views.renderInfo(), /La versione web arriva da GitHub Pages/);
+	assert.match(views.renderInfo(), new RegExp(`myCimmena versione web ${APP_VERSION.replaceAll('.', '\\.')}`), 'nella versione web lo dice');
 });
 
 test('greets on the birthday and wires onboarding, banner, key dialog and Android back', () => {

@@ -770,6 +770,8 @@ export const EN = {
 	'Scarica dal browser': 'Download from the browser',
 	'Versione': 'Version',
 	'versione {version}': 'version {version}',
+	'versione web {version}': 'web version {version}',
+	'myCimmena versione web {version}': 'myCimmena web version {version}',
 	'Aggiornamento disponibile: {version}': 'Update available: {version}',
 	'Controlla aggiornamenti': 'Check for updates',
 

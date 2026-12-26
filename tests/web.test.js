@@ -15,6 +15,7 @@ import { initWebBack, takeQuietHashChange } from '../www/assets/js/back-button.j
 import { APP_VERSION } from '../www/assets/js/app-info.js';
 import { canShareFiles, saveBackupFile } from '../www/assets/js/backup.js';
 import { webScreenLock } from '../www/assets/js/background-task.js';
+import { createUpdates } from '../www/assets/js/update-ui.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -533,6 +534,22 @@ test('on GitHub Pages the IMDb search goes through imdb.php, in the APK and on l
 	globalThis.Capacitor = { isNativePlatform: () => true };
 	await searchImdb('Titolo', { fetchImpl });
 	assert.deepEqual(asked, [`${IMDB_PROXY_URL}?q=titolo`, 'https://v2.sg.media-imdb.com/suggestion/t/titolo.json'], 'nell’APK IMDb risponde all’app');
+});
+
+test('the settings say "versione web" in the browser and "versione" in the APK', context => {
+	const saved = Object.getOwnPropertyDescriptor(globalThis, 'document');
+	context.after(() => {
+		if (saved) Object.defineProperty(globalThis, 'document', saved);
+		else delete globalThis.document;
+		delete globalThis.Capacitor;
+	});
+	const element = () => ({ addEventListener: () => {}, querySelector: () => null, classList: { toggle: () => {} } });
+	globalThis.document = { getElementById: element, querySelectorAll: () => [], addEventListener: () => {} };
+	const updates = createUpdates({ store: {}, getData: () => ({}), refresh: async () => {} });
+	const name = () => updates.renderVersionRow().match(/<p class="settings-version-name">(.*?)<\/p>/)[1].replace(/<[^>]+>/g, '');
+	assert.equal(name(), `myCimmena versione web ${APP_VERSION}`);
+	globalThis.Capacitor = { isNativePlatform: () => true };
+	assert.equal(name(), `myCimmena versione ${APP_VERSION}`);
 });
 
 test('on Android the web version adds the evening to Google Calendar', () => {

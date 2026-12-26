@@ -639,5 +639,6 @@ Proposte; ne sceglierei 3 o 4, tutte saltabili, sulla stessa schermata. Le prime
     - le informazioni tecniche dicono "web, installata" o "web, nel browser", il sistema e il browser;
     - `feedback.php` accetta anche l'origine `https://dariotronic.github.io`.
   - **Le ricerche su IMDb** passano da `imdb.php` (vedi sopra), e la pagina Informazioni lo dice.
+  - **La versione** nelle Impostazioni e in Informazioni è "myCimmena versione web 2.0.0" (richiesta dell'utente), nell'APK "myCimmena versione 2.0.0".
   - **Vibrazione:** su Android c'è, sull'iPhone no (Safari non ha `navigator.vibrate`).
 - **Provarla:** `npm run web` (build e server su `http://localhost:8080`, la porta si cambia con `PORT`). I test sono in `tests/web.test.js`: manifest, build, `sw.js` in una sandbox, aggiornamenti, installazione, Indietro, calendario, backup e strada delle ricerche su IMDb. `imdb.php` è provato in `tests/server.test.js` con un IMDb finto.

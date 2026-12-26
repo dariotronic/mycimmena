@@ -12,6 +12,7 @@ import { openExternal } from './key-setup.js';
 import { showToast } from './toasts.js';
 import { createUpdateChecker, describeResult, HOUR_MS, isNewer, isSnoozed } from './updates.js';
 import { t } from './i18n.js';
+import { isNativeApp } from './web-app.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -193,12 +194,12 @@ export function createUpdates({ store, getData, refresh, canShowDialog = () => t
 		later();
 	});
 
-	// Riga "Versione" delle Impostazioni.
+	// Riga "Versione" delle Impostazioni. Nella versione web lo dice: "versione web 2.0.0".
 	function renderVersionRow() {
 		const latest = available();
 		return `
 			<section class="settings-block settings-version" aria-label="${t('Versione')}">
-				<p class="settings-version-name"><strong>myCimmena</strong> <span>${t('versione {version}', { version: escapeHtml(APP_VERSION) })}</span></p>
+				<p class="settings-version-name"><strong>myCimmena</strong> <span>${isNativeApp() ? t('versione {version}', { version: escapeHtml(APP_VERSION) }) : t('versione web {version}', { version: escapeHtml(APP_VERSION) })}</span></p>
 				${latest ? `<p class="update-available">${t('Aggiornamento disponibile: {version}', { version: escapeHtml(latest.version) })}</p>` : ''}
 				<p class="help-text" data-update-status aria-live="polite">${escapeHtml(lastMessage)}</p>
 				<div class="button-row">

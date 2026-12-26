@@ -189,7 +189,7 @@ export function createSettingsViews(context) {
 	// Pagina "Informazioni" (PIANO.md, §14): fonti dei dati, privacy e licenze.
 	function renderInfo() {
 		return `
-			${pageHeader(t('Informazioni'), `myCimmena ${APP_VERSION}`)}
+			${pageHeader(t('Informazioni'), isNativeApp() ? `myCimmena ${APP_VERSION}` : t('myCimmena versione web {version}', { version: APP_VERSION }))}
 			<article class="info-page settings-panel">
 				<section>
 					<h2 class="section-title">${t('Da dove vengono i dati')}</h2>
