@@ -1172,7 +1172,6 @@ export const EN = {
 	'Vuoi anche i voti? Dalla pagina <strong>Your Ratings</strong>, sempre <strong>⋯</strong> → <strong>Export</strong>. Lo stesso per le liste che vuoi portare (apri la lista → <strong>⋯</strong> → <strong>Export</strong>).': 'Want the ratings too? From the <strong>Your Ratings</strong> page, again <strong>⋯</strong> → <strong>Export</strong>. The same for the lists you want to bring (open the list → <strong>⋯</strong> → <strong>Export</strong>).',
 	'<strong>Scegli tutti i file insieme</strong>: la watchlist, i voti e le liste. Capisco da sola cos’è ognuno e li importo uno dopo l’altro, senza richiederteli.': '<strong>Choose all the files together</strong>: the watchlist, the ratings and the lists. I work out what each one is and import them one after the other, without asking for them again.',
 	'Scegli tutti i file .csv': 'Choose all the .csv files',
-	'Passo {step} di {steps} · {part}': 'Step {step} of {steps} · {part}',
 	'Poi diario e voti, dagli stessi file: non serve sceglierli di nuovo.': 'Then the diary and ratings, from the same files: no need to choose them again.',
 	'Poi la watchlist, dagli stessi file: non serve sceglierli di nuovo.': 'Then the watchlist, from the same files: no need to choose them again.',
 	'Come scaricare il file': 'How to download the file',

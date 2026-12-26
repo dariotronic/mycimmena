@@ -228,18 +228,19 @@ function renderOffer(offer) {
 	`;
 }
 
-// Watchlist e voti scelti insieme: due passi nella stessa finestra, uno dopo l'altro (finish). Il primo dice che poi
-// viene l'altro con gli stessi file; il secondo che cosa è entrato con il primo (`done`).
+// Watchlist e voti scelti insieme: due passi nella stessa finestra, uno dopo l'altro (finish). Ogni passo ha il suo
+// titolo, tra la barra e il riepilogo; nel secondo, quanto è entrato con il primo (`done`) sta in cima, in un riquadro
+// a parte con la spunta: attaccato al riepilogo dei voti, i due numeri si confondevano.
 function chainHeader(kind, { step, done = '' }) {
-	const note = step === 1
-		? (kind === 'diary' ? t('Poi la watchlist, dagli stessi file: non serve sceglierli di nuovo.') : t('Poi diario e voti, dagli stessi file: non serve sceglierli di nuovo.'))
-		: done;
+	const next = step === 1 ? (kind === 'diary' ? t('Poi la watchlist, dagli stessi file: non serve sceglierli di nuovo.') : t('Poi diario e voti, dagli stessi file: non serve sceglierli di nuovo.')) : '';
 	return `
+		${step === 2 && done ? `<p class="import-chain-done">${icon('task_alt')}<span>${escapeHtml(done)}</span></p>` : ''}
 		<div class="import-steps">
 			<ol class="import-steps-bar" aria-hidden="true"><li class="${step === 1 ? 'active' : 'done'}"></li><li${step === 2 ? ' class="active"' : ''}></li></ol>
-			<p class="import-step-label">${t('Passo {step} di {steps} · {part}', { step, steps: 2, part: kind === 'diary' ? t('Diario e voti') : t('Watchlist') })}</p>
-			${note ? `<p class="help-text">${escapeHtml(note)}</p>` : ''}
+			<p class="import-step-label">${t('Passo {step} di {steps}', { step, steps: 2 })}</p>
+			${next ? `<p class="help-text">${escapeHtml(next)}</p>` : ''}
 		</div>
+		<h3 class="import-step-title">${kind === 'diary' ? t('Diario e voti') : t('Watchlist')}</h3>
 	`;
 }
 

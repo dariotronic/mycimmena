@@ -198,12 +198,14 @@ test('sorts the files chosen together: watchlist, diary, both in the Letterboxd 
 	assert.deepEqual(withSeen.items.map(item => item.status), ['seen', 'matched']);
 	const history = await readHistoryFiles([ratings, watchlist]);
 	assert.equal(history.entries.length, 6, 'la watchlist scelta con i voti non diventa diario');
-	// Watchlist e voti scelti insieme: due passi nella stessa finestra. Il primo dice che i voti vengono dopo, dagli
-	// stessi file; il secondo cosa è entrato con il primo. Non si chiede più "li porto nel diario?".
+	// Watchlist e voti scelti insieme: due passi nella stessa finestra, ognuno con il suo titolo. Il primo dice che i
+	// voti vengono dopo, dagli stessi file; nel secondo quanto è entrato con il primo sta in cima, in un riquadro a
+	// parte, lontano dal riepilogo dei voti. Non si chiede più "li porto nel diario?".
 	const first = renderImportBody({ job: { ...withSeen, kind: 'watchlist' }, chain: { step: 1 } });
-	assert.match(first, /<li class="active"><\/li><li><\/li>[\s\S]*Passo 1 di 2 · Watchlist[\s\S]*Poi diario e voti, dagli stessi file: non serve sceglierli di nuovo\.[\s\S]*data-import-commit/);
+	assert.match(first, /<li class="active"><\/li><li><\/li>[\s\S]*Passo 1 di 2<\/p>[\s\S]*Poi diario e voti, dagli stessi file: non serve sceglierli di nuovo\.[\s\S]*<h3 class="import-step-title">Watchlist<\/h3>\s*<p class="import-summary">[\s\S]*data-import-commit/);
+	assert.doesNotMatch(first, /import-chain-done/);
 	const second = renderImportBody({ job: { ...createJob(await readHistoryFiles([ratings])), kind: 'diary' }, kind: 'diary', chain: { step: 2, done: 'Watchlist importata: 2 titoli.' } });
-	assert.match(second, /<li class="done"><\/li><li class="active"><\/li>[\s\S]*Passo 2 di 2 · Diario e voti[\s\S]*Watchlist importata: 2 titoli\.[\s\S]*class="import-dates"[\s\S]*data-import-commit/);
+	assert.match(second, /^\s*<p class="import-chain-done">[\s\S]*Watchlist importata: 2 titoli\.<\/span><\/p>\s*<div class="import-steps">\s*<ol class="import-steps-bar" aria-hidden="true"><li class="done"><\/li><li class="active"><\/li>[\s\S]*Passo 2 di 2<\/p>\s*<\/div>\s*<h3 class="import-step-title">Diario e voti<\/h3>\s*<p class="import-summary">[\s\S]*class="import-dates"[\s\S]*data-import-commit/);
 	assert.doesNotMatch(second, /data-import-rest|li porto nel diario/);
 	assert.doesNotMatch(renderImportBody({ job: { ...withSeen, kind: 'watchlist' } }), /Passo \d di/, 'con i soli file della watchlist niente passi');
 });
@@ -418,12 +420,12 @@ test('imports from Settings like the welcome: the chosen service, then the watch
 		pick([fileOf('a1.csv', WATCHLIST), fileOf('b2.csv', RATINGS)]);
 		await until(() => /data-import-commit/.test(body.innerHTML));
 		assert.equal(title.textContent, 'Importa da IMDb');
-		assert.match(body.innerHTML, /Passo 1 di 2 · Watchlist[\s\S]*Poi diario e voti, dagli stessi file/);
+		assert.match(body.innerHTML, /Passo 1 di 2[\s\S]*Poi diario e voti, dagli stessi file[\s\S]*>Watchlist<\/h3>/);
 		await tap('[data-import-commit]');
 		await until(() => /class="import-dates"/.test(body.innerHTML));
 		assert.ok(dialog.open, 'resta aperta, sui voti');
 		assert.equal(title.textContent, 'Importa da IMDb');
-		assert.match(body.innerHTML, /Passo 2 di 2 · Diario e voti[\s\S]*Watchlist importata: \d+ titol/);
+		assert.match(body.innerHTML, /class="import-chain-done">[\s\S]*Watchlist importata: \d+ titol[\s\S]*Passo 2 di 2[\s\S]*>Diario e voti<\/h3>/);
 		assert.doesNotMatch(body.innerHTML, /data-import-rest|Scegli i file dei voti|li porto nel diario/);
 		await tap('[data-import-commit]');
 		assert.equal(dialog.open, false, 'finiti i voti si chiude');

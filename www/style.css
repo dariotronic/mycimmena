@@ -1714,13 +1714,15 @@ html[data-webview-too-old="true"] .site-shell { display: none; }
 .my-viewings-average { margin: 0; color: var(--muted); font-size: .85rem; font-weight: 500; }
 .my-viewings { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .my-viewing-item { display: flex; align-items: center; gap: 4px; }
-.my-viewing-item .viewing-read { flex: none; }
+/* La visione occupa lo spazio che resta accanto alla matita. Con `flex: none` (di quando "Leggi" era un occhio a parte)
+   restava larga quanto la riga e spingeva la matita fuori: la scheda scorreva di lato. */
+.my-viewing-item .my-viewing { flex: 1; min-width: 0; }
 .my-viewing { display: grid; gap: 4px; width: 100%; padding: 12px 14px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--ink); cursor: pointer; font: inherit; text-align: left; }
 .my-viewing:active { background: var(--surface-3); }
 .my-viewing-date { font-size: .84rem; font-weight: 700; }
 .my-viewing .review-summary { margin-top: 2px; }
 .my-viewing .diary-meta { margin: 0; }
-.my-viewing-notes { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: .86rem; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.my-viewing-notes { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: .86rem; line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 /* Serie TV: stato e avanzamento, stagioni con gli episodi, giudizio e giorni. */
 .movie-info-series { display: grid; gap: 14px; margin-top: 24px; }
@@ -2099,6 +2101,9 @@ dialog .onboarding-import > section { background: var(--surface-2); }
 .import-step-label { margin: 0; color: var(--muted); font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 #import-body > .import-steps + .import-step-title, #import-body > .import-steps + .import-dates { margin-top: -6px; }
 #import-body > .import-steps + .import-dates legend { font-size: 1.3rem; }
+/* Watchlist e voti di IMDb, passo 2: la watchlist appena importata, a parte, sopra la barra dei passi. */
+.import-chain-done { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--success-color) 12%, transparent); color: var(--ink); font-size: .9rem; font-weight: 600; line-height: 1.4; }
+.import-chain-done > .material-icons-outlined { flex: none; color: var(--success-color); font-size: 20px; }
 .import-step-title { margin: 0; font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
 .import-day-head.is-static { cursor: default; }
 .import-nav { align-items: center; }

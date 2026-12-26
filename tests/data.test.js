@@ -118,6 +118,10 @@ test('shows "I miei voti" on the movie card with every viewing and the average',
 	// Tutta la riga apre la lettura della visione; accanto la matita.
 	assert.deepEqual([...html.matchAll(/class="my-viewing viewing-read" type="button" data-viewing-id="([^"]+)"/g)].map(match => match[1]), ['c', 'b', 'a']);
 	assert.deepEqual([...html.matchAll(/viewing-edit" data-viewing-id="([^"]+)"/g)].map(match => match[1]), ['c', 'b', 'a']);
+	// La riga si stringe accanto alla matita: rigida, spingeva la matita fuori e la scheda scorreva di lato.
+	const css = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
+	assert.match(css, /\.my-viewing-item \.my-viewing \{ flex: 1; min-width: 0; \}/);
+	assert.doesNotMatch(css, /\.my-viewing-item \.viewing-read \{ flex: none; \}/);
 	// "Segna come visto" sta sotto l'Hypometro (movie-info.js), non qui: senza visioni la sezione è vuota.
 	assert.doesNotMatch(html, /mark-seen/);
 	assert.equal(views.renderMyViewings(data.movies[0]), '');
