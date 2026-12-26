@@ -4,11 +4,10 @@ Stato al 26 dicembre 2026. Serve a riprendere il lavoro da un altro computer sen
 
 ## A che punto siamo
 
-- `main` è alla **1.1.0**, l'ultima versione pubblicata.
-- La **2.0** è pronta sulla branch `allinea-sito` e non è ancora unita.
+- La **2.0.0** è pubblicata (26 dicembre 2026, tag `v2.0.0`): `allinea-sito` è unita a `main`. Le note sono in `release-notes/2.0.0.md`.
 - I 217 test automatici passano.
-- Il collaudo sul telefono è finito e i difetti trovati sono corretti.
-- **Si aspetta l'utente:** sta provando di persona l'app di prova, ripartita da zero (senza dati, dal benvenuto). Dopo le sue impressioni deciderà se unire e pubblicare. Finché prova, non cambiare i dati dell'app sul telefono.
+- Il collaudo sul telefono è finito e i difetti trovati sono corretti; l'utente ha provato di persona l'app di prova, dal benvenuto, con le sue importazioni vere da Letterboxd e IMDb.
+- **Da fare con l'utente:** l'aggiornamento dall'app pubblicata sul suo telefono (1.1.0 → 2.0.0), dall'avviso "È disponibile myCimmena 2.0.0". È la prima prova dal vero dell'installazione dall'app con il salto di versione.
 
 ## Cosa cambia nella 2.0
 
@@ -30,12 +29,8 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
 
 ## Cosa resta da fare
 
-1. Raccogliere le impressioni dell'utente e correggere quello che trova.
-2. Solo con il suo ok, pubblicare la 2.0.0:
-   - `npm run set-version -- 2.0.0`, perché ora la versione nei file è ancora 1.1.0;
-   - scrivere `release-notes/2.0.0.md`, che non esiste ancora;
-   - `npm test`, unire `allinea-sito` a `main`, push, controllare che `test.yml` sia verde;
-   - tag `v2.0.0`: `release.yml` compila, firma e pubblica. La chiave di firma è nei Secrets di GitHub, quindi si può fare da qualsiasi computer.
+1. Raccogliere le impressioni dell'utente sulla 2.0.0 pubblicata e correggere quello che trova (le prossime versioni partono da `main`).
+2. ~~Pubblicare la 2.0.0~~: fatto il 26 dicembre, con l'ok dell'utente (`npm run set-version -- 2.0.0`, note, unione in `main`, tag `v2.0.0`: `release.yml` compila, firma e pubblica).
 3. **Serie e serate** (24 dicembre, da provare sul telefono): a fine serata l'app chiede quanti episodi di ogni serie avete visto; le serie in corso possono andare in una serata dalla loro scheda; le vecchie visioni "da film" di una serie si sistemano all'avvio o col pulsante "Quali episodi?" del diario. Le regole sono in PIANO.md, §7 "Serie e serate". Nelle note della 2.0 va detto.
 4. **Via "dove" e "con chi"** (24 dicembre, da provare sul telefono): tolti da diario, serata (luogo, anche nell'immagine da condividere, nel calendario e nella notifica), benvenuto e profilo. I valori vecchi restano nei dati, nascosti. Le stagioni nella scheda di una serie si aprono una alla volta.
 5. **Profilo essenziale** (24 dicembre, da provare sul telefono): benvenuto e profilo chiedono solo nome, compleanno e film del cuore. "Due chiacchiere" non c'è più (il film del cuore è in "Chi sei?"), e nelle statistiche non c'è più la carta del regista. Le risposte vecchie restano nel profilo, nascoste.
@@ -62,7 +57,7 @@ Sul telefono, con la build di prova: benvenuto completo, ricerca e aggiunta, wat
 **Non provato dal vero:**
 - l'invio di una segnalazione (compilata ma non spedita);
 - l'installazione di un aggiornamento dall'app (provata solo la ricerca);
-- l'aggiornamento della 1.1.0 pubblicata alla 2.0 con i suoi dati. Lo schema del database è lo stesso (versione 2), ma conviene provarlo prima della release;
+- l'aggiornamento della 1.1.0 pubblicata alla 2.0 sul telefono. Provato nel browser il 26 dicembre: la 1.1.0 vera con dati tipici (watchlist con Hypometro, serata con luogo, visioni con dove e con chi, serie con episodi, voto e nota, una serie vista "come un film"), poi la 2.0 sulla stessa origine. Dati tutti presenti, benvenuto non ripartito, nessun errore;
 - l'orizzontale sul telefono (visto solo nel browser, a 781×361);
 - altri modelli di telefono.
 
