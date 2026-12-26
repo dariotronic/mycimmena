@@ -163,6 +163,37 @@ test('home picks three random films to vote and keeps them until you come back',
 	assert.match(read('../www/script.js'), /addEventListener\('hashchange'[\s\S]*?resetHomePicks\(\)/);
 });
 
+test('home shows random titles to watch each visit, or the most awaited when the Hypometro has votes', () => {
+	const movie = (index, votes = 0) => ({ id: `tt${index}`, title: `Titolo ${index}`, year: 2000, added_at: `2026-01-${String(index).padStart(2, '0')}`, votes: votes ? { total: votes, count: 1 } : { total: 0, count: 0 }, hype: votes || null });
+	const data = { upcoming: null, movies: Array.from({ length: 12 }, (_, index) => movie(index + 1)), viewings: [] };
+	// Numeri a caso ma ripetibili.
+	let seed = 7;
+	const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+	const views = makeViews({ getData: () => data, random });
+	const carousel = () => {
+		const html = views.renderHome();
+		const start = html.indexOf('home-section-carousel');
+		return { title: (html.slice(start).match(/home-section-title">([^<]+)</) || [])[1], titles: [...html.slice(start, html.indexOf('</section>', start)).matchAll(/home-poster-card-title">Titolo (\d+)/g)].map(match => Number(match[1])) };
+	};
+	const first = carousel();
+	assert.equal(first.title, 'Da vedere');
+	assert.equal(first.titles.length, 8);
+	assert.notDeepEqual(first.titles, [12, 11, 10, 9, 8, 7, 6, 5], 'non gli ultimi aggiunti: a caso');
+	assert.equal(new Set(first.titles).size, 8, 'senza doppioni');
+	assert.deepEqual(carousel().titles, first.titles, 'agli altri render la scelta resta la stessa');
+	// Un titolo che esce dalla watchlist lascia il posto a un altro; gli altri restano dove sono.
+	data.movies = data.movies.filter(item => item.id !== `tt${first.titles[0]}`);
+	const after = carousel().titles;
+	assert.deepEqual(after.slice(0, 7), first.titles.slice(1));
+	assert.equal(after.length, 8);
+	// Tornando sulla Home, un'altra scelta.
+	views.resetHomePicks();
+	assert.notDeepEqual(carousel().titles, after);
+	// Con i voti nell'Hypometro: i più attesi, dal voto più alto.
+	data.movies = [...data.movies, movie(20, 3), movie(21, 5)];
+	assert.deepEqual(carousel(), { title: 'I più attesi', titles: [21, 20] });
+});
+
 test('the zoom of the scatter charts stays inside the data and keeps the focus point still', async () => {
 	const { chartScale, HYPE_FULL_VIEW, HYPE_MAX_ZOOM, hypeGridHtml, hypeShifts, panView, viewZoom, zoomView } = await import('../www/assets/js/hype-zoom.js');
 	const close = (actual, expected) => Object.keys(expected).forEach(key => assert.ok(Math.abs(actual[key] - expected[key]) < 1e-9, `${key}: ${actual[key]} ≠ ${expected[key]}`));

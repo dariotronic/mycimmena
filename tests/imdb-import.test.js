@@ -109,7 +109,7 @@ test('tells the IMDb files apart by their content: ratings, a list of seen films
 	const html = renderImportBody({ job, phase: 'idle' });
 	assert.match(html, /2 titoli, 1 già visto, lasciato fuori/);
 	assert.match(html, /Entrano subito, con i titoli del file\. Locandine e attori arrivano dopo/);
-	assert.match(html, /<summary>I titoli \(2\)<\/summary>/);
+	assert.match(html, /<summary><span>I titoli \(2\)<\/span>/);
 	assert.deepEqual(moviesToImport(job).map(movie => [movie.id, movie.title, movie.fileTitle, movie.lookup, movie.facts.genre, movie.facts.runtime]), [['tt0000008', 'Ottavo', 'Ottavo', true, 'Drama', '100 min'], ['tt0000009', 'Nono', 'Nono', true, 'Drama', '100 min']]);
 });
 
@@ -138,11 +138,15 @@ test('finds the catch-up days and lets the user keep the dates day by day', asyn
 	assert.deepEqual(first.viewings, [{ date: null, rating: 8, notes: '' }], 'il segno "marked" non si salva');
 	assert.deepEqual(series.viewings, [{ date: null, rating: 7, notes: '', scope: 'series', round: 1 }]);
 	const html = renderDateChoices(job);
-	assert.match(html, /IMDb dà il giorno del voto, non quello della visione\. In 1 giorno hai votato 5 o più titoli insieme: li avrai recuperati\./);
-	assert.match(html, /<input type="checkbox" data-import-keep-day="2017-06-11">[\s\S]*<strong>11 giugno 2017<\/strong><small>5 titoli: spunta se li hai visti quel giorno<\/small>/);
-	assert.match(html, /<summary>Quali titoli<\/summary><p>Primo, Dodicesimo, Una serie, Quarto, Quinto<\/p>/);
-	assert.match(html, /<input type="checkbox" data-import-keep-other checked>[\s\S]*Gli altri giorni[\s\S]*2 titoli, al massimo 4 per giorno/);
-	assert.doesNotMatch(html, /data-import-days/, 'con un giorno solo niente "Spunta tutti"');
+	assert.match(html, /IMDb dà il giorno del voto, non quello della visione\. In 1 giorno hai votato 5 o più titoli insieme: li avrai recuperati\. Accendi solo i giorni/);
+	// Ogni giorno affollato: il foglietto del calendario, quanti titoli, l'interruttore (spento) e i primi titoli.
+	assert.match(html, /<h3>Il giorno affollato<\/h3>/);
+	assert.match(html, /<b>11<\/b><small>giu<\/small><small>2017<\/small>[\s\S]*<strong>5 titoli<\/strong>[\s\S]*<input class="import-switch" type="checkbox" role="switch" aria-label="11 giugno 2017, 5 titoli: li ho visti quel giorno" data-import-keep-day="2017-06-11">/);
+	assert.match(html, /<span class="import-day-preview">Primo, Dodicesimo, Una serie e altri 2<\/span>[\s\S]*<p>Primo, Dodicesimo, Una serie, Quarto, Quinto<\/p>/);
+	assert.match(html, /<strong>Gli altri giorni<\/strong><small>2 titoli, al massimo 4 per giorno[^<]*<\/small>[\s\S]*data-import-keep-other checked>/);
+	assert.doesNotMatch(html, /data-import-days/, 'con un giorno solo niente "Tutti con la data"');
+	// Sotto, la barra: quante visioni tengono la data.
+	assert.match(html, /data-import-dates-bar style="width: 28\.6%"[\s\S]*data-import-dated>2<\/b> con la data[\s\S]*data-import-undated>5<\/b> senza/);
 	assert.match(html, /data-import-dates-status>Così 2 visioni hanno la data e 5 restano senza/);
 	// Quel giorno li ho visti davvero: tengono la data.
 	job.keepDays = { '2017-06-11': true };
@@ -159,12 +163,13 @@ test('finds the catch-up days and lets the user keep the dates day by day', asyn
 	// Senza giorni affollati: una spunta sola, già messa.
 	const calm = await matchedJob(historyFromCsvs([{ text: [RATINGS_HEAD, rated('tt0000001', 8, '2017-06-11', 'Primo'), rated('tt0000006', 10, '2021-03-05', 'Sesto')].join('\n') }]));
 	assert.deepEqual(busyDays(calm), []);
-	assert.match(renderDateChoices(calm), /data-import-keep-other checked>[\s\S]*<strong>Tieni le date<\/strong><small>2 titoli: togli la spunta/);
+	assert.match(renderDateChoices(calm), /<strong>Tieni le date<\/strong><small>2 titoli: spegni se non sono i giorni in cui li hai visti<\/small>[\s\S]*data-import-keep-other checked>/);
+	assert.doesNotMatch(renderDateChoices(calm), /giorn[oi] affollat/);
 	assert.ok(viewingsToImport(calm).every(item => item.viewings[0].date));
-	// Più giorni affollati: "Spunta tutti" e "Togli tutti".
+	// Più giorni affollati: "Tutti con la data" e "Tutti senza".
 	const many = [RATINGS_HEAD, ...Array.from({ length: 10 }, (_, index) => rated(`tt00001${String(index).padStart(2, '0')}`, 7, index < 5 ? '2018-01-01' : '2018-02-02', `T${index}`))].join('\n');
 	const crowded = await matchedJob(historyFromCsvs([{ text: many }]));
-	assert.match(renderDateChoices(crowded), /data-import-days="all">Spunta tutti[\s\S]*data-import-days="none">Togli tutti/);
+	assert.match(renderDateChoices(crowded), /<h3>2 giorni affollati<\/h3>[\s\S]*data-import-days="all">Tutti con la data[\s\S]*data-import-days="none">Tutti senza/);
 	assert.doesNotMatch(renderDateChoices(crowded), /data-import-keep-other/, 'non ci sono altri giorni');
 	// Un diario vero (Letterboxd, con le date di visione) non chiede niente.
 	const diary = await matchedJob({ source: 'letterboxd', entries: [{ imdbId: 'tt0000001', title: 'Primo', year: '1990', type: 'movie', viewings: [{ date: '2024-01-01', rating: 8, notes: '' }] }] });

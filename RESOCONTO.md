@@ -6,7 +6,7 @@ Stato al 26 dicembre 2026. Serve a riprendere il lavoro da un altro computer sen
 
 - `main` è alla **1.1.0**, l'ultima versione pubblicata.
 - La **2.0** è pronta sulla branch `allinea-sito` e non è ancora unita.
-- I 205 test automatici passano.
+- I 206 test automatici passano.
 - Il collaudo sul telefono è finito e i difetti trovati sono corretti.
 - **Si aspetta l'utente:** sta provando di persona l'app di prova, ripartita da zero (senza dati, dal benvenuto). Dopo le sue impressioni deciderà se unire e pubblicare. Finché prova, non cambiare i dati dell'app sul telefono.
 
@@ -46,6 +46,7 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
 10. **Importazioni grandi** (26 dicembre, provate sul telefono con l'importazione vera dell'utente): le date dei voti si scelgono giorno per giorno (un giorno con 5 o più titoli è "affollato" e parte senza data; gli altri tengono la data). L'abbinamento va avanti anche usando altre app, con l'avanzamento nella notifica; con lo schermo spento si ferma, quindi l'app tiene acceso lo schermo e lo chiede nel testo (l'utente ha detto che basta così). Watchlist e diario si disegnano 50 righe alla volta, senza effetti su filtri e ricerca. Dettagli in PIANO.md, §6 e §9.
 11. **Dopo l'importazione vera dell'utente** (26 dicembre, provati nel browser con i suoi file, da provare sul telefono): nel benvenuto, sotto il film del cuore, l'anteprima dei colori con le pastiglie e "Rimescola colori". La finestra dell'importazione con i file già scelti si apre già sull'abbinamento (prima lampeggiava la scelta del file, due volte: watchlist e diario). Le serie arrivate dai voti di IMDb (solo il voto, senza episodi) contano tra le serie nelle statistiche e compaiono nel diario e nella ricerca; il passaggio della chiave e la scheda light di una serie dicono che con OMDb stagioni ed episodi arrivano da soli. Dettagli in PIANO.md, §4, §7 e §9.
 12. **IMDb senza abbinamento** (26 dicembre, da provare sul telefono): i file di IMDb hanno già l'id, quindi i titoli entrano subito, con il titolo del file (in italiano per l'utente), genere, regista, durata e voto IMDb dal file; locandine e attori arrivano dopo, in sottofondo. Prima ogni titolo passava dalla ricerca (circa 6 minuti per 700 titoli) e prendeva il titolo inglese. Nelle Impostazioni, "Titoli importati" → "Uniforma i titoli" passa ai nomi internazionali (quelli delle ricerche e di OMDb) e torna indietro quando si vuole; le ricerche nelle liste trovano i titoli con tutti e due i nomi. I dati sul telefono dell'utente vengono dall'importazione di prima (titoli inglesi, senza titoli del file): per vedere la novità va rifatta l'importazione. Dettagli in PIANO.md, §3 e §9.
+13. **Dopo la seconda importazione dell'utente** (26 dicembre, la prima parte provata sul telefono con i suoi dati): titoli in italiano, locandine e attori arrivati per tutti; i registi del file, attaccati dalla virgola, si mostrano con lo spazio. La scelta delle date è rifatta nella grafica (foglietti del calendario, interruttori, barra delle visioni con la data); nella Home "Da vedere" mostra 8 titoli a caso a ogni visita (con voti nell'Hypometro restano "I più attesi"). Dettagli in PIANO.md, §6 e §9.
 
 ## Cosa è stato provato
 

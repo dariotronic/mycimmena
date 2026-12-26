@@ -16,6 +16,9 @@ import { startList } from './progressive.js';
 
 export { catCell, catCells };
 
+// Locandine nel carosello della Home ("I più attesi" o "Da vedere").
+export const HOME_CAROUSEL = 8;
+
 // Ordinamenti della watchlist: le icone delle linguette (sprite in index.html, disegnate per il Club) si cambiano qui;
 // `label` è il nome letto dagli screen reader e mostrato passando il mouse. Per l'Hypometro il secchiello di popcorn.
 export const SORT_FIELDS = Object.freeze([
@@ -199,24 +202,36 @@ export function createViews(context) {
 		return `<div class="birthday-banner" role="status"><p class="birthday-title">🎂 Buon compleanno${name}!</p>${favorite}</div>`;
 	}
 
-	// Film da votare mostrati nella Home: tre a caso tra quelli visti e mai votati, scelti di nuovo ogni volta che si
-	// arriva sulla Home (resetHomePicks, a ogni cambio di pagina in script.js). Finché si resta sulla pagina la scelta non
-	// cambia agli altri render (un voto dato, locandine arrivate in sottofondo): un film votato lascia il posto a un altro.
+	// Scelte a caso della Home: tre film visti e mai votati ("Da votare") e, senza voti nell'Hypometro, otto titoli della
+	// watchlist ("Da vedere"). Si scelgono di nuovo ogni volta che si arriva sulla Home (resetHomePicks, a ogni cambio di
+	// pagina in script.js). Finché si resta sulla pagina la scelta non cambia agli altri render (un voto dato, locandine
+	// arrivate in sottofondo): un titolo che esce (votato, visto, tolto) lascia il posto a un altro.
 	let homeTodoIds = null;
+	let homeWatchIds = null;
 	function resetHomePicks() {
 		homeTodoIds = null;
+		homeWatchIds = null;
+	}
+	// Fino a `count` id a caso tra `ids`, tenendo, nello stesso ordine, quelli già scelti che ci sono ancora.
+	function keepOrPick(previous, ids, count) {
+		const available = new Set(ids);
+		const picked = (previous || []).filter(id => available.has(id)).slice(0, count);
+		const rest = [...available].filter(id => !picked.includes(id));
+		while (picked.length < count && rest.length) picked.push(rest.splice(Math.floor(random() * rest.length), 1)[0]);
+		return picked;
 	}
 	function pickHomeTodo(candidates) {
-		const ids = new Set(candidates.map(viewing => viewing.movieId));
-		const picked = (homeTodoIds || []).filter(id => ids.has(id));
-		const rest = candidates.map(viewing => viewing.movieId).filter(id => !picked.includes(id));
-		while (picked.length < 3 && rest.length) picked.push(rest.splice(Math.floor(random() * rest.length), 1)[0]);
-		homeTodoIds = picked;
-		return candidates.filter(viewing => picked.includes(viewing.movieId));
+		homeTodoIds = keepOrPick(homeTodoIds, candidates.map(viewing => viewing.movieId), 3);
+		return candidates.filter(viewing => homeTodoIds.includes(viewing.movieId));
+	}
+	function pickHomeWatch(movies) {
+		const byId = new Map(movies.map(movie => [movie.id, movie]));
+		homeWatchIds = keepOrPick(homeWatchIds, movies.map(movie => movie.id), HOME_CAROUSEL);
+		return homeWatchIds.map(id => byId.get(id));
 	}
 
 	// Home, sotto la serata: prima le serie in corso (a portata di dito, per segnare il prossimo episodio), poi i più
-	// attesi della watchlist (Hypometro; senza voti, gli ultimi aggiunti), tre film visti ancora da votare e le ultime
+	// attesi della watchlist (Hypometro; senza voti, otto titoli a caso), tre film visti ancora da votare e le ultime
 	// visioni. Toccando una riga si apre la scheda (data-movie-row, movie-info.js).
 	function renderHomeExtras() {
 		const data = getData();
@@ -225,9 +240,9 @@ export function createViews(context) {
 		if (watching) sections.push(watching);
 		const byAdded = (first, second) => (second.added_at || '').localeCompare(first.added_at || '');
 		const voted = (data.movies || []).filter(movie => watchlistVotes(movie).total);
-		const awaited = (voted.length ? voted : [...(data.movies || [])])
-			.sort((first, second) => watchlistVotes(second).total - watchlistVotes(first).total || byAdded(first, second))
-			.slice(0, 8);
+		const awaited = voted.length
+			? voted.sort((first, second) => watchlistVotes(second).total - watchlistVotes(first).total || byAdded(first, second)).slice(0, HOME_CAROUSEL)
+			: pickHomeWatch(data.movies || []);
 		if (awaited.length) {
 			sections.push(homeSection(voted.length ? 'I più attesi' : 'Da vedere', awaited.map(movie => homePosterCard(movie, voteMarker(movie))).join(''), '#lista', 'Watchlist', 'carousel'));
 		}

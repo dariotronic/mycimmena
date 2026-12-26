@@ -2004,22 +2004,62 @@ dialog .onboarding-import > section { background: var(--surface-2); }
 .import-candidate img, .import-candidate-empty { flex: none; width: 36px; height: 54px; border-radius: 6px; object-fit: cover; background: var(--clay-wash); }
 .import-candidate span { display: grid; gap: 2px; }
 .import-candidate small { color: var(--muted); font-size: .76rem; }
-.import-dates { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 14px; border: 0; border-radius: var(--radius-lg); background: var(--surface-2); }
-.import-dates legend { float: left; width: 100%; margin: 0 0 2px; padding: 0; font-size: 1rem; font-weight: 700; }
+/* Le date di un'importazione: i giorni affollati in un elenco con il foglietto del calendario, l'interruttore e i
+   titoli a scomparsa; sotto, la barra di quante visioni tengono la data. */
+.import-dates { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.import-dates legend { float: left; width: 100%; margin: 0; padding: 0; font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; }
 .import-dates .help-text { margin: 0; }
-.import-date-option { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
-.import-date-option input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); }
-.import-date-option span { display: grid; gap: 2px; }
-.import-date-option small { color: var(--muted); font-size: .8rem; line-height: 1.4; }
-.import-date-option:has(input:checked) { box-shadow: inset 0 0 0 2px var(--accent); }
-.import-days { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.import-day { display: grid; gap: 4px; }
-.import-days-all { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.import-day-titles { padding: 0 10px; }
-.import-day-titles summary { color: var(--accent); font-size: .82rem; font-weight: 600; cursor: pointer; }
-.import-day-titles p { margin: 6px 0 4px; color: var(--muted); font-size: .82rem; line-height: 1.5; }
-.import-found summary, .feedback-tech summary { color: var(--rust); cursor: pointer; font-size: .88rem; font-weight: 600; }
-.import-found ul { margin: 8px 0 0; padding-left: 20px; font-size: .9rem; line-height: 1.6; }
+.import-days-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 4px; }
+.import-days-head h3 { margin: 0; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.import-days-all { display: flex; gap: 6px; }
+.import-chip { min-height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; font-size: .78rem; font-weight: 600; }
+.import-chip:active { background: var(--surface-2); }
+.import-days { display: grid; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); list-style: none; }
+.import-day { min-width: 0; }
+.import-day + .import-day { border-top: 1px solid var(--line); }
+.import-day-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.import-day-tile { display: grid; justify-items: center; align-content: center; width: 50px; height: 56px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); line-height: 1.05; transition: background .2s ease, color .2s ease; }
+.import-day-tile b { color: var(--ink); font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; transition: color .2s ease; }
+.import-day-tile small { font-size: .62rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.import-day-tile-icon .material-icons-outlined { color: inherit; font-size: 26px; }
+.import-day-head:has(input:checked) .import-day-tile { background: var(--accent); color: var(--on-accent); }
+.import-day-head:has(input:checked) .import-day-tile b { color: var(--on-accent); }
+.import-day-copy { display: grid; gap: 1px; min-width: 0; }
+.import-day-copy strong { font-size: .95rem; font-weight: 700; }
+.import-day-copy small { color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.import-day-copy .import-day-state { margin-top: 3px; font-size: .74rem; font-weight: 700; }
+.import-day-on { color: var(--accent); }
+.import-day-head:has(input:checked) .import-day-off, .import-day-head:not(:has(input:checked)) .import-day-on { display: none; }
+.import-switch { position: relative; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 999px; background: var(--surface-3); cursor: pointer; transition: background .2s ease; appearance: none; -webkit-appearance: none; }
+.import-switch::after { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); content: ''; transition: transform .2s ease; }
+.import-switch:checked { background: var(--accent); }
+.import-switch:checked::after { background: var(--on-accent); transform: translateX(18px); }
+.import-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.import-day-titles { min-width: 0; margin-top: -4px; padding: 0 14px 12px 76px; }
+.import-day-titles summary { display: flex; min-width: 0; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; font-size: .8rem; list-style: none; }
+.import-day-titles summary::-webkit-details-marker { display: none; }
+.import-day-titles summary .material-icons-outlined { flex: none; margin-left: auto; color: var(--accent); font-size: 20px; transition: transform .2s ease; }
+.import-day-preview { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-day-hide { display: none; color: var(--accent); font-weight: 600; }
+.import-day-titles[open] .import-day-preview { display: none; }
+.import-day-titles[open] .import-day-hide { display: inline; }
+.import-day-titles[open] summary .material-icons-outlined { transform: rotate(180deg); }
+.import-day-titles p { max-height: 40vh; margin: 8px 0 0; padding: 10px 12px; overflow-y: auto; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); font-size: .8rem; line-height: 1.55; overscroll-behavior: contain; }
+.import-dates-meter { display: grid; gap: 8px; padding: 14px; border-radius: var(--radius-lg); background: var(--accent-wash); }
+.import-dates-bar { height: 10px; overflow: hidden; border-radius: 999px; background: var(--surface-3); }
+.import-dates-bar span { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .3s ease; }
+.import-dates-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .82rem; }
+.import-dates-legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.import-dates-legend b { color: var(--ink); font-weight: 700; }
+.import-dates-legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-3); }
+.import-dates-dated i { background: var(--accent); }
+.feedback-tech summary { color: var(--rust); cursor: pointer; font-size: .88rem; font-weight: 600; }
+.import-found { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.import-found summary { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; cursor: pointer; font-size: .92rem; font-weight: 600; list-style: none; -webkit-tap-highlight-color: transparent; }
+.import-found summary::-webkit-details-marker { display: none; }
+.import-found summary .material-icons-outlined { color: var(--accent); font-size: 22px; transition: transform .2s ease; }
+.import-found[open] summary .material-icons-outlined { transform: rotate(180deg); }
+.import-found ul { max-height: 50vh; margin: 0; padding: 10px 14px 12px 32px; overflow-y: auto; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; line-height: 1.6; overscroll-behavior: contain; }
 .update-notes { max-height: 40vh; margin: 8px 0; overflow: auto; font-size: .92rem; line-height: 1.55; white-space: pre-wrap; }
 .update-notes:focus { outline: none; }
 .update-progress[hidden], .update-status:empty { display: none; }

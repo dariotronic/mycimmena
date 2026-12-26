@@ -5,7 +5,7 @@
 // Si può chiudere a metà: il lavoro resta salvato (con il suo kind) e alla riapertura si riprende.
 import { escapeHtml, formatDate, movieName } from './domain.js';
 import { searchImdb } from './imdb.js';
-import { hydrateIcons } from './icons.js';
+import { hydrateIcons, icon } from './icons.js';
 import { showErrorToast, showToast } from './toasts.js';
 import { createJob, IMPORT_SOURCES, jobSummary, moviesToImport, readWatchlistFiles, resolveDoubt, runMatching, sortImportFiles } from './watchlist-import.js';
 import { createBackgroundTask } from './background-task.js';
@@ -77,17 +77,49 @@ export const fileInput = (attribute, label) => `<label class="button file-button
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 // Cosa succede con le scelte fatte: sotto le date, e di nuovo a ogni spunta.
-export function datesStatus(job) {
+// Quante visioni hanno la data e quante no, con le scelte di adesso (per la barra sotto i giorni).
+export function datesCounts(job) {
 	const undated = undatedCount(job);
-	const dated = viewingCount(job) - undated;
+	return { dated: viewingCount(job) - undated, undated };
+}
+
+export function datesStatus(job) {
+	const { dated, undated } = datesCounts(job);
 	if (!undated) return 'Così tutte le visioni hanno la loro data.';
 	if (!dated) return 'Così tutte le visioni restano senza data: stanno in fondo al diario e contano solo nelle statistiche di sempre.';
 	return `Così ${plural(dated, 'visione ha', 'visioni hanno')} la data e ${plural(undated, 'resta', 'restano')} senza: quelle stanno in fondo al diario e contano solo nelle statistiche di sempre.`;
 }
 
+const MONTHS_SHORT = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+// Il giorno come un foglietto del calendario: numero, mese e anno.
+function dayTile(date) {
+	const [year, month, day] = String(date).split('-');
+	return `<span class="import-day-tile" aria-hidden="true"><b>${Number(day)}</b><small>${escapeHtml(MONTHS_SHORT[Number(month) - 1] || '')}</small><small>${escapeHtml(year)}</small></span>`;
+}
+// I primi titoli di un giorno, e quanti altri.
+const PREVIEW_TITLES = 3;
+const titlesPreview = titles => `${titles.slice(0, PREVIEW_TITLES).join(', ')}${titles.length === PREVIEW_TITLES + 1 ? ' e un altro' : titles.length > PREVIEW_TITLES ? ` e altri ${titles.length - PREVIEW_TITLES}` : ''}`;
+// La barra sotto i giorni: quante visioni con la data (colore pieno) e quante senza.
+export function datesMeter(job) {
+	const { dated, undated } = datesCounts(job);
+	const share = dated + undated ? Math.round((dated / (dated + undated)) * 1000) / 10 : 0;
+	return `
+		<div class="import-dates-meter">
+			<div class="import-dates-bar" aria-hidden="true"><span data-import-dates-bar style="width: ${share}%"></span></div>
+			<div class="import-dates-legend" aria-hidden="true">
+				<span class="import-dates-dated"><i></i><b data-import-dated>${dated}</b> con la data</span>
+				<span class="import-dates-undated"><i></i><b data-import-undated>${undated}</b> senza</span>
+			</div>
+			<p class="help-text" role="status" data-import-dates-status>${escapeHtml(datesStatus(job))}</p>
+		</div>
+	`;
+}
+
 // Le date segnate (del voto, o di quando un film è stato segnato come visto): quali tenere, prima di salvare.
 // I giorni con almeno BUSY_DAY titoli uno per uno, con i loro titoli, di partenza senza data; gli altri giorni insieme,
-// di partenza con la data (keepsDate in history-import.js).
+// di partenza con la data (keepsDate in history-import.js). Ogni giorno ha un interruttore: acceso, i titoli di quel
+// giorno tengono la data. Le caselle restano checkbox (il codice legge `checked`), disegnate come gli interruttori
+// delle Impostazioni.
 export function renderDateChoices(job) {
 	const marked = markedCount(job);
 	if (!marked) return '';
@@ -97,42 +129,58 @@ export function renderDateChoices(job) {
 		? 'IMDb dà il giorno del voto, non quello della visione.'
 		: `Per ${plural(marked, 'film', 'film')} Letterboxd dà il giorno in cui ${marked === 1 ? 'l’hai segnato' : 'li hai segnati'} come visti, non quello della visione.`;
 	const others = marked - busy.reduce((sum, day) => sum + day.count, 0);
-	const choice = (attribute, checked, title, help, more = '') => `
+	const state = '<small class="import-day-state" aria-hidden="true"><span class="import-day-on">Tengono la data</span><span class="import-day-off">Senza data</span></small>';
+	const row = ({ attribute, checked, tile, title, help = '', label, more = '' }) => `
 		<li class="import-day">
-			<label class="import-date-option">
-				<input type="checkbox" ${attribute}${checked ? ' checked' : ''}>
-				<span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(help)}</small></span>
+			<label class="import-day-head">
+				${tile}
+				<span class="import-day-copy"><strong>${escapeHtml(title)}</strong>${help ? `<small>${escapeHtml(help)}</small>` : ''}${state}</span>
+				<input class="import-switch" type="checkbox" role="switch" aria-label="${escapeHtml(label)}" ${attribute}${checked ? ' checked' : ''}>
 			</label>
 			${more}
 		</li>
 	`;
-	const days = busy.map(day => choice(
-		`data-import-keep-day="${escapeHtml(day.date)}"`,
-		job.keepDays?.[day.date] === true,
-		formatDate(day.date),
-		`${plural(day.count, 'titolo', 'titoli')}: spunta se li hai visti quel giorno`,
-		`<details class="import-day-titles"><summary>Quali titoli</summary><p>${escapeHtml(day.titles.join(', '))}</p></details>`
-	));
-	const rest = others > 0 ? choice(
-		'data-import-keep-other',
-		job.keepOtherDays !== false,
-		busy.length ? 'Gli altri giorni' : 'Tieni le date',
-		busy.length
+	const days = busy.map(day => row({
+		attribute: `data-import-keep-day="${escapeHtml(day.date)}"`,
+		checked: job.keepDays?.[day.date] === true,
+		tile: dayTile(day.date),
+		title: plural(day.count, 'titolo', 'titoli'),
+		label: `${formatDate(day.date)}, ${plural(day.count, 'titolo', 'titoli')}: li ho visti quel giorno`,
+		more: `
+			<details class="import-day-titles">
+				<summary><span class="import-day-preview">${escapeHtml(titlesPreview(day.titles))}</span><span class="import-day-hide">Nascondi i titoli</span>${icon('expand_more')}</summary>
+				<p>${escapeHtml(day.titles.join(', '))}</p>
+			</details>
+		`
+	}));
+	const rest = others > 0 ? row({
+		attribute: 'data-import-keep-other',
+		checked: job.keepOtherDays !== false,
+		tile: `<span class="import-day-tile import-day-tile-icon" aria-hidden="true">${icon('event')}</span>`,
+		title: busy.length ? 'Gli altri giorni' : 'Tieni le date',
+		help: busy.length
 			? `${plural(others, 'titolo', 'titoli')}, al massimo ${BUSY_DAY - 1} per giorno: probabilmente visti quel giorno`
-			: `${plural(others, 'titolo', 'titoli')}: togli la spunta se non sono i giorni in cui li hai visti`
-	) : '';
+			: `${plural(others, 'titolo', 'titoli')}: spegni se non sono i giorni in cui li hai visti`,
+		label: busy.length ? 'Gli altri giorni: tieni le date' : 'Tieni le date'
+	}) : '';
 	return `
 		<fieldset class="import-dates">
 			<legend>Le date</legend>
-			<p class="help-text">${escapeHtml(lead)}${busy.length ? ` In ${plural(busy.length, 'giorno', 'giorni')} hai ${imdb ? 'votato' : 'segnato'} ${BUSY_DAY} o più titoli insieme: li avrai recuperati. Spunta solo i giorni in cui li hai visti davvero, gli altri restano senza data.` : ''}</p>
-			${busy.length > 1 ? `
-				<div class="import-days-all">
-					<button class="text-button" type="button" data-import-days="all">Spunta tutti</button>
-					<button class="text-button" type="button" data-import-days="none">Togli tutti</button>
+			<p class="help-text">${escapeHtml(lead)}${busy.length ? ` In ${plural(busy.length, 'giorno', 'giorni')} hai ${imdb ? 'votato' : 'segnato'} ${BUSY_DAY} o più titoli insieme: li avrai recuperati. Accendi solo i giorni in cui li hai visti davvero, gli altri restano senza data.` : ''}</p>
+			${busy.length ? `
+				<div class="import-days-head">
+					<h3>${busy.length === 1 ? 'Il giorno affollato' : `${busy.length} giorni affollati`}</h3>
+					${busy.length > 1 ? `
+						<div class="import-days-all">
+							<button class="import-chip" type="button" data-import-days="all">Tutti con la data</button>
+							<button class="import-chip" type="button" data-import-days="none">Tutti senza</button>
+						</div>
+					` : ''}
 				</div>
+				<ul class="import-days">${days.join('')}</ul>
 			` : ''}
-			<ul class="import-days">${days.join('')}${rest}</ul>
-			<p class="help-text" role="status" data-import-dates-status>${escapeHtml(datesStatus(job))}</p>
+			${rest ? `<ul class="import-days">${rest}</ul>` : ''}
+			${datesMeter(job)}
 		</fieldset>
 	`;
 }
@@ -244,7 +292,7 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 		${seriesNote(job, matched)}
 		${matched.length ? `
 			<details class="import-found">
-				<summary>${fromFile ? 'I titoli' : 'Titoli trovati'} (${matched.length})</summary>
+				<summary><span>${fromFile ? 'I titoli' : 'Titoli trovati'} (${matched.length})</span>${icon('expand_more')}</summary>
 				<ul>${matched.map(item => `<li>${escapeHtml(movieName(item.movie))}</li>`).join('')}</ul>
 			</details>
 		` : ''}
@@ -440,9 +488,17 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		finish(`Watchlist importata: ${plural(added.length, 'titolo', 'titoli')}.`);
 	}
 
+	// Dopo una scelta cambiano solo la barra e la riga che dice cosa succede (i titoli aperti restano aperti).
 	function showDatesStatus() {
 		const status = body.querySelector('[data-import-dates-status]');
 		if (status) status.textContent = datesStatus(job);
+		const { dated, undated } = datesCounts(job);
+		const bar = body.querySelector('[data-import-dates-bar]');
+		if (bar) bar.style.width = `${dated + undated ? Math.round((dated / (dated + undated)) * 1000) / 10 : 0}%`;
+		const datedText = body.querySelector('[data-import-dated]');
+		if (datedText) datedText.textContent = String(dated);
+		const undatedText = body.querySelector('[data-import-undated]');
+		if (undatedText) undatedText.textContent = String(undated);
 	}
 
 	async function discard() {
