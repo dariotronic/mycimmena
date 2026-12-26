@@ -4,12 +4,13 @@ import { escapeHtml } from './domain.js';
 import { DAILY_LIMIT, FEEDBACK_TYPES, MAX_IMAGES, MAX_MESSAGE, sendFeedback, sentToday, shrinkImage, techInfo, validateFeedback } from './feedback.js';
 import { hydrateIcons } from './icons.js';
 import { showErrorToast, showToast } from './toasts.js';
+import { t } from './i18n.js';
 
 export function renderFeedbackForm({ tech = '' } = {}) {
 	return `
 		<form class="feedback-form" data-feedback-form novalidate>
 			<fieldset class="feedback-types">
-				<legend>Di cosa si tratta?</legend>
+				<legend>${t('Di cosa si tratta?')}</legend>
 				<div class="onboarding-chips" role="radiogroup">
 					${FEEDBACK_TYPES.map((option, index) => `
 						<label class="onboarding-chip"><input type="radio" name="type" value="${option.value}"${index === 0 ? ' checked' : ''}><span>${escapeHtml(option.label)}</span></label>
@@ -17,30 +18,30 @@ export function renderFeedbackForm({ tech = '' } = {}) {
 				</div>
 			</fieldset>
 			<div class="field">
-				<label for="feedback-message">Racconta</label>
-				<textarea id="feedback-message" name="message" rows="6" maxlength="${MAX_MESSAGE}" required placeholder="Cosa è successo, o cosa ti piacerebbe?"></textarea>
+				<label for="feedback-message">${t('Racconta')}</label>
+				<textarea id="feedback-message" name="message" rows="6" maxlength="${MAX_MESSAGE}" required placeholder="${t('Cosa è successo, o cosa ti piacerebbe?')}"></textarea>
 				<p class="help-text feedback-count" data-feedback-count aria-live="polite">0/${MAX_MESSAGE}</p>
 			</div>
 			<div class="field">
-				<label for="feedback-email">La tua email <span>(facoltativa, se vuoi una risposta)</span></label>
+				<label for="feedback-email">${t('La tua email <span>(facoltativa, se vuoi una risposta)</span>')}</label>
 				<input id="feedback-email" name="email" type="email" maxlength="200" autocomplete="email">
 			</div>
 			<div class="field">
-				<span class="field-label">Immagini <span>(fino a ${MAX_IMAGES}, per esempio uno screenshot)</span></span>
+				<span class="field-label">${t('Immagini <span>(fino a {count}, per esempio uno screenshot)</span>', { count: MAX_IMAGES })}</span>
 				<div class="feedback-images" data-feedback-images></div>
-				<label class="button secondary file-button" data-feedback-add>Aggiungi immagini<input type="file" accept="image/*" multiple data-feedback-file></label>
+				<label class="button secondary file-button" data-feedback-add>${t('Aggiungi immagini')}<input type="file" accept="image/*" multiple data-feedback-file></label>
 			</div>
 			<div class="feedback-tech">
-				<label class="feedback-check"><input type="checkbox" name="includeTech" checked> Allega informazioni tecniche</label>
+				<label class="feedback-check"><input type="checkbox" name="includeTech" checked> ${t('Allega informazioni tecniche')}</label>
 				<details>
-					<summary>Vedi cosa viene inviato</summary>
+					<summary>${t('Vedi cosa viene inviato')}</summary>
 					<pre data-feedback-tech>${escapeHtml(tech)}</pre>
-					<p class="help-text">Mai la chiave OMDb, né watchlist, diario o voti.</p>
+					<p class="help-text">${t('Mai la chiave OMDb, né watchlist, diario o voti.')}</p>
 				</details>
 			</div>
 			<input class="feedback-trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
 			<div class="button-row">
-				<button class="button" type="submit" data-feedback-submit>Invia</button>
+				<button class="button" type="submit" data-feedback-submit>${t('Invia')}</button>
 			</div>
 		</form>
 	`;
@@ -59,8 +60,8 @@ export function createFeedbackUi({ store, getData, refresh }) {
 		images.forEach(image => { image.url ||= URL.createObjectURL(image.blob); });
 		list.innerHTML = images.map((image, index) => `
 			<figure class="feedback-image">
-				<img src="${image.url}" alt="Immagine ${index + 1}">
-				<button class="icon-button" type="button" data-feedback-remove="${index}" aria-label="Togli l’immagine ${index + 1}" title="Togli">${'<span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>'}</button>
+				<img src="${image.url}" alt="${t('Immagine {number}', { number: index + 1 })}">
+				<button class="icon-button" type="button" data-feedback-remove="${index}" aria-label="${t('Togli l’immagine {number}', { number: index + 1 })}" title="${t('Togli')}">${'<span class="material-icons-outlined" data-icon="close" aria-hidden="true"></span>'}</button>
 			</figure>
 		`).join('');
 		hydrateIcons(list);
@@ -80,7 +81,7 @@ export function createFeedbackUi({ store, getData, refresh }) {
 
 	async function addImages(files) {
 		const room = MAX_IMAGES - images.length;
-		if (files.length > room) showErrorToast(`Puoi allegare al massimo ${MAX_IMAGES} immagini.`);
+		if (files.length > room) showErrorToast(t('Puoi allegare al massimo {count} immagini.', { count: MAX_IMAGES }));
 		for (const file of [...files].slice(0, room)) {
 			try {
 				images.push({ blob: await shrinkImage(file) });
@@ -107,14 +108,14 @@ export function createFeedbackUi({ store, getData, refresh }) {
 			return;
 		}
 		if (sentToday(getData().meta).length >= DAILY_LIMIT) {
-			showErrorToast(`Hai già inviato ${DAILY_LIMIT} segnalazioni oggi: riprova domani. Il testo resta qui.`);
+			showErrorToast(t('Hai già inviato {count} segnalazioni oggi: riprova domani. Il testo resta qui.', { count: DAILY_LIMIT }));
 			return;
 		}
 		if (values.website) return;
 		sending = true;
 		const button = element.querySelector('[data-feedback-submit]');
 		button.disabled = true;
-		button.textContent = 'Invio…';
+		button.textContent = t('Invio…');
 		try {
 			await sendFeedback({ ...input, tech: values.includeTech ? await techInfo({ mode: getData().mode }) : '' });
 			await store.updateKv('meta', { feedbackSentAt: [...sentToday(getData().meta), new Date().toISOString()] });
@@ -125,7 +126,7 @@ export function createFeedbackUi({ store, getData, refresh }) {
 		} catch (error) {
 			showErrorToast(error);
 			button.disabled = false;
-			button.textContent = 'Invia';
+			button.textContent = t('Invia');
 		} finally {
 			sending = false;
 		}

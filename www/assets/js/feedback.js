@@ -3,12 +3,13 @@
 // Mai la chiave OMDb né i dati del diario.
 import { APP_VERSION } from './app-info.js';
 import { canvasBlob } from './canvas-blob.js';
+import { getLanguage, t } from './i18n.js';
 
 export const FEEDBACK_URL = 'https://www.clubdelcimmena.it/mycimmena/feedback.php';
 export const FEEDBACK_TYPES = Object.freeze([
-	{ value: 'bug', label: 'Un problema' },
-	{ value: 'idea', label: 'Un’idea' },
-	{ value: 'altro', label: 'Altro' }
+	{ value: 'bug', label: t('Un problema') },
+	{ value: 'idea', label: t('Un’idea') },
+	{ value: 'altro', label: t('Altro') }
 ]);
 export const MAX_MESSAGE = 5000;
 export const MAX_IMAGES = 3;
@@ -28,7 +29,7 @@ export async function shrinkImage(file) {
 	try {
 		bitmap = await createImageBitmap(file);
 	} catch {
-		throw new Error(`«${file.name}» non è un’immagine che riesco a leggere.`);
+		throw new Error(t('«{name}» non è un’immagine che riesco a leggere.', { name: file.name }));
 	}
 	const { width, height } = fitSize(bitmap.width, bitmap.height);
 	const canvas = Object.assign(document.createElement('canvas'), { width, height });
@@ -39,7 +40,7 @@ export async function shrinkImage(file) {
 	context.drawImage(bitmap, 0, 0, width, height);
 	bitmap.close?.();
 	const blob = canvasBlob(canvas, 'image/jpeg', 0.85);
-	if (!blob) throw new Error('Non riesco a preparare l’immagine.');
+	if (!blob) throw new Error(t('Non riesco a preparare l’immagine.'));
 	return blob;
 }
 
@@ -57,7 +58,9 @@ export async function techInfo({ mode = 'light', device = globalThis.Capacitor?.
 		android ? `Android ${android}` : `Sistema: ${info?.operatingSystem || 'browser'}`,
 		model ? `Telefono: ${model}` : '',
 		webView ? `WebView: ${webView}` : '',
-		`Schede: ${({ light: 'light', full: 'complete', waiting: 'complete, in attesa della chiave' })[mode] || mode}`
+		`Schede: ${({ light: 'light', full: 'complete', waiting: 'complete, in attesa della chiave' })[mode] || mode}`,
+		// Per chi legge le segnalazioni, che sono in italiano: la lingua solo se non è quella.
+		getLanguage() === 'it' ? '' : `Lingua: ${getLanguage()}`
 	].filter(Boolean).join('\n');
 }
 
@@ -66,11 +69,11 @@ export const sentToday = (meta, now = Date.now()) => (Array.isArray(meta?.feedba
 	.filter(stamp => now - Date.parse(stamp) < DAY_MS);
 
 export function validateFeedback({ type, message, email = '', images = [] }) {
-	if (!FEEDBACK_TYPES.some(option => option.value === type)) return 'Scegli di cosa si tratta: un problema, un’idea o altro.';
-	if (!String(message || '').trim()) return 'Scrivi qualcosa nella segnalazione.';
-	if (String(message).length > MAX_MESSAGE) return `Il testo supera i ${MAX_MESSAGE} caratteri.`;
-	if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'L’indirizzo email per la risposta non sembra valido.';
-	if (images.length > MAX_IMAGES) return `Puoi allegare al massimo ${MAX_IMAGES} immagini.`;
+	if (!FEEDBACK_TYPES.some(option => option.value === type)) return t('Scegli di cosa si tratta: un problema, un’idea o altro.');
+	if (!String(message || '').trim()) return t('Scrivi qualcosa nella segnalazione.');
+	if (String(message).length > MAX_MESSAGE) return t('Il testo supera i {count} caratteri.', { count: MAX_MESSAGE });
+	if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return t('L’indirizzo email per la risposta non sembra valido.');
+	if (images.length > MAX_IMAGES) return t('Puoi allegare al massimo {count} immagini.', { count: MAX_IMAGES });
 	return '';
 }
 
@@ -78,7 +81,7 @@ export function validateFeedback({ type, message, email = '', images = [] }) {
 export async function sendFeedback({ type, message, email = '', images = [], tech = '' }, { fetchImpl = (...args) => globalThis.fetch(...args), url = FEEDBACK_URL, isOnline = () => globalThis.navigator?.onLine !== false } = {}) {
 	const problem = validateFeedback({ type, message, email, images });
 	if (problem) throw new Error(problem);
-	if (!isOnline()) throw new Error('Sei offline: riprova quando torna la connessione. Il testo resta qui.');
+	if (!isOnline()) throw new Error(t('Sei offline: riprova quando torna la connessione. Il testo resta qui.'));
 	const form = new FormData();
 	form.append('type', type);
 	form.append('message', String(message).trim());
@@ -90,12 +93,12 @@ export async function sendFeedback({ type, message, email = '', images = [], tec
 	try {
 		response = await fetchImpl(url, { method: 'POST', body: form });
 	} catch {
-		throw new Error(isOnline() ? 'Il server delle segnalazioni non risponde: riprova tra poco. Il testo resta qui.' : 'Sei offline: riprova quando torna la connessione. Il testo resta qui.');
+		throw new Error(isOnline() ? t('Il server delle segnalazioni non risponde: riprova tra poco. Il testo resta qui.') : t('Sei offline: riprova quando torna la connessione. Il testo resta qui.'));
 	}
 	let body = null;
 	try {
 		body = await response.json();
 	} catch { /* risposta non JSON */ }
-	if (!response.ok || !body?.ok) throw new Error(body?.error || `La segnalazione non è partita (HTTP ${response.status}). Riprova più tardi.`);
+	if (!response.ok || !body?.ok) throw new Error(body?.error || t('La segnalazione non è partita (HTTP {status}). Riprova più tardi.', { status: response.status }));
 	return true;
 }

@@ -5,6 +5,7 @@ import { HYPE_TITLE, watchlistVotes } from './hype.js';
 import { hydrateIcons, icon, setIcon } from './icons.js';
 import { redrawKeepingHeights } from './kept-heights.js';
 import { attachList, showItem } from './progressive.js';
+import { t } from './i18n.js';
 
 const WATCHLIST_VIEW_KEY = 'mycimmena-watchlist-view';
 const WATCHLIST_MOBILE_CARDS_PER_ROW_KEY = 'mycimmena-watchlist-mobile-cards-per-row';
@@ -186,12 +187,12 @@ export function createWatchlist({ getData, viewRenderer, scheduleMovie, clearSel
 		rowMenu = document.createElement('div');
 		rowMenu.className = 'row-menu';
 		rowMenu.setAttribute('role', 'menu');
-		rowMenu.setAttribute('aria-label', `Azioni per ${movie.title}`);
+		rowMenu.setAttribute('aria-label', t('Azioni per {title}', { title: movie.title }));
 		rowMenu.innerHTML = `
-			<button class="row-menu-item" type="button" role="menuitem" data-row-menu-action="info">${icon('info')}<span>Apri la scheda</span></button>
-			${contentType(movie) === 'series' ? '' : `<button class="row-menu-item" type="button" role="menuitem" data-row-menu-action="seen">${icon('task_alt')}<span>Segna come visto</span></button>`}
-			<button class="row-menu-item" type="button" role="menuitem" data-row-menu-action="schedule"${scheduled ? ' disabled' : ''}>${icon('movie')}<span>${scheduled ? 'Già in programma' : 'Metti in programma'}</span></button>
-			<button class="row-menu-item danger" type="button" role="menuitem" data-row-menu-action="remove">${icon('delete')}<span>Rimuovi dalla watchlist</span></button>
+			<button class="row-menu-item" type="button" role="menuitem" data-row-menu-action="info">${icon('info')}<span>${t('Apri la scheda')}</span></button>
+			${contentType(movie) === 'series' ? '' : `<button class="row-menu-item" type="button" role="menuitem" data-row-menu-action="seen">${icon('task_alt')}<span>${t('Segna come visto')}</span></button>`}
+			<button class="row-menu-item" type="button" role="menuitem" data-row-menu-action="schedule"${scheduled ? ' disabled' : ''}>${icon('movie')}<span>${scheduled ? t('Già in programma') : t('Metti in programma')}</span></button>
+			<button class="row-menu-item danger" type="button" role="menuitem" data-row-menu-action="remove">${icon('delete')}<span>${t('Rimuovi dalla watchlist')}</span></button>
 		`;
 		document.body.append(rowMenu);
 		rowMenuToggle = toggle;
@@ -292,7 +293,7 @@ export function createWatchlist({ getData, viewRenderer, scheduleMovie, clearSel
 		document.querySelectorAll('.list-toolbar .sort-tab').forEach(tab => tab.classList.toggle('active', tab.dataset.field === nextField));
 		const directionButton = document.getElementById('sort-direction');
 		if (directionButton) {
-			const directionLabel = `Ordine ${nextDirection === 'desc' ? 'discendente' : 'ascendente'}`;
+			const directionLabel = nextDirection === 'desc' ? t('Ordine discendente') : t('Ordine ascendente');
 			setIcon(directionButton.querySelector('.material-icons-outlined'), nextDirection === 'desc' ? 'arrow_downward' : 'arrow_upward');
 			directionButton.setAttribute('aria-label', directionLabel);
 			directionButton.setAttribute('title', directionLabel);

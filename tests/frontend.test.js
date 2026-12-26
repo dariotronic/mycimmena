@@ -229,6 +229,7 @@ test('vibrates briefly for each roulette title on touch devices only, and plays 
 			REVEAL_MS: 1500,
 			Math,
 			movieName: movie => movie.title,
+			t: (text, values = {}) => text.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match),
 			navigator: { vibrate: duration => vibrations.push(duration) },
 			playLever: () => sounds.push('lever'),
 			playTick: () => sounds.push('tick'),
@@ -450,6 +451,7 @@ test('uses matching queue action icons and allows clearing all queued movies', (
 		querySelector() { return {}; }
 	}));
 	runInNewContext(`${source.slice(start, end)}\nclearPendingMovies();`, {
+		t: text => text,
 		document: { querySelectorAll: () => buttons },
 		imdbResults: movies,
 		pendingMovies,
@@ -468,7 +470,7 @@ test('uses matching queue action icons and allows clearing all queued movies', (
 	const markup = source.slice(source.indexOf('function renderPendingAdditions() {'), start);
 	assert.match(markup, /class="button secondary icon-only remove-pending-movie"/);
 	assert.match(markup, /id="clear-pending-movies" class="button secondary icon-only"/);
-	assert.match(markup, /id="commit-pending-movies" class="button pending-commit"[^>]*>\s*\$\{icon\('done_all'\)\}<span>Aggiungi<\/span>/);
+	assert.match(markup, /id="commit-pending-movies" class="button pending-commit"[^>]*>\s*\$\{icon\('done_all'\)\}<span>\$\{t\('Aggiungi'\)\}<\/span>/);
 	assert.match(markup, /class="pending-additions-actions"/);
 	const styles = readFileSync(new URL('../www/style.css', import.meta.url), 'utf8');
 	assert.match(styles, /grid-template-areas: "header actions" "list list";/);
@@ -490,6 +492,7 @@ test('schedules OMDb search and keeps the watchlist hidden when clearing the que
 	const timers = [];
 	const requests = [];
 	runInNewContext(`${source.slice(start, end)}\nscheduleMovieSearch();`, {
+		t: text => text,
 		hasDeviceAuthorization: () => true,
 		document: { getElementById: id => elements.get(id) || null },
 		window: {
@@ -509,6 +512,7 @@ test('schedules OMDb search and keeps the watchlist hidden when clearing the que
 	assert.deepEqual(requests, [{ query: 'Alien', sequence: 1 }]);
 	elements.get('movie-query').value = '';
 	runInNewContext(`${source.slice(start, end)}\nscheduleMovieSearch();`, {
+		t: text => text,
 		hasDeviceAuthorization: () => true,
 		document: { getElementById: id => elements.get(id) || null },
 		window: { clearTimeout() {} },
@@ -537,6 +541,7 @@ test('hides the OMDb loader after success or failure but not for an outdated res
 			'search-results': {}
 		};
 		await runInNewContext(`${source.slice(start, end)}\nsearchMovies('Alien', 1);`, {
+			t: text => text,
 			document: { getElementById: id => elements[id] },
 			apiRequest: async () => {
 				if (outcome === 'failure') throw new Error('Errore API');

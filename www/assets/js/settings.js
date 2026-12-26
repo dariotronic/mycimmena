@@ -6,6 +6,7 @@ import { bindKeySetup, renderKeySetup } from './key-setup.js';
 import { bindMoviePicker } from './movie-picker.js';
 import { profileValues } from './profile.js';
 import { setSettingsGroupOpen } from './settings-view.js';
+import { t } from './i18n.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -55,7 +56,7 @@ export function createSettings({ store, details, getData, refresh, onProfileSave
 	// sottofondo, "Locandine e attori 30/478" mentre title-lookups.js cerca quelli dei titoli importati da IMDb; insieme,
 	// uno dopo l'altro, con una barra sola. Il corpo della pagina ha la classe has-progress, che fa posto alla striscia.
 	const progressByLabel = new Map();
-	function showProgress(progress, label = 'Completamento schede') {
+	function showProgress(progress, label = t('Completamento schede')) {
 		if (progress) progressByLabel.set(label, progress);
 		else progressByLabel.delete(label);
 		const entries = [...progressByLabel.values()];

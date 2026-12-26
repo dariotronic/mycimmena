@@ -2,6 +2,7 @@
 // complete, chiave OMDb (solo per la completa), importazione da Letterboxd o IMDb e saluto, con il promemoria del
 // backup. Ogni passaggio ha "Indietro"; il punto raggiunto e le risposte si salvano subito, così se l'app si chiude a
 // metà si riparte da lì. Alla fine niente è definitivo: tutto si cambia dalle Impostazioni.
+import { languageSwitch } from './components.js';
 import { escapeHtml } from './domain.js';
 import { hydrateIcons, icon } from './icons.js';
 import { showErrorToast } from './toasts.js';
@@ -11,6 +12,7 @@ import { birthdayFields, profileValues } from './profile.js';
 import { fileInput, IMDB_RATINGS_HOW_TO, importHowTo } from './import-ui.js';
 import { posterColorsPanel } from './poster-theme-ui.js';
 import { IMPORT_SOURCES, sortImportFiles } from './watchlist-import.js';
+import { t, tn } from './i18n.js';
 
 export const STEPS = ['welcome', 'who', 'cards', 'key', 'import', 'end'];
 // Passaggi che non ci sono più: chi si era fermato lì riparte dal più vicino. "Due chiacchiere" (fino alla 1.1) è finito
@@ -27,25 +29,25 @@ const SAMPLE = {
 	poster: 'https://m.media-amazon.com/images/M/MV5BN2NhMDk2MmEtZDQzOC00MmY5LThhYzAtMDdjZGFjOGZjMjdjXkEyXkFqcGc@._V1_SX400.jpg',
 	stars: 'Sigourney Weaver, Tom Skerritt',
 	full: [
-		['Regia', 'Ridley Scott'],
-		['Trama', 'L’equipaggio di un cargo spaziale risponde a un segnale da un pianeta sconosciuto e porta a bordo un ospite letale.'],
-		['Durata', '117 min'],
-		['Genere', 'Horror, fantascienza'],
-		['Voto IMDb', '8,5/10'],
-		['Premi', '1 Oscar']
+		[t('Regia'), 'Ridley Scott'],
+		[t('Trama'), t('L’equipaggio di un cargo spaziale risponde a un segnale da un pianeta sconosciuto e porta a bordo un ospite letale.')],
+		[t('Durata'), '117 min'],
+		[t('Genere'), t('Horror, fantascienza')],
+		[t('Voto IMDb'), t('8,5/10')],
+		[t('Premi'), t('1 Oscar')]
 	]
 };
 
 const PLANS = {
 	light: {
 		title: 'Light',
-		pros: ['Funziona subito, non serve nient’altro', 'Nessuna registrazione'],
-		cons: ['Niente trama, regista, durata e genere', 'Stagioni ed episodi delle serie li indichi tu']
+		pros: [t('Funziona subito, non serve nient’altro'), t('Nessuna registrazione')],
+		cons: [t('Niente trama, regista, durata e genere'), t('Stagioni ed episodi delle serie li indichi tu')]
 	},
 	full: {
-		title: 'Completa',
-		pros: ['Trama, regista, cast, durata, genere, voto IMDb e premi', 'Stagioni ed episodi delle serie caricati da soli'],
-		cons: ['Serve una chiave gratuita di OMDb: solo la mail, 2–3 minuti', 'Fino a 1000 schede al giorno (bastano e avanzano)']
+		title: t('Completa'),
+		pros: [t('Trama, regista, cast, durata, genere, voto IMDb e premi'), t('Stagioni ed episodi delle serie caricati da soli')],
+		cons: [t('Serve una chiave gratuita di OMDb: solo la mail, 2–3 minuti'), t('Fino a 1000 schede al giorno (bastano e avanzano)')]
 	}
 };
 
@@ -93,7 +95,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 
 	// Pulsanti in fondo allo schermo, a tutta larghezza e uno sotto l'altro: prima l'azione principale (`main`, HTML
 	// già pronto, oppure il pulsante `nextLabel`), poi le altre (`extra`), per ultimo "Indietro".
-	const frame = (content, { showBack = true, nextLabel = 'Avanti', nextAttrs = 'data-ob-next', main = '', extra = '' } = {}) => `
+	const frame = (content, { showBack = true, nextLabel = t('Avanti'), nextAttrs = 'data-ob-next', main = '', extra = '' } = {}) => `
 		<div class="onboarding-step" data-step="${step()}">
 			<div class="onboarding-progress" aria-hidden="true">${PROGRESS.map(id => `<span${id === (step() === 'key' ? 'cards' : step()) ? ' class="active"' : ''}></span>`).join('')}</div>
 			<div class="onboarding-content">
@@ -104,7 +106,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 				<div class="onboarding-actions">
 					${main || (nextLabel ? `<button class="button" type="button" ${nextAttrs}>${nextLabel}</button>` : '')}
 					${extra}
-					${showBack ? '<button class="button secondary" type="button" data-ob-back>Indietro</button>' : ''}
+					${showBack ? `<button class="button secondary" type="button" data-ob-back>${t('Indietro')}</button>` : ''}
 				</div>
 			`}
 		</div>
@@ -118,19 +120,19 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		if (!result.ok) {
 			return `
 				<div class="onboarding-notice error" role="alert">
-					<p><strong>Ripristino non riuscito.</strong> ${escapeHtml(result.message || '')}</p>
-					<p>Puoi riprovare con un altro file, oppure andare avanti senza backup.</p>
+					<p><strong>${t('Ripristino non riuscito.')}</strong> ${escapeHtml(result.message || '')}</p>
+					<p>${t('Puoi riprovare con un altro file, oppure andare avanti senza backup.')}</p>
 				</div>
 			`;
 		}
 		return `
 			<div class="onboarding-notice" role="status">
-				<p><strong>Backup ripristinato ✓</strong></p>
+				<p><strong>${t('Backup ripristinato ✓')}</strong></p>
 				${result.text ? `<p>${escapeHtml(result.text)}</p>` : ''}
-				<p>Profilo e impostazioni sono quelli del backup: puoi entrare subito, oppure continuare e rivedere le scelte.</p>
+				<p>${t('Profilo e impostazioni sono quelli del backup: puoi entrare subito, oppure continuare e rivedere le scelte.')}</p>
 				<div class="onboarding-notice-actions">
-					<button class="button" type="button" data-ob-finish>Entra nell’app</button>
-					<button class="button secondary" type="button" data-ob-dismiss>Continua la configurazione</button>
+					<button class="button" type="button" data-ob-finish>${t('Entra nell’app')}</button>
+					<button class="button secondary" type="button" data-ob-dismiss>${t('Continua la configurazione')}</button>
 				</div>
 			</div>
 		`;
@@ -138,7 +140,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 
 	// Interruttore Light / Completa e, sotto, la scheda di esempio della versione scelta, a tutta larghezza.
 	const planSwitch = plan => `
-		<div class="onboarding-plan-switch" role="radiogroup" aria-label="Versione delle schede">
+		<div class="onboarding-plan-switch" role="radiogroup" aria-label="${t('Versione delle schede')}">
 			${['light', 'full'].map(id => `<button class="onboarding-plan-option${plan === id ? ' active' : ''}" type="button" role="radio" aria-checked="${plan === id}" data-ob-plan="${id}">${PLANS[id].title}</button>`).join('')}
 		</div>
 	`;
@@ -148,8 +150,8 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 			<div class="onboarding-sample-body">
 				<span class="onboarding-sample-title">${SAMPLE.title} (${SAMPLE.year})</span>
 				<dl>
-					<div><dt>Tipo</dt><dd>Film</dd></div>
-					<div><dt>Attori</dt><dd>${escapeHtml(SAMPLE.stars)}</dd></div>
+					<div><dt>${t('Tipo')}</dt><dd>${t('Film@tipo')}</dd></div>
+					<div><dt>${t('Attori')}</dt><dd>${escapeHtml(SAMPLE.stars)}</dd></div>
 					${plan === 'full' ? SAMPLE.full.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('') : ''}
 				</dl>
 			</div>
@@ -167,7 +169,7 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 	const colorsRow = () => `
 		<div class="onboarding-colors" data-ob-colors${getData().favorite ? '' : ' hidden'}>
 			<div class="setting-switch-row">
-				<span><span id="ob-colors-label">Colora l’app con la sua locandina</span><span id="ob-colors-help" class="help-text">Si cambia quando vuoi dalle Impostazioni.</span></span>
+				<span><span id="ob-colors-label">${t('Colora l’app con la sua locandina')}</span><span id="ob-colors-help" class="help-text">${t('Si cambia quando vuoi dalle Impostazioni.')}</span></span>
 				<button class="setting-switch" type="button" role="switch" aria-checked="${colorsOn()}" aria-labelledby="ob-colors-label" aria-describedby="ob-colors-help" data-ob-colors-switch><span class="setting-switch-thumb" aria-hidden="true"></span></button>
 			</div>
 			<div class="onboarding-colors-panel" data-ob-colors-panel>${colorsPanel()}</div>
@@ -204,23 +206,27 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 
 	const VIEWS = {
 		welcome: () => frame(`
+			<div class="onboarding-language">
+				<span id="ob-language-label" class="visually-hidden">${t('Lingua')}</span>
+				${languageSwitch('ob-language-label')}
+			</div>
 			<img class="onboarding-logo" src="assets/logo.svg" alt="">
-			<h1 tabindex="-1">Ti do il benvenuto in myCimmena</h1>
-			<p class="onboarding-lead">Cimmena, non cinema: quello di casa, senza biglietto e con il divano al posto della poltrona.</p>
+			<h1 tabindex="-1">${t('Ti do il benvenuto in myCimmena')}</h1>
+			<p class="onboarding-lead">${t('Cimmena, non cinema: quello di casa, senza biglietto e con il divano al posto della poltrona.')}</p>
 			<ul class="onboarding-features">
-				<li>${icon('movie')}<span><strong>Cosa vuoi vedere</strong><small>Film e serie in watchlist, con l’Hypometro per dire quanta voglia hai di ognuno.</small></span></li>
-				<li>${icon('casino')}<span><strong>Cosa guardare stasera</strong><small>La serata in programma, o il Randomizer che pesca per voi quando non vi decidete.</small></span></li>
-				<li>${icon('inventory_2')}<span><strong>Cosa hai visto</strong><small>Il diario con voti, note ed episodi, e le statistiche su quanto e cosa guardi.</small></span></li>
+				<li>${icon('movie')}<span><strong>${t('Cosa vuoi vedere')}</strong><small>${t('Film e serie in watchlist, con l’Hypometro per dire quanta voglia hai di ognuno.')}</small></span></li>
+				<li>${icon('casino')}<span><strong>${t('Cosa guardare stasera')}</strong><small>${t('La serata in programma, o il Randomizer che pesca per voi quando non vi decidete.')}</small></span></li>
+				<li>${icon('inventory_2')}<span><strong>${t('Cosa hai visto')}</strong><small>${t('Il diario con voti, note ed episodi, e le statistiche su quanto e cosa guardi.')}</small></span></li>
 			</ul>
-			<p class="onboarding-privacy">Niente account e niente pubblicità: tutto resta sul tuo telefono.</p>
-		`, { showBack: false, nextLabel: 'Iniziamo', extra: '<button class="button secondary" type="button" data-ob-restore>Ho un backup: ripristinalo</button>' }),
+			<p class="onboarding-privacy">${t('Niente account e niente pubblicità: tutto resta sul tuo telefono.')}</p>
+		`, { showBack: false, nextLabel: t('Iniziamo'), extra: `<button class="button secondary" type="button" data-ob-restore>${t('Ho un backup: ripristinalo')}</button>` }),
 		who: () => frame(`
-			<h1 tabindex="-1">Chi sei?</h1>
+			<h1 tabindex="-1">${t('Chi sei?')}</h1>
 			<form class="form-grid onboarding-form" data-ob-form>
-				<div class="field full"><label for="ob-name">Come ti chiami?</label><input id="ob-name" name="name" type="text" maxlength="60" autocomplete="given-name" enterkeyhint="done" value="${escapeHtml(profile().name || '')}" placeholder="Il nome con cui ti saluto"></div>
-				<div class="field full"><label for="ob-birthday-day">Quando compi gli anni? <span>(facoltativo, per farti gli auguri)</span></label>${birthdayFields('ob-birthday', profile().birthday)}</div>
+				<div class="field full"><label for="ob-name">${t('Come ti chiami?')}</label><input id="ob-name" name="name" type="text" maxlength="60" autocomplete="given-name" enterkeyhint="done" value="${escapeHtml(profile().name || '')}" placeholder="${t('Il nome con cui ti saluto')}"></div>
+				<div class="field full"><label for="ob-birthday-day">${t('Quando compi gli anni?')} <span>${t('(facoltativo, per farti gli auguri)')}</span></label>${birthdayFields('ob-birthday', profile().birthday)}</div>
 				<div class="field full">
-					<span class="field-label">Il tuo film del cuore <span>(facoltativo)</span></span>
+					<span class="field-label">${t('Il tuo film del cuore')} <span>${t('(facoltativo)')}</span></span>
 					${renderMoviePicker(getData().favorite)}
 					${colorsRow()}
 				</div>
@@ -230,19 +236,19 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		cards: () => {
 			const plan = choice() || 'light';
 			return frame(`
-				<h1 tabindex="-1">Quanto dettagliate vuoi le schede?</h1>
-				<p class="onboarding-lead">Lo stesso film nelle due versioni. Si cambia quando vuoi dalle Impostazioni.</p>
+				<h1 tabindex="-1">${t('Quanto dettagliate vuoi le schede?')}</h1>
+				<p class="onboarding-lead">${t('Lo stesso film nelle due versioni. Si cambia quando vuoi dalle Impostazioni.')}</p>
 				${planSwitch(plan)}
 				${sampleCard(plan)}
-			`, { nextLabel: `Scelgo ${PLANS[plan].title}`, nextAttrs: 'data-ob-confirm' });
+			`, { nextLabel: t('Scelgo {plan}', { plan: PLANS[plan].title }), nextAttrs: 'data-ob-confirm' });
 		},
 		key: () => frame(`
-			<h1 tabindex="-1">La chiave di OMDb</h1>
-			<p class="onboarding-lead">È gratuita e personale: con questa l'app scarica da OMDb trama, regista, durata e genere dei titoli, e le stagioni con gli episodi delle serie, senza passare da altri server. Finché non c'è, le schede restano light e gli episodi delle serie li indichi tu.</p>
+			<h1 tabindex="-1">${t('La chiave di OMDb')}</h1>
+			<p class="onboarding-lead">${t('È gratuita e personale: con questa l’app scarica da OMDb trama, regista, durata e genere dei titoli, e le stagioni con gli episodi delle serie, senza passare da altri server. Finché non c’è, le schede restano light e gli episodi delle serie li indichi tu.')}</p>
 			${renderKeySetup({ later: false, verified: getData().mode === 'full' })}
 		`, getData().mode === 'full'
 			? {}
-			: { nextLabel: '', extra: '<button class="button secondary" type="button" data-ob-key-later>La inserisco più tardi</button>' }),
+			: { nextLabel: '', extra: `<button class="button secondary" type="button" data-ob-key-later>${t('La inserisco più tardi')}</button>` }),
 		// Prima da dove (Letterboxd, IMDb o da zero), poi i passaggi solo per quel servizio. Da Letterboxd, finita la
 		// watchlist, lo stesso file porta anche diario e voti (diaryOffer).
 		import: () => {
@@ -250,24 +256,24 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 			const source = IMPORT_SOURCES[state().importSource] ? state().importSource : '';
 			if (!source) {
 				return frame(`
-					<h1 tabindex="-1">Hai già una watchlist altrove?</h1>
-					<p class="onboarding-lead">Se tieni i film da vedere su Letterboxd o IMDb, puoi portarli in myCimmena.</p>
+					<h1 tabindex="-1">${t('Hai già una watchlist altrove?')}</h1>
+					<p class="onboarding-lead">${t('Se tieni i film da vedere su Letterboxd o IMDb, puoi portarli in myCimmena.')}</p>
 					<div class="onboarding-sources">
-						<button class="onboarding-source" type="button" data-ob-source="letterboxd"><strong>Sì, su Letterboxd</strong><span>Con la watchlist arrivano anche diario e voti</span></button>
-						<button class="onboarding-source" type="button" data-ob-source="imdb"><strong>Sì, su IMDb</strong><span>La Watchlist, e se vuoi anche i voti</span></button>
-						<button class="onboarding-source" type="button" data-ob-next><strong>No, parto da zero</strong><span>Si può importare anche dopo, dalle Impostazioni</span></button>
+						<button class="onboarding-source" type="button" data-ob-source="letterboxd"><strong>${t('Sì, su Letterboxd')}</strong><span>${t('Con la watchlist arrivano anche diario e voti')}</span></button>
+						<button class="onboarding-source" type="button" data-ob-source="imdb"><strong>${t('Sì, su IMDb')}</strong><span>${t('La Watchlist, e se vuoi anche i voti')}</span></button>
+						<button class="onboarding-source" type="button" data-ob-next><strong>${t('No, parto da zero')}</strong><span>${t('Si può importare anche dopo, dalle Impostazioni')}</span></button>
 					</div>
-					<p class="onboarding-restore-link">Hai un backup di myCimmena? <button class="text-button" type="button" data-ob-restore>Ripristinalo</button></p>
+					<p class="onboarding-restore-link">${t('Hai un backup di myCimmena?')} <button class="text-button" type="button" data-ob-restore>${t('Ripristinalo')}</button></p>
 				`, { nextLabel: '' });
 			}
 			return frame(`
-				<h1 tabindex="-1">Da ${IMPORT_SOURCES[source]}</h1>
-				<p class="onboarding-lead">Scarica il file così, poi sceglilo qui sotto.</p>
+				<h1 tabindex="-1">${t('Da {source}', { source: IMPORT_SOURCES[source] })}</h1>
+				<p class="onboarding-lead">${t('Scarica il file così, poi sceglilo qui sotto.')}</p>
 				${importHowTo(source)}
-				<p class="help-text">Non hai il file adesso? Puoi importare quando vuoi da Impostazioni → Importa da Letterboxd o IMDb.</p>
+				<p class="help-text">${t('Non hai il file adesso? Puoi importare quando vuoi da Impostazioni → Importa da Letterboxd o IMDb.')}</p>
 			`, {
-				main: fileInput('data-ob-import-file', source === 'letterboxd' ? 'Scegli il file .zip' : 'Scegli i file .csv'),
-				extra: '<button class="button secondary" type="button" data-ob-next>Non ho il file adesso</button><button class="button secondary" type="button" data-ob-source="">Indietro</button>',
+				main: fileInput('data-ob-import-file', source === 'letterboxd' ? t('Scegli il file .zip') : t('Scegli i file .csv')),
+				extra: `<button class="button secondary" type="button" data-ob-next>${t('Non ho il file adesso')}</button><button class="button secondary" type="button" data-ob-source="">${t('Indietro')}</button>`,
 				showBack: false
 			});
 		},
@@ -275,18 +281,18 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 		end: () => {
 			const imported = state().imported || {};
 			const parts = [
-				imported.watchlist ? `${imported.watchlist === 1 ? 'un titolo' : `${imported.watchlist} titoli`} nella watchlist` : '',
-				imported.diary ? `${imported.diary === 1 ? 'una visione' : `${imported.diary} visioni`} nel diario` : ''
+				imported.watchlist ? tn(imported.watchlist, 'un titolo nella watchlist', '{count} titoli nella watchlist') : '',
+				imported.diary ? tn(imported.diary, 'una visione nel diario', '{count} visioni nel diario') : ''
 			].filter(Boolean);
 			return frame(`
 				<img class="onboarding-logo" src="assets/logo.svg" alt="">
-				<h1 tabindex="-1">Ciao${profile().name ? `, ${escapeHtml(profile().name)}` : ''}!</h1>
-				<p class="onboarding-lead">${parts.length ? `È tutto pronto: ho portato ${parts.join(' e ')}.` : `È tutto pronto. Cerca il primo film da aggiungere alla watchlist con il ${icon('add')} in alto.`}</p>
+				<h1 tabindex="-1">${profile().name ? t('Ciao, {name}!', { name: escapeHtml(profile().name) }) : t('Ciao!')}</h1>
+				<p class="onboarding-lead">${parts.length ? t('È tutto pronto: ho portato {items}.', { items: parts.join(t(' e ')) }) : t('È tutto pronto. Cerca il primo film da aggiungere alla watchlist con il {icon} in alto.', { icon: icon('add') })}</p>
 				<div class="onboarding-backup">
 					${icon('save')}
-					<p><strong>I tuoi dati stanno solo su questo telefono.</strong> Ogni tanto esporta un backup da Impostazioni → Backup: serve anche per cambiare telefono. Dopo 30 giorni senza, te lo ricordo io.</p>
+					<p><strong>${t('I tuoi dati stanno solo su questo telefono.')}</strong> ${t('Ogni tanto esporta un backup da Impostazioni → Backup: serve anche per cambiare telefono. Dopo 30 giorni senza, te lo ricordo io.')}</p>
 				</div>
-			`, { nextLabel: 'Entra', nextAttrs: 'data-ob-finish' });
+			`, { nextLabel: t('Entra'), nextAttrs: 'data-ob-finish' });
 		}
 	};
 
@@ -295,24 +301,24 @@ export function createOnboarding({ store, details, getData, refresh, onFinish, o
 	// alla watchlist, ecco come scaricarlo.
 	function diaryOffer() {
 		const count = state().imported?.watchlist || 0;
-		const arrived = count ? `${count === 1 ? 'Un titolo è arrivato' : `${count} titoli sono arrivati`} nella tua watchlist. ` : '';
+		const arrived = count ? `${tn(count, 'Un titolo è arrivato nella tua watchlist.', '{count} titoli sono arrivati nella tua watchlist.')} ` : '';
 		const imdb = state().importSource === 'imdb';
 		const ready = lastFiles.length > 0;
 		const lead = imdb
-			? (ready ? 'Tra i file che hai scelto ci sono anche i tuoi voti: li porto nel diario?' : 'Hai dato dei voti su IMDb? Esportali anche quelli e li porto nel diario.')
-			: 'Nello stesso file di Letterboxd ci sono anche il tuo diario e i voti: li porto in myCimmena?';
+			? (ready ? t('Tra i file che hai scelto ci sono anche i tuoi voti: li porto nel diario?') : t('Hai dato dei voti su IMDb? Esportali anche quelli e li porto nel diario.'))
+			: t('Nello stesso file di Letterboxd ci sono anche il tuo diario e i voti: li porto in myCimmena?');
 		return frame(`
-			<h1 tabindex="-1">Watchlist importata ✓</h1>
+			<h1 tabindex="-1">${t('Watchlist importata ✓')}</h1>
 			<p class="onboarding-lead">${arrived}${lead}</p>
-			${imdb && !ready ? `<div class="onboarding-import">${IMDB_RATINGS_HOW_TO.replace('<h2>IMDb</h2>', '<h2>Come scaricare i voti</h2>')}</div>` : ''}
+			${imdb && !ready ? `<div class="onboarding-import">${IMDB_RATINGS_HOW_TO.replace('<h2>IMDb</h2>', `<h2>${t('Come scaricare i voti')}</h2>`)}</div>` : ''}
 			<p class="help-text">${imdb
-				? 'Ogni voto entra nel diario. IMDb però dà il giorno del voto, non della visione: prima di importare scegli tu quali date tenere.'
-				: 'Ogni visione entra nel diario con la sua data e il suo voto (le stelle di Letterboxd raddoppiate: 3½ stelle = 7 spipe).'}</p>
+				? t('Ogni voto entra nel diario. IMDb però dà il giorno del voto, non della visione: prima di importare scegli tu quali date tenere.')
+				: t('Ogni visione entra nel diario con la sua data e il suo voto (le stelle di Letterboxd raddoppiate: 3½ stelle = 7 spipe).')}</p>
 		`, {
 			main: ready
-				? '<button class="button" type="button" data-ob-import-diary>Importa diario e voti</button>'
-				: fileInput('data-ob-diary-file', imdb ? 'Scegli i file dei voti .csv' : 'Scegli di nuovo il file .zip'),
-			extra: '<button class="button secondary" type="button" data-ob-next>No, grazie</button>',
+				? `<button class="button" type="button" data-ob-import-diary>${t('Importa diario e voti')}</button>`
+				: fileInput('data-ob-diary-file', imdb ? t('Scegli i file dei voti .csv') : t('Scegli di nuovo il file .zip')),
+			extra: `<button class="button secondary" type="button" data-ob-next>${t('No, grazie')}</button>`,
 			showBack: false
 		});
 	}

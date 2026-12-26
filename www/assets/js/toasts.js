@@ -3,81 +3,82 @@
 // `message` può essere un testo o una funzione che riceve i dettagli dell'azione.
 // Facoltativi: `variant: 'error'` per lo stile di errore e `duration` (ms) per una durata diversa da quella standard.
 // showToast accetta anche un'azione ({ label, onClick, duration }), per esempio "Annulla" dopo una rimozione.
+import { t, tn } from './i18n.js';
 
 export const TOASTS_ENABLED = true;
 export const TOAST_DURATION_MS = 2200;
 
 export const TOASTS = {
 	// Errori di qualsiasi azione. Attenzione: spegnendolo, chi incontra un errore non riceve alcun avviso.
-	error: { enabled: true, variant: 'error', duration: 5000, message: ({ message }) => message || 'Si è verificato un errore.' },
+	error: { enabled: true, variant: 'error', duration: 5000, message: ({ message }) => message || t('Si è verificato un errore.') },
 
 	// Home
 	// Mentre si prepara l'immagine (qualche secondo): resta finché non si apre il menu Condividi.
-	sharePreparing: { enabled: true, duration: 15000, message: 'Preparo l’immagine…' },
-	shareDone: { enabled: true, message: 'Immagine condivisa' },
-	shareDownloaded: { enabled: true, message: 'Immagine scaricata' },
-	calendarDownloaded: { enabled: true, message: 'Evento scaricato: aprilo per aggiungerlo al calendario' },
+	sharePreparing: { enabled: true, duration: 15000, message: t('Preparo l’immagine…') },
+	shareDone: { enabled: true, message: t('Immagine condivisa') },
+	shareDownloaded: { enabled: true, message: t('Immagine scaricata') },
+	calendarDownloaded: { enabled: true, message: t('Evento scaricato: aprilo per aggiungerlo al calendario') },
 
 	// Serata in programma
-	meetingSaved: { enabled: true, message: ({ past }) => past ? 'Serata salvata: la data è passata, in Home trovi «Com’è andata?»' : 'Serata salvata' },
+	meetingSaved: { enabled: true, message: ({ past }) => past ? t('Serata salvata: la data è passata, in Home trovi «Com’è andata?»') : t('Serata salvata') },
 	// Con le serie: solo episodi segnati (i voti vanno a stagioni e serie, nella scheda), o niente nel diario.
 	meetingCompleted: { enabled: true, message: ({ count, films = count, episodes = 0 }) => {
-		if (!count) return 'Serata chiusa: niente di nuovo nel diario';
-		if (!films) return episodes === 1 ? 'Serata nel diario: 1 episodio segnato' : `Serata nel diario: ${episodes} episodi segnati`;
-		return films === 1 ? 'Serata nel diario: ora puoi dare il voto' : 'Serata nel diario: ora puoi dare i voti';
+		if (!count) return t('Serata chiusa: niente di nuovo nel diario');
+		if (!films) return tn(episodes, 'Serata nel diario: {count} episodio segnato', 'Serata nel diario: {count} episodi segnati');
+		return films === 1 ? t('Serata nel diario: ora puoi dare il voto') : t('Serata nel diario: ora puoi dare i voti');
 	} },
-	meetingCleared: { enabled: true, message: 'Serata rimossa' },
-	movieScheduled: { enabled: true, message: 'Aggiunto alla serata' },
-	movieUnscheduled: { enabled: true, message: 'Tolto dalla serata' },
+	meetingCleared: { enabled: true, message: t('Serata rimossa') },
+	movieScheduled: { enabled: true, message: t('Aggiunto alla serata') },
+	movieUnscheduled: { enabled: true, message: t('Tolto dalla serata') },
 
 	// Randomizer
 	// Il film estratto non ha un toast (lo annuncia agli screen reader randomizer.js); lo scarto sì.
-	movieExcluded: { enabled: true, message: ({ title }) => (title ? `Scartato: ${title}` : 'Film scartato') },
+	movieExcluded: { enabled: true, message: ({ title }) => (title ? t('Scartato: {title}', { title }) : t('Film scartato')) },
 
 	// Watchlist
-	movieQueued: { enabled: true, message: 'Messo in coda' },
-	movieUnqueued: { enabled: true, message: 'Tolto dalla coda' },
-	queueCleared: { enabled: true, message: 'Coda svuotata' },
-	moviesAdded: { enabled: true, message: ({ count }) => count === 1 ? 'Film aggiunto alla watchlist' : `${count} film aggiunti alla watchlist` },
-	movieRemoved: { enabled: true, message: 'Rimosso dalla watchlist' },
+	movieQueued: { enabled: true, message: t('Messo in coda') },
+	movieUnqueued: { enabled: true, message: t('Tolto dalla coda') },
+	queueCleared: { enabled: true, message: t('Coda svuotata') },
+	moviesAdded: { enabled: true, message: ({ count }) => tn(count, 'Film aggiunto alla watchlist', '{count} film aggiunti alla watchlist') },
+	movieRemoved: { enabled: true, message: t('Rimosso dalla watchlist') },
 
 	// Diario
-	viewingSaved: { enabled: true, message: ({ removed }) => removed ? 'Segnato come visto e tolto dalla watchlist' : 'Segnato come visto' },
-	viewingUpdated: { enabled: true, message: 'Visione aggiornata' },
-	viewingDeleted: { enabled: true, message: 'Visione eliminata' },
+	viewingSaved: { enabled: true, message: ({ removed }) => removed ? t('Segnato come visto e tolto dalla watchlist') : t('Segnato come visto') },
+	viewingUpdated: { enabled: true, message: t('Visione aggiornata') },
+	viewingDeleted: { enabled: true, message: t('Visione eliminata') },
 
 	// Serie TV
-	episodesMarked: { enabled: true, message: ({ label }) => (label ? `Visto: ${label}` : 'Episodi segnati') },
-	seriesStructureSaved: { enabled: true, message: 'Stagioni salvate' },
-	seriesNoteSaved: { enabled: true, message: 'Nota salvata' },
-	seriesRated: { enabled: true, message: 'Voto salvato' },
-	seriesVoteRemoved: { enabled: true, message: 'Voto tolto' },
-	episodesUnmarked: { enabled: true, message: ({ label }) => `Non più visto: ${label}` },
+	episodesMarked: { enabled: true, message: ({ label }) => (label ? t('Visto: {label}', { label }) : t('Episodi segnati')) },
+	seriesStructureSaved: { enabled: true, message: t('Stagioni salvate') },
+	seriesNoteSaved: { enabled: true, message: t('Nota salvata') },
+	seriesRated: { enabled: true, message: t('Voto salvato') },
+	seriesVoteRemoved: { enabled: true, message: t('Voto tolto') },
+	episodesUnmarked: { enabled: true, message: ({ label }) => t('Non più visto: {label}', { label }) },
 
 	// Backup e importazione
-	backupSaved: { enabled: true, duration: 4000, message: ({ where, path }) => ({ documents: 'Backup salvato in Documenti/myCimmena', shared: 'Backup pronto da condividere', download: 'Backup scaricato' })[where] || 'Backup salvato' },
-	backupRestored: { enabled: true, message: ({ mode }) => mode === 'replace' ? 'Backup ripristinato' : 'Backup unito ai tuoi dati' },
-	backupReminderChanged: { enabled: true, message: ({ on }) => on ? 'Promemoria del backup attivo' : 'Promemoria del backup spento' },
-	backupReminder: { enabled: true, message: 'È da un po’ che non fai un backup: i dati stanno solo su questo telefono.' },
-	importMatched: { enabled: true, message: 'Abbinamento finito: apri Impostazioni → Importa watchlist per il riepilogo' },
-	diaryImported: { enabled: true, duration: 4000, message: ({ added, skipped }) => `${added === 1 ? '1 visione aggiunta' : `${added} visioni aggiunte`} al diario${skipped ? ` (${skipped} già c’erano)` : ''}` },
-	watchlistImported: { enabled: true, message: ({ count }) => count === 1 ? '1 titolo importato nella watchlist' : `${count} titoli importati nella watchlist` },
-	importedTitlesChanged: { enabled: true, message: ({ on, count }) => `${on ? 'Titoli internazionali' : 'Titoli come nel file'}${count ? ` (${count === 1 ? '1 cambiato' : `${count} cambiati`})` : ''}` },
+	backupSaved: { enabled: true, duration: 4000, message: ({ where, path }) => ({ documents: t('Backup salvato in Documenti/myCimmena'), shared: t('Backup pronto da condividere'), download: t('Backup scaricato') })[where] || t('Backup salvato') },
+	backupRestored: { enabled: true, message: ({ mode }) => mode === 'replace' ? t('Backup ripristinato') : t('Backup unito ai tuoi dati') },
+	backupReminderChanged: { enabled: true, message: ({ on }) => on ? t('Promemoria del backup attivo') : t('Promemoria del backup spento') },
+	backupReminder: { enabled: true, message: t('È da un po’ che non fai un backup: i dati stanno solo su questo telefono.') },
+	importMatched: { enabled: true, message: t('Abbinamento finito: apri Impostazioni → Importa watchlist per il riepilogo') },
+	diaryImported: { enabled: true, duration: 4000, message: ({ added, skipped }) => (skipped ? tn(added, '{count} visione aggiunta al diario ({skipped} già c’erano)', '{count} visioni aggiunte al diario ({skipped} già c’erano)', { skipped }) : tn(added, '{count} visione aggiunta al diario', '{count} visioni aggiunte al diario')) },
+	watchlistImported: { enabled: true, message: ({ count }) => tn(count, '{count} titolo importato nella watchlist', '{count} titoli importati nella watchlist') },
+	importedTitlesChanged: { enabled: true, message: ({ on, count }) => `${on ? t('Titoli internazionali') : t('Titoli come nel file')}${count ? ` (${tn(count, '{count} cambiato', '{count} cambiati')})` : ''}` },
 
 	// Segnalazioni e notifiche
-	feedbackSent: { enabled: true, duration: 4000, message: 'Segnalazione inviata, grazie!' },
-	notificationsChanged: { enabled: true, message: ({ on }) => on ? 'Notifica attiva' : 'Notifica spenta' },
+	feedbackSent: { enabled: true, duration: 4000, message: t('Segnalazione inviata, grazie!') },
+	notificationsChanged: { enabled: true, message: ({ on }) => on ? t('Notifica attiva') : t('Notifica spenta') },
 
 	// Aggiornamenti
-	updateNone: { enabled: true, message: ({ message }) => message || 'Hai già l’ultima versione' },
-	updateDownloading: { enabled: true, duration: 5000, message: 'Download avviato: al termine apri il file per installare l’aggiornamento' },
+	updateNone: { enabled: true, message: ({ message }) => message || t('Hai già l’ultima versione') },
+	updateDownloading: { enabled: true, duration: 5000, message: t('Download avviato: al termine apri il file per installare l’aggiornamento') },
 
 	// Impostazioni
-	profileSaved: { enabled: true, message: 'Profilo salvato' },
-	keySaved: { enabled: true, message: 'Chiave OMDb attiva: le schede si completano da sole' },
-	modeChanged: { enabled: true, message: ({ mode }) => ({ light: 'Schede light', full: 'Schede complete', waiting: 'Schede complete in attesa della chiave' })[mode] || 'Modalità cambiata' },
-	themeChanged: { enabled: true, message: ({ mode }) => mode === 'night' ? 'Modalità notte' : 'Modalità giorno' },
-	posterThemeChanged: { enabled: true, message: ({ on }) => (on ? 'Colori dal film del cuore' : 'Colori di myCimmena') }
+	profileSaved: { enabled: true, message: t('Profilo salvato') },
+	keySaved: { enabled: true, message: t('Chiave OMDb attiva: le schede si completano da sole') },
+	modeChanged: { enabled: true, message: ({ mode }) => ({ light: t('Schede light'), full: t('Schede complete'), waiting: t('Schede complete in attesa della chiave') })[mode] || t('Modalità cambiata') },
+	themeChanged: { enabled: true, message: ({ mode }) => mode === 'night' ? t('Modalità notte') : t('Modalità giorno') },
+	posterThemeChanged: { enabled: true, message: ({ on }) => (on ? t('Colori dal film del cuore') : t('Colori di myCimmena')) }
 };
 
 let toastElement = null;

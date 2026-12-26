@@ -336,6 +336,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 .pill-switch-option:disabled { cursor: not-allowed; opacity: .5; }
 .pill-switch-option.icon-only { display: inline-grid; width: 32px; padding: 0; place-items: center; }
 .pill-switch-option.icon-only .material-icons-outlined { color: currentColor; font-size: 17px; }
+/* Lingua (IT | EN), nel benvenuto e nelle Impostazioni. */
+.language-switch .pill-switch-option { min-width: 42px; letter-spacing: .04em; }
 
 /* Chip dei filtri: bianche con il filo, piene d'inchiostro quando scelte; possono avere l'avatar. */
 .user-filter { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1834,6 +1836,9 @@ html[data-onboarding="true"] .site-shell { flex: none; min-height: 0; margin: 0;
 .onboarding-import h2 { margin: 0; font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; letter-spacing: -.02em; }
 /* Primo passaggio: logo più piccolo e tre righe su cosa fa l'app, con le icone della barra in basso. */
 .onboarding-step[data-step="welcome"] .onboarding-logo { width: 112px; height: 112px; margin-top: 2vh; }
+/* Nel benvenuto la lingua sta in alto a destra, accanto al logo, senza spingere giù il resto. */
+.onboarding-step[data-step="welcome"] .onboarding-content { position: relative; }
+.onboarding-language { position: absolute; top: 0; right: 0; z-index: 1; }
 .onboarding-features { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .onboarding-features li { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 12px; font-size: .92rem; line-height: 1.45; }
 .onboarding-features li > span { display: grid; gap: 1px; }

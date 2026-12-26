@@ -2,6 +2,7 @@
 // Non è un'API ufficiale: niente chiave, ma può cambiare. Risponde con CORS anche all'origine dell'app
 // (https://localhost nell'APK), quindi basta un fetch normale.
 import { contentType } from './domain.js';
+import { t } from './i18n.js';
 
 export const IMDB_SUGGESTION_URL = 'https://v2.sg.media-imdb.com/suggestion';
 const MAX_RESULTS = 10;
@@ -36,12 +37,12 @@ export async function searchImdb(query, { fetchImpl = globalThis.fetch, signal }
 	} catch (error) {
 		if (error?.name === 'AbortError') throw error;
 		const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-		throw new Error(offline ? 'Sei offline: per cercare un titolo serve la connessione.' : 'IMDb non risponde. Controlla la connessione e riprova.');
+		throw new Error(offline ? t('Sei offline: per cercare un titolo serve la connessione.') : t('IMDb non risponde. Controlla la connessione e riprova.'));
 	}
-	if (!response.ok) throw new Error(`La ricerca di IMDb non è disponibile in questo momento (HTTP ${response.status}).`);
+	if (!response.ok) throw new Error(t('La ricerca di IMDb non è disponibile in questo momento (HTTP {status}).', { status: response.status }));
 	try {
 		return parseImdbResults(await response.json());
 	} catch {
-		throw new Error('IMDb ha risposto in un formato inatteso: la ricerca potrebbe essere cambiata.');
+		throw new Error(t('IMDb ha risposto in un formato inatteso: la ricerca potrebbe essere cambiata.'));
 	}
 }

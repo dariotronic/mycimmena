@@ -12,6 +12,7 @@
 // passi (pulsanti, tastiera, doppio clic, rotellina) è animato; trascinamento e pinch seguono il gesto.
 import { HYPE_LEVELS } from './hype.js';
 import { escapeHtml } from './domain.js';
+import { t, getLanguage } from './i18n.js';
 
 export const HYPE_FULL_VIEW = Object.freeze({ x0: 0, x1: 5, y0: 0, y1: 10 });
 export const HYPE_MAX_ZOOM = 8;
@@ -25,7 +26,7 @@ const ZOOM_DURATION = 260;
 const DRAG_THRESHOLD = 5;
 
 const percent = value => `${Math.round(value * 10000) / 100}%`;
-const tickText = value => String(value).replace('.', ',');
+const tickText = value => (getLanguage() === 'en' ? String(value) : String(value).replace('.', ','));
 const round1 = value => Math.round(value * 10) / 10;
 
 // Scala di un grafico. `full`: l'intervallo intero dei dati. `columns(view)`: le colonne della griglia mostrate,
@@ -50,7 +51,7 @@ export function chartScale(kind = 'hype', from = 0, to = 10, low = 0, high = 10)
 				return values.map(value => ({ value, label: tickText(value) }));
 			},
 			diagonal: [start, start, end, end],
-			expected: { x: label, y: label + 0.5, text: '↗ come IMDb' },
+			expected: { x: label, y: label + 0.5, text: t('↗ come IMDb') },
 			axis: 'IMDb'
 		};
 	}
@@ -58,8 +59,8 @@ export function chartScale(kind = 'hype', from = 0, to = 10, low = 0, high = 10)
 		full: HYPE_FULL_VIEW,
 		columns: () => HYPE_LEVELS.map((level, value) => ({ value, label: level.emoji, title: level.label })),
 		diagonal: [0, 0, 5, 10],
-		expected: { x: 0.5, y: 2, text: '↗ come previsto' },
-		axis: 'attesa'
+		expected: { x: 0.5, y: 2, text: t('↗ come previsto') },
+		axis: t('attesa')
 	};
 }
 
@@ -181,7 +182,7 @@ export function bindHypeZoom(root, view) {
 		const goal = viewZoom(animation?.target || view, full);
 		if (buttons.out) buttons.out.disabled = goal <= 1.001;
 		if (buttons.in) buttons.in.disabled = goal >= HYPE_MAX_ZOOM - 0.001;
-		if (status && announce) status.textContent = zoomed ? `Zoom ${tickText(Math.round(zoom * 10) / 10)}×: ${scale.axis} da ${tickText(Math.round(view.x0 * 10) / 10)} a ${tickText(Math.round(view.x1 * 10) / 10)}, voto da ${tickText(Math.round(view.y0 * 10) / 10)} a ${tickText(Math.round(view.y1 * 10) / 10)}.` : '';
+		if (status && announce) status.textContent = zoomed ? t('Zoom {zoom}×: {axis} da {x0} a {x1}, voto da {y0} a {y1}.', { zoom: tickText(Math.round(zoom * 10) / 10), axis: scale.axis, x0: tickText(Math.round(view.x0 * 10) / 10), x1: tickText(Math.round(view.x1 * 10) / 10), y0: tickText(Math.round(view.y0 * 10) / 10), y1: tickText(Math.round(view.y1 * 10) / 10) }) : '';
 	}
 	// Zoom animato (pulsanti, tastiera, doppio clic, rotellina): la vista scivola verso `target` rallentando alla
 	// fine. Interpolare gli estremi tiene fermo il punto di fuoco. I clic ravvicinati si sommano: il passo dopo

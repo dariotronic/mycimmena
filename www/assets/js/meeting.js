@@ -6,6 +6,7 @@ import { completedBy } from './series.js';
 import { eveningIntro } from './episode-picker.js';
 import { showErrorToast, showToast } from './toasts.js';
 import { bindDatePickers } from './date-picker.js';
+import { t, tn } from './i18n.js';
 
 // onPlannedSaved: dopo il salvataggio di una serata (per chiedere il permesso delle notifiche, notifications.js).
 // pickEpisodes: il selettore "Quanti episodi avete visto?" (episode-picker.js), per le serie della serata.
@@ -96,17 +97,17 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 		let episodes = {};
 		if (series.length) {
 			episodes = await pickEpisodes({
-				heading: 'Com’è andata?',
-				intro: eveningIntro({ date, films }) + (draft ? '<p class="help-text">Le modifiche non ancora salvate non vengono incluse.</p>' : ''),
+				heading: t('Com’è andata?'),
+				intro: eveningIntro({ date, films }) + (draft ? `<p class="help-text">${t('Le modifiche non ancora salvate non vengono incluse.')}</p>` : ''),
 				series: series.map(movie => ({ movie, ongoing: ['watching', 'paused'].includes(getData().seriesOf(movie.id).status) })),
 				date,
-				submitText: 'Segna come vista'
+				submitText: t('Segna come vista')
 			});
 			if (!episodes) return;
 		} else {
 			const count = films.length;
-			const message = `${count === 1 ? 'Il titolo va nel diario ed esce' : `I ${count} titoli vanno nel diario ed escono`} dalla watchlist.${draft ? ' Le modifiche non ancora salvate non vengono incluse.' : ''}`;
-			if (!(await askConfirmation(message, { title: 'Serata vista?', submitText: 'Segna come vista' }))) return;
+			const message = `${tn(count, 'Il titolo va nel diario ed esce dalla watchlist.', 'I {count} titoli vanno nel diario ed escono dalla watchlist.')}${draft ? ` ${t('Le modifiche non ancora salvate non vengono incluse.')}` : ''}`;
+			if (!(await askConfirmation(message, { title: t('Serata vista?'), submitText: t('Segna come vista') }))) return;
 		}
 		// Prima di salvare: per capire quali serie finiscono con questi episodi.
 		const before = new Map(series.map(movie => [movie.id, getData().seriesOf(movie.id)]));
@@ -128,7 +129,7 @@ export function createMeeting({ store, getData, render, loadData, askConfirmatio
 	}
 
 	async function clearMeeting() {
-		if (!(await askConfirmation('Data e titoli in programma spariscono dalla Home. I titoli restano nella watchlist.', { title: 'Eliminare la serata?', submitText: 'Elimina', danger: true }))) return;
+		if (!(await askConfirmation(t('Data e titoli in programma spariscono dalla Home. I titoli restano nella watchlist.'), { title: t('Eliminare la serata?'), submitText: t('Elimina'), danger: true }))) return;
 		try {
 			await flushUndoable();
 			await store.clearPlanned();

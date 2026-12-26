@@ -1,10 +1,11 @@
 // Calendario per scegliere un giorno, al posto di <input type="date"> (che ogni browser disegna a modo suo): si apre
-// sotto il campo, in italiano con la settimana da lunedì, e i giorni prima di `min` o dopo `max` non si possono scegliere.
+// sotto il campo, nella lingua dell'app con la settimana da lunedì, e i giorni prima di `min` o dopo `max` non si possono scegliere.
 // Il valore (AAAA-MM-GG, o vuoto: la data si può lasciare da definire) sta in un campo nascosto con il nome del
 // modulo; a ogni scelta parte un evento "input", come da un campo vero (meeting.js ci tiene la bozza).
 // Da tastiera: frecce tra i giorni, Pagina su/giù tra i mesi, Inizio/Fine della settimana, Invio o spazio per
 // scegliere, Esc per chiudere. Si chiude anche toccando o andando col tab fuori dal campo.
 import { icon } from './icons.js';
+import { getLanguage, locale, t } from './i18n.js';
 
 const pad = value => String(value).padStart(2, '0');
 // Il mese si conta da 0, come in Date.
@@ -21,7 +22,7 @@ export function parseIsoDate(value) {
 
 // Si lavora in UTC: le date sono giorni del calendario, senza ora, e non devono spostarsi col fuso.
 const utc = ({ year, month, day }) => new Date(Date.UTC(year, month, day));
-const format = options => new Intl.DateTimeFormat('it-IT', { timeZone: 'UTC', ...options });
+const format = options => new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', ...options });
 const capitalize = text => text.charAt(0).toLocaleUpperCase('it') + text.slice(1);
 const shift = (value, days) => {
 	const date = utc(parseIsoDate(value));
@@ -38,7 +39,10 @@ export function longDate(value) {
 
 export const monthTitle = (year, month) => capitalize(format({ month: 'long', year: 'numeric' }).format(utc({ year, month, day: 1 })));
 
-const WEEKDAYS = [['lun', 'lunedì'], ['mar', 'martedì'], ['mer', 'mercoledì'], ['gio', 'giovedì'], ['ven', 'venerdì'], ['sab', 'sabato'], ['dom', 'domenica']];
+// In inglese dai nomi di Intl (il 5 gennaio 2026 è un lunedì).
+const WEEKDAYS = getLanguage() === 'en'
+	? Array.from({ length: 7 }, (_, index) => ['short', 'long'].map(weekday => format({ weekday }).format(utc({ year: 2026, month: 0, day: 5 + index }))))
+	: [['lun', 'lunedì'], ['mar', 'martedì'], ['mer', 'mercoledì'], ['gio', 'giovedì'], ['ven', 'venerdì'], ['sab', 'sabato'], ['dom', 'domenica']];
 
 // Le settimane del mese, da lunedì: righe di 7 caselle, null per i giorni fuori dal mese.
 export function monthWeeks(year, month) {
@@ -51,7 +55,7 @@ export function monthWeeks(year, month) {
 // Il campo: il valore nascosto per il modulo, il pulsante con la data scritta per intero (apre il calendario) e il
 // riquadro del calendario, vuoto finché è chiuso. `today` segna il giorno di oggi; `clearable: false` toglie
 // "Nessuna data" (una visione ne ha sempre una).
-export function datePickerField({ id, name, value = '', min = '', max = '', today = '', placeholder = 'Scegli il giorno', clearable = true }) {
+export function datePickerField({ id, name, value = '', min = '', max = '', today = '', placeholder = t('Scegli il giorno'), clearable = true }) {
 	const valid = parseIsoDate(value) ? value : '';
 	const attribute = text => (parseIsoDate(text) ? text : '');
 	return `
@@ -60,7 +64,7 @@ export function datePickerField({ id, name, value = '', min = '', max = '', toda
 			<button id="${id}-button" class="detail-input date-picker-toggle" type="button" aria-expanded="false" aria-controls="${id}-calendar">
 				<span class="date-picker-value${valid ? '' : ' empty'}">${valid ? longDate(valid) : placeholder.replace(/[&"<>]/g, '')}</span>
 			</button>
-			<div id="${id}-calendar" class="date-calendar" role="group" aria-label="Calendario" hidden></div>
+			<div id="${id}-calendar" class="date-calendar" role="group" aria-label="${t('Calendario')}" hidden></div>
 		</div>
 	`;
 }
@@ -79,22 +83,22 @@ export function calendarMarkup({ year, month, selected = '', min = '', max = '',
 		const value = isoDate(year, month, day);
 		const classes = ['date-calendar-day', value === today ? 'today' : '', value === selected ? 'selected' : ''].filter(Boolean).join(' ');
 		const disabled = (Boolean(min) && value < min) || (Boolean(max) && value > max);
-		return `<td><button class="${classes}" type="button" data-date="${value}" tabindex="${value === focus ? 0 : -1}" aria-pressed="${value === selected}"${value === today ? ' aria-current="date"' : ''} aria-label="${longDate(value)}${value === today ? ', oggi' : ''}"${disabled ? ' disabled' : ''}>${day}</button></td>`;
+		return `<td><button class="${classes}" type="button" data-date="${value}" tabindex="${value === focus ? 0 : -1}" aria-pressed="${value === selected}"${value === today ? ' aria-current="date"' : ''} aria-label="${longDate(value)}${value === today ? t(', oggi') : ''}"${disabled ? ' disabled' : ''}>${day}</button></td>`;
 	}).join('')}</tr>`).join('');
 	const todayDisabled = !today || (Boolean(min) && today < min) || (Boolean(max) && today > max);
 	return `
 		<div class="date-calendar-head">
-			<button class="icon-button date-calendar-nav" type="button" data-calendar-step="-1" aria-label="Mese precedente" title="Mese precedente"${atStart ? ' disabled' : ''}>${icon('chevron_left')}</button>
+			<button class="icon-button date-calendar-nav" type="button" data-calendar-step="-1" aria-label="${t('Mese precedente')}" title="${t('Mese precedente')}"${atStart ? ' disabled' : ''}>${icon('chevron_left')}</button>
 			<p class="date-calendar-month" aria-live="polite">${title}</p>
-			<button class="icon-button date-calendar-nav" type="button" data-calendar-step="1" aria-label="Mese successivo" title="Mese successivo"${atEnd ? ' disabled' : ''}>${icon('chevron_right')}</button>
+			<button class="icon-button date-calendar-nav" type="button" data-calendar-step="1" aria-label="${t('Mese successivo')}" title="${t('Mese successivo')}"${atEnd ? ' disabled' : ''}>${icon('chevron_right')}</button>
 		</div>
 		<table class="date-calendar-grid" aria-label="${title}">
 			<thead><tr>${WEEKDAYS.map(([short, full]) => `<th scope="col" abbr="${full}">${short}</th>`).join('')}</tr></thead>
 			<tbody>${rows}</tbody>
 		</table>
 		<div class="date-calendar-foot">
-			<button class="button secondary compact" type="button" data-calendar-today${todayDisabled ? ' disabled' : ''}>Oggi</button>
-			${selected && clearable ? '<button class="button secondary compact" type="button" data-calendar-clear>Nessuna data</button>' : ''}
+			<button class="button secondary compact" type="button" data-calendar-today${todayDisabled ? ' disabled' : ''}>${t('Oggi')}</button>
+			${selected && clearable ? `<button class="button secondary compact" type="button" data-calendar-clear>${t('Nessuna data')}</button>` : ''}
 		</div>
 	`;
 }

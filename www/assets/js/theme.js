@@ -1,6 +1,7 @@
 // Modalità colore (giorno o notte): l'interruttore è nelle Impostazioni e la scelta resta salvata sul dispositivo.
 // boot.js applica la modalità salvata prima del primo disegno.
 import { showToast } from './toasts.js';
+import { t } from './i18n.js';
 
 const COLOR_MODE_KEY = 'mycimmena-color-mode';
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
@@ -22,10 +23,10 @@ function setColorMode(mode, persist = false) {
 	document.documentElement.dataset.theme = isNight ? 'night' : 'day';
 	document.querySelectorAll('[data-theme-toggle]').forEach(toggle => {
 		toggle.setAttribute('aria-checked', String(isNight));
-		toggle.title = `Passa alla modalità ${isNight ? 'giorno' : 'notte'}`;
+		toggle.title = isNight ? t('Passa alla modalità giorno') : t('Passa alla modalità notte');
 	});
 	document.querySelectorAll('[data-theme-label]').forEach(label => {
-		label.textContent = `Modalità ${isNight ? 'notte' : 'giorno'}`;
+		label.textContent = isNight ? t('Modalità notte') : t('Modalità giorno');
 	});
 	if (themeColorMeta) themeColorMeta.content = isNight ? '#0e0d0c' : '#f4f2ee';
 	syncSystemBars(isNight);

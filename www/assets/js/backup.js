@@ -7,6 +7,7 @@ import { normalizeMovie, normalizeViewing, SCHEMA_VERSION } from './store.js';
 import { SERIES_STATUSES } from './series.js';
 import { sanitizeNotes } from './sanitize.js';
 import { today } from './domain.js';
+import { t, tn } from './i18n.js';
 
 export const BACKUP_FORMAT = 1;
 const IMDB_ID = /^tt[0-9]{1,20}$/;
@@ -66,10 +67,10 @@ export function parseBackup(raw) {
 	try {
 		file = JSON.parse(String(raw).replace(/^﻿/, ''));
 	} catch {
-		throw new Error('Il file non è un backup di myCimmena (non è un JSON valido).');
+		throw new Error(t('Il file non è un backup di myCimmena (non è un JSON valido).'));
 	}
-	if (file?.app !== 'myCimmena' || file?.kind !== 'backup' || !file.data || typeof file.data !== 'object') throw new Error('Il file non è un backup di myCimmena.');
-	if (!(Number(file.format) <= BACKUP_FORMAT)) throw new Error('Questo backup viene da una versione più nuova di myCimmena: aggiorna l’app e riprova.');
+	if (file?.app !== 'myCimmena' || file?.kind !== 'backup' || !file.data || typeof file.data !== 'object') throw new Error(t('Il file non è un backup di myCimmena.'));
+	if (!(Number(file.format) <= BACKUP_FORMAT)) throw new Error(t('Questo backup viene da una versione più nuova di myCimmena: aggiorna l’app e riprova.'));
 	const source = file.data;
 	let skipped = 0;
 	const each = (list, clean) => (Array.isArray(list) ? list : []).flatMap(item => {
@@ -141,14 +142,16 @@ export function parseBackup(raw) {
 
 // Riepilogo in parole: "120 titoli, 45 visioni, salvato il 14 marzo 2026".
 export function describeBackup(summary, formatDate = value => value) {
-	const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 	const parts = [
-		plural(summary.watchlist, 'titolo nella watchlist', 'titoli nella watchlist'),
-		plural(summary.viewings, 'visione nel diario', 'visioni nel diario')
+		tn(summary.watchlist, '{count} titolo nella watchlist', '{count} titoli nella watchlist'),
+		tn(summary.viewings, '{count} visione nel diario', '{count} visioni nel diario')
 	];
-	if (summary.series) parts.push(plural(summary.series, 'serie seguita', 'serie seguite'));
-	return `${parts.join(', ')}${summary.exportedAt ? `, salvato il ${formatDate(today(new Date(summary.exportedAt)))}` : ''}.`;
+	if (summary.series) parts.push(tn(summary.series, '{count} serie seguita', '{count} serie seguite'));
+	if (summary.exportedAt) parts.push(t('salvato il {date}', { date: formatDate(today(new Date(summary.exportedAt))) }));
+	return `${parts.join(', ')}.`;
 }
+
+class PermissionError extends Error {}
 
 // Salva il testo del backup. Su Android: 'documents' lo scrive nella cartella Documenti, 'share' apre il menu
 // Condividi (Drive, mail, Telegram…). Nel browser si scarica e basta. Restituisce dove è finito.
@@ -167,7 +170,7 @@ export async function saveBackupFile({ text: content, fileName, how = 'documents
 	if (how === 'share') {
 		const { uri } = await Filesystem.writeFile({ path: fileName, data: content, directory: 'CACHE', encoding: 'utf8' });
 		try {
-			await Share.share({ title: 'Backup di myCimmena', files: [uri], dialogTitle: 'Dove vuoi salvare il backup?' });
+			await Share.share({ title: t('Backup di myCimmena'), files: [uri], dialogTitle: t('Dove vuoi salvare il backup?') });
 		} catch (error) {
 			// Chiudere il menu senza scegliere non è un errore.
 			if (/cancel/i.test(String(error?.message || error))) return { where: 'cancelled' };
@@ -179,15 +182,15 @@ export async function saveBackupFile({ text: content, fileName, how = 'documents
 	try {
 		const permission = await Filesystem.checkPermissions();
 		if (permission.publicStorage !== 'granted' && (await Filesystem.requestPermissions()).publicStorage !== 'granted') {
-			throw new Error('Senza il permesso della memoria non posso salvare in Documenti: usa «Condividi».');
+			throw new PermissionError(t('Senza il permesso della memoria non posso salvare in Documenti: usa «Condividi».'));
 		}
 	} catch (error) {
-		if (/permesso/.test(error.message)) throw error;
+		if (error instanceof PermissionError) throw error;
 	}
 	try {
 		await Filesystem.writeFile({ path: `myCimmena/${fileName}`, data: content, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
 	} catch {
-		throw new Error('Non riesco a scrivere nella cartella Documenti: usa «Condividi» e scegli dove salvarlo.');
+		throw new Error(t('Non riesco a scrivere nella cartella Documenti: usa «Condividi» e scegli dove salvarlo.'));
 	}
-	return { where: 'documents', path: `Documenti/myCimmena/${fileName}` };
+	return { where: 'documents', path: `${t('Documenti')}/myCimmena/${fileName}` };
 }

@@ -14,6 +14,7 @@ import { catCells } from './cats.js';
 import { draftNotice, formActions } from './diary-view.js';
 import { morphDialog } from './modals.js';
 import { clearDraft, flushDrafts, getDraft, inheritForm, queueDraft, rememberForm } from './review-drafts.js';
+import { t, tn } from './i18n.js';
 import {
 	completedBy, customStructure, episodeKey, episodesSummary, episodesUpTo, episodeTitle, formatEpisode, formatEpisodes, lostEpisodes,
 	MAX_EPISODES, MAX_SEASONS, missingOmdbSeasons, parseEpisodeKey, seasonProgress, SERIES_STATUSES, structureFromOmdb
@@ -35,14 +36,14 @@ const episodeLabel = (seasons, episode) => {
 	const title = episodeTitle(seasons, episode);
 	return title ? `${formatEpisode(episode)} «${title}»` : formatEpisode(episode);
 };
-const remainingText = count => (count === 1 ? '1 episodio rimasto' : `${count} episodi rimasti`);
+const remainingText = count => tn(count, '{count} episodio rimasto', '{count} episodi rimasti');
 const markDate = movieId => markDates.get(movieId) || today();
 // "oggi", "ieri" o "3 novembre 2026".
 function dateChip(date) {
-	if (date === today()) return 'oggi';
+	if (date === today()) return t('oggi');
 	const yesterday = new Date(`${today()}T12:00:00`);
 	yesterday.setDate(yesterday.getDate() - 1);
-	return date === today(yesterday) ? 'ieri' : formatDate(date);
+	return date === today(yesterday) ? t('ieri') : formatDate(date);
 }
 // Voto corto per le righe delle stagioni: "8½", "7".
 const shortVote = value => String(Math.floor(value)) + (value % 1 ? '½' : '');
@@ -57,10 +58,10 @@ function voteForm(movieId, { scope, season = null, rating = null, label }) {
 				<legend id="${id}">${escapeHtml(label)}</legend>
 				<input type="hidden" name="rating" value="${rating || ''}">
 				<div class="rating-slider cat-rating" data-rating-slider role="slider" tabindex="0" aria-labelledby="${id}" aria-valuemin="0.5" aria-valuemax="10"
-					${rating ? `aria-valuenow="${rating}" aria-valuetext="${escapeHtml(formatSpipe(rating))}"` : 'aria-valuetext="Nessun voto"'}>${catCells(rating || 0)}</div>
+					${rating ? `aria-valuenow="${rating}" aria-valuetext="${escapeHtml(formatSpipe(rating))}"` : `aria-valuetext="${t('Nessun voto')}"`}>${catCells(rating || 0)}</div>
 				<div class="rating-row">
-					<output class="review-rating-output">${rating ? escapeHtml(formatSpipe(rating)) : 'Tocca i gatti per votare'}</output>
-					${rating ? '<button class="text-button" type="button" data-series-vote-clear>Togli il voto</button>' : ''}
+					<output class="review-rating-output">${rating ? escapeHtml(formatSpipe(rating)) : t('Tocca i gatti per votare')}</output>
+					${rating ? `<button class="text-button" type="button" data-series-vote-clear>${t('Togli il voto')}</button>` : ''}
 				</div>
 			</fieldset>
 		</form>
@@ -71,14 +72,14 @@ function voteForm(movieId, { scope, season = null, rating = null, label }) {
 function seriesNote(info) {
 	const html = sanitizeNotes(info.notes || '').html;
 	return html
-		? `<div class="series-note"><div class="series-note-head"><span class="field-label">La tua nota</span><button class="icon-button small" type="button" data-series-note aria-label="Modifica la nota sulla serie" title="Modifica">${icon('edit')}</button></div><div class="review-content series-note-text">${html}</div></div>`
-		: '<button class="text-button series-note-add" type="button" data-series-note>Scrivi una nota sulla serie</button>';
+		? `<div class="series-note"><div class="series-note-head"><span class="field-label">${t('La tua nota')}</span><button class="icon-button small" type="button" data-series-note aria-label="${t('Modifica la nota sulla serie')}" title="${t('Modifica')}">${icon('edit')}</button></div><div class="review-content series-note-text">${html}</div></div>`
+		: `<button class="text-button series-note-add" type="button" data-series-note>${t('Scrivi una nota sulla serie')}</button>`;
 }
 
 // Stato: un menù solo (nello stile dell'app, custom-select.js). "Completata" arriva anche da sola con l'ultimo episodio.
 function statusSelect(movie, status) {
 	const options = Object.entries(SERIES_STATUSES).map(([value, label]) => `<option value="${value}"${status === value ? ' selected' : ''}>${label}</option>`).join('');
-	return `<select class="series-status-select" data-series-status aria-label="Stato della serie">${status ? '' : '<option value="" selected>Nessuno stato</option>'}${options}</select>`;
+	return `<select class="series-status-select" data-series-status aria-label="${t('Stato della serie')}">${status ? '' : `<option value="" selected>${t('Nessuno stato')}</option>`}${options}</select>`;
 }
 
 function seasonBlock(movie, info, season, current) {
@@ -87,25 +88,25 @@ function seasonBlock(movie, info, season, current) {
 	const vote = info.seasonVotes?.get(season.n) || null;
 	const done = season.episodes > 0 && seen === season.episodes;
 	const body = season.episodes
-		? `<div class="episode-grid" role="group" aria-label="Episodi della stagione ${season.n}">${Array.from({ length: season.episodes }, (_, index) => {
+		? `<div class="episode-grid" role="group" aria-label="${t('Episodi della stagione {season}', { season: season.n })}">${Array.from({ length: season.episodes }, (_, index) => {
 			const episode = { s: season.n, e: index + 1 };
 			const seenIt = watched.has(episodeKey(episode));
 			const title = episodeTitle(seasons, episode);
 			const detail = info.episodes?.get(episodeKey(episode));
-			const label = `${formatEpisode(episode)}${title ? ` ${title}` : ''}${seenIt ? `, visto${detail?.date ? ` il ${formatDate(detail.date)}` : ''}` : ''}`;
+			const label = `${formatEpisode(episode)}${title ? ` ${title}` : ''}${seenIt ? (detail?.date ? t(', visto il {date}', { date: formatDate(detail.date) }) : t(', visto')) : ''}`;
 			return `<button class="episode${seenIt ? ' seen' : ''}" type="button" data-episode="${episodeKey(episode)}" aria-pressed="${seenIt}" aria-label="${escapeHtml(label)}"${title ? ` title="${escapeHtml(title)}"` : ''}>${index + 1}</button>`;
 		}).join('')}</div>
-		<p class="series-hint">Tocca: visto o non visto · tieni premuto: fino a qui</p>
-		${done ? '' : `<button class="button secondary series-season-all" type="button" data-season-all="${season.n}">Segna tutta la stagione</button>`}
-		${voteForm(movie.id, { scope: 'season', season: season.n, rating: vote, label: `Voto alla stagione ${season.n}` })}`
-		: `<p class="help-text" role="status">${season.titles ? 'Su OMDb questa stagione non ha ancora episodi.' : 'Caricamento degli episodi…'}</p>`;
+		<p class="series-hint">${t('Tocca: visto o non visto · tieni premuto: fino a qui')}</p>
+		${done ? '' : `<button class="button secondary series-season-all" type="button" data-season-all="${season.n}">${t('Segna tutta la stagione')}</button>`}
+		${voteForm(movie.id, { scope: 'season', season: season.n, rating: vote, label: t('Voto alla stagione {season}', { season: season.n }) })}`
+		: `<p class="help-text" role="status">${season.titles ? t('Su OMDb questa stagione non ha ancora episodi.') : t('Caricamento degli episodi…')}</p>`;
 	return `
 		<details class="series-season" data-season="${season.n}"${(openSeasons.get(movie.id)?.has(season.n) ?? season.n === current) ? ' open' : ''}>
 			<summary>
-				<span class="series-season-name">Stagione ${season.n}</span>
-				<span class="series-season-count">${season.titles && !season.episodes ? 'In arrivo' : `${seen}/${season.episodes || '?'}`}${vote ? ` · <strong aria-label="${escapeHtml(formatSpipe(vote))}">${shortVote(vote)}</strong>` : ''}</span>
+				<span class="series-season-name">${t('Stagione {season}', { season: season.n })}</span>
+				<span class="series-season-count">${season.titles && !season.episodes ? t('In arrivo') : `${seen}/${season.episodes || '?'}`}${vote ? ` · <strong aria-label="${escapeHtml(formatSpipe(vote))}">${shortVote(vote)}</strong>` : ''}</span>
 				${bar(seen, season.episodes)}
-				${done && !vote ? '<span class="series-season-invite">Finita! Vota la stagione</span>' : ''}
+				${done && !vote ? `<span class="series-season-invite">${t('Finita! Vota la stagione')}</span>` : ''}
 			</summary>
 			<div class="series-season-body">${body}</div>
 		</details>
@@ -119,14 +120,14 @@ function seriesDays(movie, info) {
 	const shown = allDays.has(movie.id) ? days : days.slice(0, DAYS_SHOWN);
 	return `
 		<div class="series-block">
-			<h4 class="series-label">Diario della serie</h4>
+			<h4 class="series-label">${t('Diario della serie')}</h4>
 			<ul class="series-days">${shown.map(day => `
 				<li><button class="series-day" type="button" data-series-day="${escapeHtml(day.date)}" aria-label="${escapeHtml(`${formatDate(day.date)}: ${formatEpisodes(day.episodes, info.seasons)}`)}">
 					<span><strong>${escapeHtml(formatDate(day.date))}</strong> · ${escapeHtml(episodesSummary(day.episodes))}</span>
-					<span class="series-day-count">${day.episodes.length === 1 ? '1 ep' : `${day.episodes.length} ep`} ${icon('chevron_right')}</span>
+					<span class="series-day-count">${tn(day.episodes.length, '{count} ep', '{count} ep')} ${icon('chevron_right')}</span>
 				</button></li>`).join('')}
 			</ul>
-			${days.length > shown.length ? `<button class="text-button" type="button" data-series-days-all>Tutti i giorni (${days.length})</button>` : ''}
+			${days.length > shown.length ? `<button class="text-button" type="button" data-series-days-all>${t('Tutti i giorni ({count})', { count: days.length })}</button>` : ''}
 		</div>
 	`;
 }
@@ -136,9 +137,9 @@ export function renderSeriesSection(movie, info, { mode }) {
 	const { seasons, next, status, remaining, total, seen } = info;
 	const verdict = `
 		<div class="series-block">
-			<h4 class="series-label">Il tuo giudizio</h4>
+			<h4 class="series-label">${t('Il tuo giudizio')}</h4>
 			<div class="series-verdict">
-				${voteForm(movie.id, { scope: 'series', rating: info.seriesVote, label: 'Voto alla serie' })}
+				${voteForm(movie.id, { scope: 'series', rating: info.seriesVote, label: t('Voto alla serie') })}
 				${seriesNote(info)}
 			</div>
 		</div>
@@ -146,12 +147,12 @@ export function renderSeriesSection(movie, info, { mode }) {
 	if (!seasons || !seasons.list.length) {
 		const loading = mode === 'full' && !movie.has_details;
 		return `
-			<h3 class="section-title">Episodi</h3>
+			<h3 class="section-title">${t('Episodi')}</h3>
 			<div class="series-head">${statusSelect(movie, status)}</div>
-			${loading ? '<p class="help-text" role="status">Caricamento delle stagioni da OMDb…</p>' : ''}
+			${loading ? `<p class="help-text" role="status">${t('Caricamento delle stagioni da OMDb…')}</p>` : ''}
 			<div class="series-quick-structure">
-				<p class="help-text">${mode === 'full' && !loading ? 'OMDb non conosce le stagioni di questa serie.' : `Per tenere il segno degli episodi, indica le stagioni della serie.${mode === 'full' ? '' : ' Con la versione completa (la chiave gratuita di OMDb, da Impostazioni → Schede dei film) stagioni ed episodi arrivano da soli.'}`}</p>
-				<button class="button secondary" type="button" data-series-structure>Indica stagioni ed episodi</button>
+				<p class="help-text">${mode === 'full' && !loading ? t('OMDb non conosce le stagioni di questa serie.') : `${t('Per tenere il segno degli episodi, indica le stagioni della serie.')}${mode === 'full' ? '' : ` ${t('Con la versione completa (la chiave gratuita di OMDb, da Impostazioni → Schede dei film) stagioni ed episodi arrivano da soli.')}`}`}</p>
+				<button class="button secondary" type="button" data-series-structure>${t('Indica stagioni ed episodi')}</button>
 			</div>
 			${verdict}
 			${seriesDays(movie, info)}
@@ -162,32 +163,32 @@ export function renderSeriesSection(movie, info, { mode }) {
 	// Stagioni che OMDb conosce ma non ancora scaricate: il totale vero non si sa, quindi non si mostra.
 	const partial = missingOmdbSeasons(seasons).length > 0;
 	const main = next
-		? `<button class="button series-next" type="button" data-series-next data-movie-id="${escapeHtml(movie.id)}">${icon('task_alt')}<span>Visto ${escapeHtml(formatEpisode(next))}</span></button>`
-		: `<p class="series-all-seen">${partial ? (mode === 'full' ? 'Le stagioni successive si caricano da OMDb appena c’è la connessione.' : 'Le stagioni successive arrivano da OMDb con la versione completa.') : total ? 'Hai visto tutti gli episodi.' : ''}</p>`;
+		? `<button class="button series-next" type="button" data-series-next data-movie-id="${escapeHtml(movie.id)}">${icon('task_alt')}<span>${t('Visto {episode}', { episode: escapeHtml(formatEpisode(next)) })}</span></button>`
+		: `<p class="series-all-seen">${partial ? (mode === 'full' ? t('Le stagioni successive si caricano da OMDb appena c’è la connessione.') : t('Le stagioni successive arrivano da OMDb con la versione completa.')) : total ? t('Hai visto tutti gli episodi.') : ''}</p>`;
 	return `
-		<h3 class="section-title">Episodi</h3>
+		<h3 class="section-title">${t('Episodi')}</h3>
 		<div class="series-head">
 			<div class="series-head-top">
 				${statusSelect(movie, status)}
-				<span class="series-count">${partial ? `${seen} ${seen === 1 ? 'episodio visto' : 'episodi visti'}` : total ? `${seen} di ${total} episodi` : ''}</span>
+				<span class="series-count">${partial ? tn(seen, '{count} episodio visto', '{count} episodi visti') : total ? t('{seen} di {total} episodi', { seen, total }) : ''}</span>
 			</div>
 			${bar(seen, total)}
 			<div class="series-mark-row">
 				${main}
 				<div class="series-date" data-date-picker data-max="${escapeHtml(today())}" data-today="${escapeHtml(today())}" data-clearable="false">
 					<input type="hidden" value="${escapeHtml(date)}" data-series-date>
-					<button class="series-date-chip date-picker-toggle" type="button" aria-expanded="false" aria-controls="series-date-calendar" title="La data degli episodi che segni">
-						<span class="visually-hidden">Data degli episodi che segni: </span><span class="series-date-text">${escapeHtml(dateChip(date))}</span>
+					<button class="series-date-chip date-picker-toggle" type="button" aria-expanded="false" aria-controls="series-date-calendar" title="${t('La data degli episodi che segni')}">
+						<span class="visually-hidden">${t('Data degli episodi che segni:')} </span><span class="series-date-text">${escapeHtml(dateChip(date))}</span>
 					</button>
-					<div id="series-date-calendar" class="date-calendar" role="group" aria-label="Calendario" hidden></div>
+					<div id="series-date-calendar" class="date-calendar" role="group" aria-label="${t('Calendario')}" hidden></div>
 				</div>
 			</div>
-			${next ? `<p class="series-summary">Prossimo: <strong>${escapeHtml(episodeLabel(seasons, next))}</strong>${partial ? '' : ` · ${escapeHtml(remainingText(remaining))}`}</p>` : ''}
+			${next ? `<p class="series-summary">${t('Prossimo:')} <strong>${escapeHtml(episodeLabel(seasons, next))}</strong>${partial ? '' : ` · ${escapeHtml(remainingText(remaining))}`}</p>` : ''}
 		</div>
 		<div class="series-block">
-			<h4 class="series-label">Stagioni</h4>
+			<h4 class="series-label">${t('Stagioni')}</h4>
 			<div class="series-seasons">${seasons.list.map(season => seasonBlock(movie, info, season, current)).join('')}</div>
-			<button class="text-button series-structure-link" type="button" data-series-structure>Modifica stagioni</button>
+			<button class="text-button series-structure-link" type="button" data-series-structure>${t('Modifica stagioni')}</button>
 		</div>
 		${verdict}
 		${seriesDays(movie, info)}
@@ -200,20 +201,20 @@ export function renderWatchingRow(item, { poster }) {
 	// Il prossimo episodio in evidenza (etichetta e titolo), sotto quanti ne mancano.
 	const upNext = next && status !== 'paused';
 	const meta = status === 'paused'
-		? `In pausa${next ? ` · prossimo ${formatEpisode(next)}` : ''}`
-		: missingOmdbSeasons(seasons).length ? (next ? '' : 'Prossima stagione in arrivo da OMDb')
-			: next ? remainingText(remaining) : seasons ? 'Tutti gli episodi visti' : 'Struttura da indicare';
+		? (next ? t('In pausa · prossimo {episode}', { episode: formatEpisode(next) }) : t('In pausa'))
+		: missingOmdbSeasons(seasons).length ? (next ? '' : t('Prossima stagione in arrivo da OMDb'))
+			: next ? remainingText(remaining) : seasons ? t('Tutti gli episodi visti') : t('Struttura da indicare');
 	const nextTitle = upNext ? episodeTitle(seasons, next) : '';
 	return `
 		<article class="watching-row" data-movie-row="${escapeHtml(movie.id)}">
-			<button class="movie-poster-trigger" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="Apri i dettagli di ${escapeHtml(movie.title)}">${poster(movie, 'movie-poster')}</button>
+			<button class="movie-poster-trigger" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="${t('Apri i dettagli di {title}', { title: escapeHtml(movie.title) })}">${poster(movie, 'movie-poster')}</button>
 			<div class="watching-copy">
 				<h3 class="movie-title">${escapeHtml(movieName(movie))}</h3>
-				${upNext ? `<p class="watching-next"><span class="watching-next-label">Prossimo</span><strong>${escapeHtml(formatEpisode(next))}</strong>${nextTitle ? `<span class="watching-next-title">«${escapeHtml(nextTitle)}»</span>` : ''}</p>` : ''}
+				${upNext ? `<p class="watching-next"><span class="watching-next-label">${t('Prossimo')}</span><strong>${escapeHtml(formatEpisode(next))}</strong>${nextTitle ? `<span class="watching-next-title">«${escapeHtml(nextTitle)}»</span>` : ''}</p>` : ''}
 				${meta ? `<p class="movie-year">${escapeHtml(meta)}</p>` : ''}
 			</div>
 			${upNext
-				? `<button class="icon-button watching-seen" type="button" data-series-next data-movie-id="${escapeHtml(movie.id)}" aria-label="Segna ${escapeHtml(formatEpisode(next))} di ${escapeHtml(movie.title)} come visto" title="Visto ${escapeHtml(formatEpisode(next))}">${icon('task_alt')}</button>`
+				? `<button class="icon-button watching-seen" type="button" data-series-next data-movie-id="${escapeHtml(movie.id)}" aria-label="${t('Segna {episode} di {title} come visto', { episode: escapeHtml(formatEpisode(next)), title: escapeHtml(movie.title) })}" title="${t('Visto {episode}', { episode: escapeHtml(formatEpisode(next)) })}">${icon('task_alt')}</button>`
 				: ''}
 		</article>
 	`;
@@ -231,8 +232,8 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 		<form class="series-note-form review-form" data-series-note-form data-draft-key="series:${escapeHtml(noteMovieId)}">
 			${draftNotice(draft)}
 			<p class="viewing-form-title">${escapeHtml(movieName(getData().movieById(noteMovieId)))}</p>
-			${renderEditor({ label: 'La tua nota', toolbarLabel: 'Formattazione della nota', textLabel: 'Nota sulla serie', content: sanitizeNotes(draft?.content ?? getData().seriesOf(noteMovieId).notes ?? '').html })}
-			<p class="help-text">Qui va tutto quello che vuoi ricordare: anche i commenti ai singoli episodi.</p>
+			${renderEditor({ label: t('La tua nota'), toolbarLabel: t('Formattazione della nota'), textLabel: t('Nota sulla serie'), content: sanitizeNotes(draft?.content ?? getData().seriesOf(noteMovieId).notes ?? '').html })}
+			<p class="help-text">${t('Qui va tutto quello che vuoi ricordare: anche i commenti ai singoli episodi.')}</p>
 			${formActions}
 		</form>
 	`;
@@ -257,7 +258,7 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 	noteDialog.addEventListener('submit', async event => {
 		event.preventDefault();
 		const editor = noteBody.querySelector('[data-review-editor]');
-		if (reviewTextLength(editor) > 20000) return void showErrorToast('La nota supera il limite di 20.000 caratteri.');
+		if (reviewTextLength(editor) > 20000) return void showErrorToast(t('La nota supera il limite di 20.000 caratteri.'));
 		try {
 			await store.setSeriesNote(noteMovieId, editor.innerHTML);
 			clearDraft(noteForm().dataset.draftKey);
@@ -462,11 +463,11 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 	// Editor delle stagioni: una riga per stagione con − e + (niente tastiera), "Aggiungi una stagione" in fondo.
 	const structureRow = (n, episodes, source) => `
 		<div class="structure-row" data-structure-row>
-			<div class="structure-row-copy"><span class="structure-row-name">Stagione ${n}</span><span class="series-custom-badge">${source === 'omdb' ? (episodes ? 'da OMDb' : 'da OMDb, senza episodi') : 'inserita da te'}</span></div>
+			<div class="structure-row-copy"><span class="structure-row-name">${t('Stagione {season}', { season: n })}</span><span class="series-custom-badge">${source === 'omdb' ? (episodes ? t('da OMDb') : t('da OMDb, senza episodi')) : t('inserita da te')}</span></div>
 			<div class="structure-stepper">
-				<button class="icon-button small" type="button" data-structure-step="-1" aria-label="Un episodio in meno alla stagione ${n}">${icon('remove')}</button>
-				<output class="structure-value" data-structure-episodes aria-label="Episodi della stagione ${n}">${episodes}</output>
-				<button class="icon-button small" type="button" data-structure-step="1" aria-label="Un episodio in più alla stagione ${n}">${icon('add')}</button>
+				<button class="icon-button small" type="button" data-structure-step="-1" aria-label="${t('Un episodio in meno alla stagione {season}', { season: n })}">${icon('remove')}</button>
+				<output class="structure-value" data-structure-episodes aria-label="${t('Episodi della stagione {season}', { season: n })}">${episodes}</output>
+				<button class="icon-button small" type="button" data-structure-step="1" aria-label="${t('Un episodio in più alla stagione {season}', { season: n })}">${icon('add')}</button>
 			</div>
 		</div>`;
 
@@ -477,17 +478,17 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 		return `
 			<form class="structure-form" data-structure-form>
 				<p class="viewing-form-title">${escapeHtml(movieName(movie))}</p>
-				<p class="help-text">Quanti episodi ha ogni stagione. Tieni premuto − o + per andare più veloce.</p>
+				<p class="help-text">${t('Quanti episodi ha ogni stagione. Tieni premuto − o + per andare più veloce.')}</p>
 				<div class="structure-rows">${list.map(season => structureRow(season.n, season.episodes, season.source)).join('')}</div>
 				<div class="structure-add-row">
-					<button class="button secondary" type="button" data-structure-add>${icon('add')}<span>Aggiungi una stagione</span></button>
-					<button class="text-button" type="button" data-structure-remove${list.length > 1 ? '' : ' hidden'}>Togli l'ultima</button>
+					<button class="button secondary" type="button" data-structure-add>${icon('add')}<span>${t('Aggiungi una stagione')}</span></button>
+					<button class="text-button" type="button" data-structure-remove${list.length > 1 ? '' : ' hidden'}>${t('Togli l’ultima')}</button>
 				</div>
 				<div class="button-row review-form-actions">
-					<button class="button secondary" type="button" data-structure-cancel>Annulla</button>
-					<button class="button" type="submit">Salva</button>
+					<button class="button secondary" type="button" data-structure-cancel>${t('Annulla')}</button>
+					<button class="button" type="submit">${t('Salva')}</button>
 				</div>
-				${seasons?.omdbTotal ? '<button class="text-button structure-reset" type="button" data-structure-reset>Ripristina da OMDb</button>' : ''}
+				${seasons?.omdbTotal ? `<button class="text-button structure-reset" type="button" data-structure-reset>${t('Ripristina da OMDb')}</button>` : ''}
 			</form>
 		`;
 	}
@@ -559,7 +560,7 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 		}
 		if (event.target.closest('[data-structure-reset]')) {
 			const info = getData().seriesOf(structureMovieId);
-			if (!(await askConfirmation('Le stagioni inserite a mano spariscono e si torna a quelle di OMDb.', { title: 'Ripristinare le stagioni?', submitText: 'Ripristina', danger: true }))) return;
+			if (!(await askConfirmation(t('Le stagioni inserite a mano spariscono e si torna a quelle di OMDb.'), { title: t('Ripristinare le stagioni?'), submitText: t('Ripristina'), danger: true }))) return;
 			const seasons = structureFromOmdb(info.seasons.omdbTotal);
 			const lost = lostEpisodes(info.watched, { list: seasons.list.map(season => ({ ...season, episodes: MAX_EPISODES })) });
 			if (lost.length) await store.unmarkEpisodes(structureMovieId, lost);
@@ -576,7 +577,7 @@ export function createSeriesUi({ app, store, details, getData, refresh, askConfi
 		const info = getData().seriesOf(structureMovieId);
 		const seasons = customStructure(info.seasons, counts);
 		const lost = lostEpisodes(info.watched, seasons);
-		if (lost.length && !(await askConfirmation(`${lost.length === 1 ? '1 episodio visto non esisterebbe più' : `${lost.length} episodi visti non esisterebbero più`} (${formatEpisodes(lost)}): li togliamo dal diario?`, { title: 'Togliere gli episodi?', submitText: 'Togli', danger: true }))) return;
+		if (lost.length && !(await askConfirmation(tn(lost.length, '{count} episodio visto non esisterebbe più ({episodes}): lo togliamo dal diario?', '{count} episodi visti non esisterebbero più ({episodes}): li togliamo dal diario?', { episodes: formatEpisodes(lost) }), { title: t('Togliere gli episodi?'), submitText: t('Togli'), danger: true }))) return;
 		try {
 			if (lost.length) await store.unmarkEpisodes(structureMovieId, lost);
 			await store.saveSeasons(structureMovieId, seasons);

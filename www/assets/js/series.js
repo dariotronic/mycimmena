@@ -8,13 +8,15 @@
 // `scope` ('episodes', 'season' o 'series': a cosa si riferisce il voto) e `season` (per scope 'season'). Dalla 1.1
 // non ci sono più i giri (`round`, che resta nei dati vecchi): un episodio è visto se ha almeno una visione.
 
+import { t } from './i18n.js';
+
 export const MAX_SEASONS = 60;
 export const MAX_EPISODES = 500;
 export const SERIES_STATUSES = Object.freeze({
-	watching: 'In corso',
-	paused: 'In pausa',
-	finished: 'Completata',
-	dropped: 'Abbandonata'
+	watching: t('In corso'),
+	paused: t('In pausa'),
+	finished: t('Completata'),
+	dropped: t('Abbandonata')
 });
 
 export const episodeKey = ({ s, e }) => `${s}-${e}`;
@@ -114,7 +116,7 @@ export function episodesSummary(list) {
 	return [...bySeason].map(([s, numbers]) => {
 		if (numbers.length === 1) return `S${s} · E${numbers[0]}`;
 		const contiguous = numbers.every((e, index) => !index || e === numbers[index - 1] + 1);
-		return contiguous ? `S${s} · E${numbers[0]}–E${numbers[numbers.length - 1]}` : `Stagione ${s} · ${numbers.length} episodi`;
+		return contiguous ? `S${s} · E${numbers[0]}–E${numbers[numbers.length - 1]}` : t('Stagione {season} · {count} episodi', { season: s, count: numbers.length });
 	}).join(', ');
 }
 

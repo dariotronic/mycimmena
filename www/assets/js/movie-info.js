@@ -5,6 +5,7 @@ import { bindDatePickers } from './date-picker.js';
 import { hydrateIcons, icon } from './icons.js';
 import { morphDialog } from './modals.js';
 import { showErrorToast } from './toasts.js';
+import { t } from './i18n.js';
 
 export const movieDetails = movie => {
 	const line = movie.director || movie.stars;
@@ -36,7 +37,7 @@ export function poster(movie, className = 'movie-poster', original = false) {
 			<img
 				class="${className}"
 				src="${escapeHtml(source)}"${fallback}${fullAttribute}
-				alt="Locandina di ${escapeHtml(movie.title)}"
+				alt="${t('Locandina di {title}', { title: escapeHtml(movie.title) })}"
 				loading="${full || className === 'home-movie-poster' ? 'eager' : 'lazy'}"
 				decoding="async"
 				data-poster-class="${escapeHtml(className)}"
@@ -51,7 +52,7 @@ export const posterDownloadUrl = () => '';
 
 export function posterButton(movie, className, extraClass = '') {
 	const classes = ['movie-poster-trigger', extraClass].filter(Boolean).join(' ');
-	return `<button class="${classes}" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="Apri i dettagli di ${escapeHtml(movie.title)}">${poster(movie, className)}</button>`;
+	return `<button class="${classes}" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="${t('Apri i dettagli di {title}', { title: escapeHtml(movie.title) })}">${poster(movie, className)}</button>`;
 }
 
 // `saveHype` salva il voto dell'Hypometro e ricarica i dati; `onVotesChanged` (facoltativo) gira dopo ogni voto salvato:
@@ -87,7 +88,7 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 	function infoButton(movie) {
 		movieInfoRegistry.set(movie.id, movie);
 		return `
-			<button class="icon-button small movie-info-trigger" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="Informazioni su ${escapeHtml(movie.title)}" title="Informazioni">
+			<button class="icon-button small movie-info-trigger" data-movie-id="${escapeHtml(movie.id)}" type="button" aria-label="${t('Informazioni su {title}', { title: escapeHtml(movie.title) })}" title="${t('Informazioni')}">
 				${icon('info')}
 			</button>
 		`;
@@ -161,22 +162,22 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 	function renderMovieInfoDetails(movie, loading = false) {
 		movieInfoDetails.setAttribute('aria-busy', String(loading));
 		if (loading) {
-			movieInfoDetails.innerHTML = `${detailSkeleton()}<p class="visually-hidden" role="status">Caricamento dei dettagli…</p>`;
+			movieInfoDetails.innerHTML = `${detailSkeleton()}<p class="visually-hidden" role="status">${t('Caricamento dei dettagli…')}</p>`;
 			return;
 		}
 		const rows = [
-			['Titolo originale', movie.original_title],
-			['Regista', movie.director],
-			['Attori', movie.actors_full],
-			['Trama', movie.plot],
-			['Durata', movie.runtime],
-			['Genere', movie.genre],
-			['Riconoscimenti', movie.awards],
-			['Valutazione IMDb', movie.imdb_rating ? `${movie.imdb_rating}/10` : ''],
-			['Incasso', movie.box_office],
-			['Attori principali', movie.actors_full ? '' : movie.stars],
-			['Anno', movie.year],
-			['Tipo', ({ movie: 'Film', series: 'Serie TV', episode: 'Episodio' })[contentType(movie)] || 'Non disponibile']
+			[t('Titolo originale'), movie.original_title],
+			[t('Regista'), movie.director],
+			[t('Attori'), movie.actors_full],
+			[t('Trama'), movie.plot],
+			[t('Durata'), movie.runtime],
+			[t('Genere'), movie.genre],
+			[t('Riconoscimenti'), movie.awards],
+			[t('Valutazione IMDb'), movie.imdb_rating ? `${movie.imdb_rating}/10` : ''],
+			[t('Incasso'), movie.box_office],
+			[t('Attori principali'), movie.actors_full ? '' : movie.stars],
+			[t('Anno'), movie.year],
+			[t('Tipo'), ({ movie: t('Film@tipo'), series: t('Serie TV'), episode: t('Episodio') })[contentType(movie)] || t('Non disponibile')]
 		].filter(([, value]) => value);
 		const rowsHtml = rows.map(([label, value]) => `
 			<div class="movie-info-row">
@@ -184,14 +185,14 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 				<dd>${escapeHtml(value)}</dd>
 			</div>
 		`).join('');
-		movieInfoDetails.innerHTML = rows.length ? rowsHtml : '<p class="movie-info-empty">Nessuna informazione aggiuntiva disponibile.</p>';
+		movieInfoDetails.innerHTML = rows.length ? rowsHtml : `<p class="movie-info-empty">${t('Nessuna informazione aggiuntiva disponibile.')}</p>`;
 	}
 
 	// Hypometro: solo per i film ancora in watchlist. Lo slider va da 0 (nessuna voglia, ma è un voto) a 5 e si salva quando
 	// lo si lascia (evento change: rilascio del dito o del mouse, oppure ogni tasto freccia). Emoji in hype.js.
 	const watchlistMovie = movieId => getData().movies.find(movie => movie.id === movieId) || null;
 	// `score` null = non ancora votato (anche 0 è un voto).
-	const hypeText = score => (score === null ? 'Non hai ancora votato' : `${score} su ${HYPE_MAX}: ${hypeLevel(score).label}`);
+	const hypeText = score => (score === null ? t('Non hai ancora votato') : t('{score} su {max}: {label}', { score, max: HYPE_MAX, label: hypeLevel(score).label }));
 	// Salvataggi in coda per film: con più voti di fila parte solo l'ultimo non ancora inviato.
 	const voteQueues = new Map();
 	// Su desktop il riquadro sta sotto la locandina con lo slider verticale (style.css); su mobile, a colonna unica,
@@ -225,7 +226,7 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 			<h3 id="movie-vote-title" class="movie-vote-title">${escapeHtml(HYPE_TITLE)}</h3>
 			<p class="movie-vote-total" aria-live="polite">${escapeHtml(voteLabel(votes.mine))}</p>
 			<div class="movie-vote-control">
-				<label class="visually-hidden" for="movie-vote-range">Quanta voglia hai di vederlo</label>
+				<label class="visually-hidden" for="movie-vote-range">${t('Quanta voglia hai di vederlo')}</label>
 				<input id="movie-vote-range" class="movie-vote-range" type="range" min="0" max="${HYPE_MAX}" step="any" value="${votes.mine ?? 0}"
 					aria-valuetext="${escapeHtml(hypeText(votes.mine))}">
 				<div class="movie-vote-scale" aria-hidden="true">${scale}</div>
@@ -243,11 +244,11 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 		const ongoing = isSeries && ['watching', 'paused'].includes(getData().seriesOf?.(movie.id)?.status);
 		const buttons = [];
 		// Le serie si segnano episodio per episodio, nella sezione Episodi (series-ui.js).
-		if ((inWatchlist || seen) && !isSeries) buttons.push(`<button class="button secondary mark-seen" data-movie-id="${escapeHtml(movie.id)}" type="button">${icon('task_alt')}<span>${seen ? 'Segna come visto di nuovo' : 'Segna come visto'}</span></button>`);
+		if ((inWatchlist || seen) && !isSeries) buttons.push(`<button class="button secondary mark-seen" data-movie-id="${escapeHtml(movie.id)}" type="button">${icon('task_alt')}<span>${seen ? t('Segna come visto di nuovo') : t('Segna come visto')}</span></button>`);
 		if (inWatchlist || ongoing) {
 			buttons.push(isScheduled(movie.id)
-				? `<p class="movie-info-scheduled">${icon('movie')}<span>Nella prossima serata</span></p>`
-				: `<button class="button secondary movie-info-schedule" type="button" data-schedule-movie="${escapeHtml(movie.id)}">${icon('movie')}<span>Aggiungi alla prossima serata</span></button>`);
+				? `<p class="movie-info-scheduled">${icon('movie')}<span>${t('Nella prossima serata')}</span></p>`
+				: `<button class="button secondary movie-info-schedule" type="button" data-schedule-movie="${escapeHtml(movie.id)}">${icon('movie')}<span>${t('Aggiungi alla prossima serata')}</span></button>`);
 		}
 		movieInfoActions.innerHTML = buttons.join('');
 		movieInfoActions.hidden = !buttons.length;
@@ -255,7 +256,7 @@ export function createMovieInfo({ app, openImageLightbox, getData = () => ({ mov
 	}
 
 	// Sotto il titolo dell'Hypometro: il livello in parole ("Volentieri"), o l'invito a votare.
-	const voteLabel = score => (score === null ? 'Quanta voglia hai di vederlo?' : hypeLevel(score).label);
+	const voteLabel = score => (score === null ? t('Quanta voglia hai di vederlo?') : hypeLevel(score).label);
 
 	// Come lo Spipometro, il cursore è sempre agganciato a un livello (l'emoji più vicina al punto trascinato),
 	// ma tra un'emoji e l'altra scivola invece di saltare: step="any" permette le posizioni intermedie

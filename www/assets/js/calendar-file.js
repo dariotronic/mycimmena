@@ -1,6 +1,8 @@
 // File .ics del prossimo appuntamento, generato nel browser: su iOS e Android apre direttamente il calendario.
 // Evento di un giorno intero (DTSTART;VALUE=DATE), perché l'appuntamento non ha un orario.
 
+import { t } from './i18n.js';
+
 const escapeIcsText = value => String(value)
 	.replace(/\\/g, '\\\\')
 	.replace(/;/g, '\\;')
@@ -46,8 +48,8 @@ export function buildMeetingIcs(meeting, movieName, now = new Date()) {
 		`DTSTAMP:${stamp}`,
 		`DTSTART;VALUE=DATE:${compactDate(meeting.date)}`,
 		`DTEND;VALUE=DATE:${compactDate(nextDay(meeting.date))}`,
-		`SUMMARY:${escapeIcsText('Serata film · myCimmena')}`,
-		...(titles.length ? [`DESCRIPTION:${escapeIcsText(`In programma:\n${titles.join('\n')}`)}`] : []),
+		`SUMMARY:${escapeIcsText(t('Serata film · myCimmena'))}`,
+		...(titles.length ? [`DESCRIPTION:${escapeIcsText(`${t('In programma:')}\n${titles.join('\n')}`)}`] : []),
 		'END:VEVENT',
 		'END:VCALENDAR'
 	];
@@ -64,9 +66,9 @@ export async function addMeetingToCalendar(meeting, movieName) {
 	const titles = (meeting.movies || []).map(movieName);
 	await calendar.addEvent({
 		date: meeting.date,
-		title: 'Serata film · myCimmena',
+		title: t('Serata film · myCimmena'),
 		location: '',
-		description: titles.length ? `In programma:\n${titles.join('\n')}` : ''
+		description: titles.length ? `${t('In programma:')}\n${titles.join('\n')}` : ''
 	});
 	return 'opened';
 }

@@ -5,7 +5,9 @@
 // Cosa conta come "visione": una serata con un film o una sessione di episodi. I voti dati a una stagione o a
 // una serie intera (scope 'season' | 'series') sono voti, non visioni: entrano solo nella media dei voti. Una serie
 // votata però l'hai vista: conta tra le serie, anche senza episodi (quelle importate dai voti di IMDb, per esempio).
-export const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+import { getLanguage, locale, t, tn } from './i18n.js';
+
+export const MONTHS = [t('gen'), t('feb'), t('mar'), t('apr'), t('mag'), t('giu'), t('lug'), t('ago'), t('set'), t('ott'), t('nov'), t('dic')];
 const TOP = 8;
 const BEST = 5;
 // Grafici a locandine (Hype e realtà, Io e IMDb): servono almeno tanti titoli.
@@ -28,6 +30,9 @@ export const GENRES_IT = {
 	Horror: 'Horror', Music: 'Musica', Musical: 'Musical', Mystery: 'Giallo', Romance: 'Sentimentale', 'Sci-Fi': 'Fantascienza',
 	Sport: 'Sportivo', Thriller: 'Thriller', War: 'Guerra', Western: 'Western', Short: 'Cortometraggio', 'Talk-Show': 'Talk show', 'Reality-TV': 'Reality', News: 'Notizie', 'Game-Show': 'Quiz'
 };
+// In inglese il contrario: i generi dei file importati da un profilo di IMDb in italiano tornano con il nome di OMDb.
+const GENRES_EN = Object.fromEntries(Object.entries(GENRES_IT).map(([english, italian]) => [italian, english]));
+const genreName = name => (getLanguage() === 'en' ? GENRES_EN[name] || name : GENRES_IT[name] || name);
 
 // Anni che compaiono nel diario, dal più recente: per il filtro.
 export function statsYears(viewings) {
@@ -37,15 +42,15 @@ export function statsYears(viewings) {
 // Voto in parole, come nel diario: 6.5 → "6 spipe e ½", 1 → "1 spipa", 0.5 → "½ spipa".
 export const spipeLabel = value => {
 	const whole = Math.floor(value);
-	const half = value % 1 ? ' e ½' : '';
-	return whole ? `${whole} ${whole === 1 ? 'spipa' : 'spipe'}${half}` : '½ spipa';
+	if (!whole) return t('½ spipa');
+	return value % 1 ? tn(whole, '{count} spipa e ½', '{count} spipe e ½') : tn(whole, '{count} spipa', '{count} spipe');
 };
 
 const average = values => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null);
-// Media con un decimale: 6.75 → "6,8".
+// Media con un decimale: 6.75 → "6,8" (in inglese "6.8").
 export const formatAverage = value => (value === null || value === undefined
 	? '—'
-	: Number(value).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+	: Number(value).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
 const hasRating = viewing => viewing.rating !== null && viewing.rating !== undefined && viewing.rating !== '';
 const byDate = (first, second) => String(second.date || '').localeCompare(String(first.date || ''));
@@ -166,7 +171,7 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 	const named = (field, translate = name => name) => [...titles.map(item => ({ item, seen: true })), ...pendingItems.map(item => ({ item, seen: false }))]
 		.flatMap(({ item, seen }) => splitList(item.movie[field]).map(name => ({ name: translate(name), item, seen })));
 
-	const genres = ranking(named('genre', name => GENRES_IT[name] || name)).slice(0, TOP);
+	const genres = ranking(named('genre', genreName)).slice(0, TOP);
 	// Registi: solo chi ha almeno due film, tra visti e watchlist (con uno a testa la classifica non dice niente).
 	const allDirectors = kind === 'series' ? [] : ranking(named('director'));
 	const directors = allDirectors.filter(item => item.total >= 2).slice(0, TOP);
@@ -182,7 +187,7 @@ export function computeStats(data, { year = '', today, kind = 'movies' }) {
 			const decade = Math.min(...known) + index * 10;
 			const seen = titles.filter(item => decadeOf(item.movie) === decade);
 			const pending = pendingItems.filter(item => decadeOf(item.movie) === decade);
-			return { key: String(decade), label: `’${String(decade).slice(2)}`, tableLabel: `Anni ${decade}`, count: seen.length, total: seen.length + pending.length, seen, pending };
+			return { key: String(decade), label: `’${String(decade).slice(2)}`, tableLabel: t('Anni {decade}', { decade }), count: seen.length, total: seen.length + pending.length, seen, pending };
 		})
 		: [];
 

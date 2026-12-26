@@ -21,6 +21,7 @@
 // store.js); le date degli altri giorni si tengono, a meno di toglierle tutte insieme (keepsDate).
 import { csvRecords as records, imdbFacts, imdbFileKind, imdbTitleType, letterboxdKind, normalizeTitle } from './watchlist-import.js';
 import { isZip, readZipEntry, zipEntries } from './zip.js';
+import { t } from './i18n.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_TITLES = 5000;
@@ -105,15 +106,15 @@ export function imdbHistory(ratings = [], lists = []) {
 }
 
 const finish = (source, entries) => {
-	if (!entries.length) throw new Error('Nel file non ci sono visioni o voti da importare.');
-	if (entries.length > MAX_TITLES) throw new Error(`Ci sono più di ${MAX_TITLES} titoli: è troppo da importare in una volta.`);
+	if (!entries.length) throw new Error(t('Nel file non ci sono visioni o voti da importare.'));
+	if (entries.length > MAX_TITLES) throw new Error(t('Ci sono più di {count} titoli: è troppo da importare in una volta.', { count: MAX_TITLES }));
 	return { source, entries };
 };
 
 const WRONG_FILE = {
-	imdbWatchlist: 'Questa è una watchlist di IMDb: per il diario scegli il file dei voti (pagina "Your Ratings" → ⋯ → Export), o una lista dei film che hai visto.',
-	letterboxdWatchlist: 'Questa è la watchlist di Letterboxd: per il diario scegli lo zip intero, oppure diary.csv.',
-	unknown: 'Il file non sembra un diario o dei voti di Letterboxd o di IMDb: controlla di aver scelto il file giusto.'
+	imdbWatchlist: t('Questa è una watchlist di IMDb: per il diario scegli il file dei voti (pagina "Your Ratings" → ⋯ → Export), o una lista dei film che hai visto.'),
+	letterboxdWatchlist: t('Questa è la watchlist di Letterboxd: per il diario scegli lo zip intero, oppure diary.csv.'),
+	unknown: t('Il file non sembra un diario o dei voti di Letterboxd o di IMDb: controlla di aver scelto il file giusto.')
 };
 
 // Da uno o più CSV, anche di tutti e due i servizi: [{ text, name }]. Con più file, quelli che non portano visioni (una
@@ -162,7 +163,7 @@ async function csvTexts(file) {
 		const entry = entries.find(item => item.name === `${kind}.csv`);
 		if (entry) texts.push({ text: new TextDecoder().decode(await readZipEntry(bytes, entry)), name: entry.name });
 	}
-	if (!texts.length) throw new Error('Nello zip non ci sono diary.csv, ratings.csv o watched.csv: è l’esportazione di Letterboxd?');
+	if (!texts.length) throw new Error(t('Nello zip non ci sono diary.csv, ratings.csv o watched.csv: è l’esportazione di Letterboxd?'));
 	return texts;
 }
 

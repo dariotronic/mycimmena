@@ -228,7 +228,7 @@ test('opens the phone calendar and the Android share menu instead of downloading
 	assert.match(read('../android/app/src/main/java/it/mycimmena/app/MainActivity.java'), /registerPlugin\(CalendarPlugin\.class\)/);
 	const share = read('../www/assets/js/share.js');
 	assert.match(share, /plugins\.Filesystem\.writeFile\(\{ path: fileName, data: await blobToBase64\(blob\), directory: 'CACHE' \}\)/);
-	assert.match(share, /plugins\.Share\.share\(\{ title: 'La prossima serata', files: \[uri\]/);
+	assert.match(share, /plugins\.Share\.share\(\{ title: t\('La prossima serata'\), files: \[uri\]/);
 });
 
 test('signs the shared evening image as myCimmena, not as the Club', () => {

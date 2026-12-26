@@ -6,6 +6,7 @@ import { poster } from './movie-info.js';
 import { showToast } from './toasts.js';
 import { setIcon } from './icons.js';
 import { playLever, playStop, playTick, playWin, setSoundEnabled, soundEnabled } from './slot-sounds.js';
+import { t } from './i18n.js';
 
 // Solo la preferenza del peso resta sul dispositivo: film estratto, filtri ed esclusi ripartono a ogni caricamento.
 const WEIGHTED_KEY = 'mycimmena-randomizer-weighted';
@@ -136,7 +137,7 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 			if (revealed) growFrom(revealed, heightBefore);
 			if (revealed) growTitleRow(revealed, titleBefore);
 			if (!hadActions) revealActions(soundLeft);
-			announce(`Estratto: ${movieName(winner)}`);
+			announce(t('Estratto: {title}', { title: movieName(winner) }));
 		}
 
 		const tick = () => {
@@ -285,7 +286,7 @@ export function createRandomizer({ render, viewRenderer, selectableMovies, sched
 	}
 
 	function updateSoundButton(button, enabled) {
-		const label = enabled ? 'Spegni i suoni' : 'Accendi i suoni';
+		const label = enabled ? t('Spegni i suoni') : t('Accendi i suoni');
 		button.setAttribute('aria-pressed', String(!enabled));
 		button.setAttribute('aria-label', label);
 		button.title = label;

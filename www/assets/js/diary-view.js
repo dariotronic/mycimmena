@@ -10,6 +10,7 @@ import { sanitizeNotes } from './sanitize.js';
 import { viewingLabel, viewingsOf } from './app-data.js';
 import { episodesSummary, formatEpisodes } from './series.js';
 import { startList } from './progressive.js';
+import { locale, t, tn } from './i18n.js';
 
 // Filtri del diario: anni e mesi delle visioni (più d'uno insieme: '2026', '06'), tipo, voto ('todo' da votare, 'done'
 // votati) e il voto come minimo ("da 8 in su") o come massimo ("fino a 4", null = tutti). Gli elenchi non si cambiano
@@ -19,30 +20,30 @@ export const DEFAULT_DIARY_FILTERS = Object.freeze({ years: Object.freeze([]), m
 // (`imdb`: solo se le schede hanno quel dato). `desc`/`asc`: la frase dell'ordine nei due versi; `short`: la pillola
 // sopra l'elenco; `empty`: il gruppo in fondo con i titoli che quel voto non ce l'hanno.
 export const DIARY_SORTS = Object.freeze([
-	{ sort: 'date', label: 'Data', desc: 'Dalla visione più recente.', asc: 'Dalla prima visione.', short: { desc: 'Visioni più recenti', asc: 'Dalla prima visione' } },
-	{ sort: 'rating', label: 'Il mio voto', desc: 'Dal tuo voto più alto.', asc: 'Dal tuo voto più basso.', short: { desc: 'Voto più alto', asc: 'Voto più basso' }, empty: 'Senza voto' },
-	{ sort: 'gap', label: 'Differenza da IMDb', imdb: true, desc: 'Prima quelli che ti sono piaciuti più che su IMDb.', asc: 'Prima quelli che ti sono piaciuti meno che su IMDb.', short: { desc: 'Piaciuti più a me', asc: 'Piaciuti meno a me' }, empty: 'Senza il tuo voto o senza quello di IMDb' }
+	{ sort: 'date', label: t('Data'), desc: t('Dalla visione più recente.'), asc: t('Dalla prima visione.'), short: { desc: t('Visioni più recenti'), asc: t('Dalla prima visione') } },
+	{ sort: 'rating', label: t('Il mio voto'), desc: t('Dal tuo voto più alto.'), asc: t('Dal tuo voto più basso.'), short: { desc: t('Voto più alto'), asc: t('Voto più basso') }, empty: t('Senza voto') },
+	{ sort: 'gap', label: t('Differenza da IMDb'), imdb: true, desc: t('Prima quelli che ti sono piaciuti più che su IMDb.'), asc: t('Prima quelli che ti sono piaciuti meno che su IMDb.'), short: { desc: t('Piaciuti più a me'), asc: t('Piaciuti meno a me') }, empty: t('Senza il tuo voto o senza quello di IMDb') }
 ]);
-export const DIARY_MONTHS = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
-const DIARY_TYPES = [['', 'Tutto'], ['movie', 'Film'], ['series', 'Serie TV']];
-const DIARY_VOTED = [['', 'Tutti'], ['todo', 'Da votare'], ['done', 'Votati']];
+export const DIARY_MONTHS = [t('Gennaio'), t('Febbraio'), t('Marzo'), t('Aprile'), t('Maggio'), t('Giugno'), t('Luglio'), t('Agosto'), t('Settembre'), t('Ottobre'), t('Novembre'), t('Dicembre')];
+const DIARY_TYPES = [['', t('Tutto')], ['movie', t('Film')], ['series', t('Serie TV')]];
+const DIARY_VOTED = [['', t('Tutti')], ['todo', t('Da votare')], ['done', t('Votati')]];
 const RATING_MODES = [
-	{ mode: 'min', iconName: 'arrow_upward', label: 'Minimo: da quel voto in su' },
-	{ mode: 'max', iconName: 'arrow_downward', label: 'Massimo: fino a quel voto' }
+	{ mode: 'min', iconName: 'arrow_upward', label: t('Minimo: da quel voto in su') },
+	{ mode: 'max', iconName: 'arrow_downward', label: t('Massimo: fino a quel voto') }
 ];
-const lowerFirst = text => text.charAt(0).toLocaleLowerCase('it') + text.slice(1);
+const lowerFirst = text => text.charAt(0).toLocaleLowerCase(locale()) + text.slice(1);
 // Periodo scelto (anni e mesi insieme), com'è scritto nella riga chiusa del pannello: "Giugno 2026", "3 mesi".
 const periodLabel = ({ years, months }) => {
-	const named = months.length > 2 ? `${months.length} mesi` : months.map(month => DIARY_MONTHS[Number(month) - 1]).join(', ');
-	return [named, years.join(', ')].filter(Boolean).join(months.length === 1 && years.length === 1 ? ' ' : ' · ') || 'Tutto';
+	const named = months.length > 2 ? t('{count} mesi', { count: months.length }) : months.map(month => DIARY_MONTHS[Number(month) - 1]).join(', ');
+	return [named, years.join(', ')].filter(Boolean).join(months.length === 1 && years.length === 1 ? ' ' : ' · ') || t('Tutto');
 };
 const ratingLimited = filters => (filters.ratingMode === 'max' ? filters.maxRating !== null && filters.maxRating !== undefined : filters.minRating > 0);
 export const diaryRatingLabel = filters => (filters.ratingMode === 'max'
-	? (ratingLimited(filters) ? `Fino a ${ratingNumber(filters.maxRating)}` : 'Tutti')
-	: (filters.minRating ? `Da ${ratingNumber(filters.minRating)} in su` : 'Tutti'));
+	? (ratingLimited(filters) ? t('Fino a {rating}', { rating: ratingNumber(filters.maxRating) }) : t('Tutti'))
+	: (filters.minRating ? t('Da {rating} in su', { rating: ratingNumber(filters.minRating) }) : t('Tutti')));
 export const diaryRatingSliderValue = filters => (filters.ratingMode === 'max' ? (filters.maxRating ?? 10) : filters.minRating);
 // "Il tuo voto" nella riga chiusa: da votare o votati, e i limiti del cursore.
-const votedLabel = filters => [DIARY_VOTED.find(([value]) => value && value === filters.voted)?.[1], ratingLimited(filters) ? diaryRatingLabel(filters) : ''].filter(Boolean).join(' · ') || 'Tutti';
+const votedLabel = filters => [DIARY_VOTED.find(([value]) => value && value === filters.voted)?.[1], ratingLimited(filters) ? diaryRatingLabel(filters) : ''].filter(Boolean).join(' · ') || t('Tutti');
 export const diaryVotedLabel = votedLabel;
 export const diaryFiltered = filters => Boolean(filters.years?.length || filters.months?.length || filters.type || filters.voted || filters.minRating > 0 || (filters.maxRating !== null && filters.maxRating !== undefined));
 
@@ -63,11 +64,11 @@ export function unratedViewings(viewings) {
 }
 
 // In cima a un modulo riaperto con la sua bozza, e i pulsanti in fondo (visione, giorno di episodi, nota della serie).
-export const draftNotice = draft => (draft ? '<p class="review-draft-notice" role="status">Bozza non salvata ripristinata. <button type="button" class="review-draft-discard">Scarta bozza</button></p>' : '');
+export const draftNotice = draft => (draft ? `<p class="review-draft-notice" role="status">${t('Bozza non salvata ripristinata.')} <button type="button" class="review-draft-discard">${t('Scarta bozza')}</button></p>` : '');
 export const formActions = `
 	<div class="button-row review-form-actions">
-		<button class="button secondary viewing-cancel" type="button">Annulla</button>
-		<button class="button" type="submit">${icon('save')}<span>Salva</span></button>
+		<button class="button secondary viewing-cancel" type="button">${t('Annulla')}</button>
+		<button class="button" type="submit">${icon('save')}<span>${t('Salva')}</span></button>
 	</div>
 `;
 
@@ -98,42 +99,42 @@ export function createDiaryViews(context) {
 	// Data di una visione: quella vera, oppure "Senza data" per i film visti chissà quando (importati da IMDb o
 	// Letterboxd con la data del voto, non della visione: store.js, `date` null). `ofViewingDay` va dentro le frasi:
 	// "la visione del 3 novembre 2026", "la visione senza data".
-	const viewingDay = date => (date ? formatDate(date) : 'Senza data');
-	const ofViewingDay = date => (date ? `del ${formatDate(date)}` : 'senza data');
+	const viewingDay = date => (date ? formatDate(date) : t('Senza data'));
+	const ofViewingDay = date => (date ? t('del {date}', { date: formatDate(date) }) : t('senza data'));
 
 	function dayTitle(date) {
 		const yesterday = new Date(`${today()}T12:00:00`);
 		yesterday.setDate(yesterday.getDate() - 1);
-		if (date === today()) return 'Oggi';
-		return date === today(yesterday) ? 'Ieri' : formatDate(date);
+		if (date === today()) return t('Oggi');
+		return date === today(yesterday) ? t('Ieri') : formatDate(date);
 	}
 
 	function renderDiary() {
-		const header = pageHeader('Diario', 'Quello che hai visto.', allViewings().length
-			? `<a class="icon-button" href="#statistiche" aria-label="Le tue statistiche" title="Statistiche">${icon('bar_chart')}</a>`
+		const header = pageHeader(t('Diario'), t('Quello che hai visto.'), allViewings().length
+			? `<a class="icon-button" href="#statistiche" aria-label="${t('Le tue statistiche')}" title="${t('Statistiche')}">${icon('bar_chart')}</a>`
 			: '');
 		if (!allViewings().length) {
-			return `${header}${emptyState('Il diario è vuoto. Segna come visto un titolo dalla watchlist o dalla sua scheda.', 'Vai alla Watchlist', '#lista')}`;
+			return `${header}${emptyState(t('Il diario è vuoto. Segna come visto un titolo dalla watchlist o dalla sua scheda.'), t('Vai alla Watchlist'), '#lista')}`;
 		}
 		return `
 			${header}
 			<section class="archive-search-area list-search-area">
 				<form id="diary-search-form" class="search-bar" role="search" autocomplete="off">
 					<div class="search-input-wrap">
-						<label class="visually-hidden" for="diary-query">Cerca un titolo o un regista nel diario</label>
-						<input id="diary-query" type="search" placeholder="Titolo o regista" aria-label="Cerca un titolo o un regista nel diario" value="${escapeHtml(getDiaryQuery())}">
+						<label class="visually-hidden" for="diary-query">${t('Cerca un titolo o un regista nel diario')}</label>
+						<input id="diary-query" type="search" placeholder="${t('Titolo o regista')}" aria-label="${t('Cerca un titolo o un regista nel diario')}" value="${escapeHtml(getDiaryQuery())}">
 					</div>
 				</form>
-				<button id="diary-filter-open" class="icon-button watchlist-filter-open" type="button" aria-label="Filtri" title="Filtri" aria-haspopup="dialog" aria-controls="diary-filter-dialog" aria-pressed="${diaryFiltered(currentFilters())}">
+				<button id="diary-filter-open" class="icon-button watchlist-filter-open" type="button" aria-label="${t('Filtri')}" title="${t('Filtri')}" aria-haspopup="dialog" aria-controls="diary-filter-dialog" aria-pressed="${diaryFiltered(currentFilters())}">
 					${icon('filter_list')}
 				</button>
 			</section>
 			<dialog id="diary-filter-dialog" class="action-dialog movie-info-dialog watchlist-filter-dialog" aria-labelledby="diary-filter-title">
-				<button id="diary-filter-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
+				<button id="diary-filter-close" class="icon-button movie-info-close" type="button" aria-label="${t('Chiudi')}" title="${t('Chiudi')}">
 					${icon('close')}
 				</button>
 				<div class="watchlist-filter-content dialog-scroll">
-					<h2 id="diary-filter-title" class="section-title">Ordina e filtra</h2>
+					<h2 id="diary-filter-title" class="section-title">${t('Ordina e filtra')}</h2>
 					<div id="diary-filters">${renderDiaryFilters()}</div>
 				</div>
 			</dialog>
@@ -153,7 +154,7 @@ export function createDiaryViews(context) {
 		const types = new Set(watches.map(viewing => (contentType(viewing.movie) === 'series' ? 'series' : 'movie')));
 		const multi = (filter, values, label) => `
 			<div class="user-filter" role="group" aria-label="${label}">
-				${chip(filter, '', 'Tutti', !filters[filter].length)}
+				${chip(filter, '', t('Tutti'), !filters[filter].length)}
 				${values.map(([value, text]) => chip(filter, value, escapeHtml(text), filters[filter].includes(value))).join('')}
 			</div>
 		`;
@@ -171,33 +172,33 @@ export function createDiaryViews(context) {
 		const rating = diaryRatingLabel(filters);
 		return `
 			<section class="filter-section">
-				<h3 class="filter-label">Ordina per</h3>
-				<div class="user-filter" role="group" aria-label="Ordina per">
+				<h3 class="filter-label">${t('Ordina per')}</h3>
+				<div class="user-filter" role="group" aria-label="${t('Ordina per')}">
 					${availableSorts().map(item => chip('sort', item.sort, escapeHtml(item.label), item.sort === sort.sort)).join('')}
 				</div>
-				<button class="archive-order" type="button" data-diary-order aria-label="${escapeHtml(direction)} Inverti l’ordine" title="Inverti l’ordine">${icon(ascending ? 'arrow_upward' : 'arrow_downward')}<span>${escapeHtml(direction.replace(/\.$/, ''))}</span></button>
+				<button class="archive-order" type="button" data-diary-order aria-label="${escapeHtml(direction)} ${t('Inverti l’ordine')}" title="${t('Inverti l’ordine')}">${icon(ascending ? 'arrow_upward' : 'arrow_downward')}<span>${escapeHtml(direction.replace(/\.$/, ''))}</span></button>
 			</section>
 			<section class="filter-section">
-				<h3 class="filter-label">Filtra le visioni</h3>
-				${types.size > 1 || filters.type ? fold('type', 'Tipo', type[1], filters.type, `
-					<div class="user-filter" role="group" aria-label="Tipo">
+				<h3 class="filter-label">${t('Filtra le visioni')}</h3>
+				${types.size > 1 || filters.type ? fold('type', t('Tipo'), type[1], filters.type, `
+					<div class="user-filter" role="group" aria-label="${t('Tipo')}">
 						${DIARY_TYPES.map(([value, label]) => chip('type', value, label, filters.type === value)).join('')}
 					</div>
 				`) : ''}
-				${fold('rating', 'Il tuo voto', `<output id="diary-rating-value" for="diary-rating">${escapeHtml(votedLabel(filters))}</output>`, votedLabel(filters) !== 'Tutti', `
-					<div class="user-filter" role="group" aria-label="Voto dato">
+				${fold('rating', t('Il tuo voto'), `<output id="diary-rating-value" for="diary-rating">${escapeHtml(votedLabel(filters))}</output>`, votedLabel(filters) !== t('Tutti'), `
+					<div class="user-filter" role="group" aria-label="${t('Voto dato')}">
 						${DIARY_VOTED.map(([value, label]) => chip('voted', value, label, filters.voted === value)).join('')}
 					</div>
 					<div class="vote-filter archive-rating-filter"${filters.voted === 'todo' ? ' hidden' : ''}>
-						<input id="diary-rating" type="range" min="0" max="10" step="0.5" value="${diaryRatingSliderValue(filters)}" aria-label="Il tuo voto" aria-valuetext="${escapeHtml(rating)}">
-						<div class="pill-switch" role="group" aria-label="Il cursore del voto indica">
+						<input id="diary-rating" type="range" min="0" max="10" step="0.5" value="${diaryRatingSliderValue(filters)}" aria-label="${t('Il tuo voto')}" aria-valuetext="${escapeHtml(rating)}">
+						<div class="pill-switch" role="group" aria-label="${t('Il cursore del voto indica')}">
 							${RATING_MODES.map(({ mode, iconName, label }) => `<button class="pill-switch-option icon-only${filters.ratingMode === mode ? ' active' : ''}" type="button" data-diary-rating-mode="${mode}" aria-pressed="${filters.ratingMode === mode}" aria-label="${label}" title="${label}">${icon(iconName)}</button>`).join('')}
 						</div>
 					</div>
 				`)}
-				${months.length ? fold('period', 'Periodo', escapeHtml(periodLabel(filters)), filters.years.length || filters.months.length, `
-					${years.length > 1 ? multi('years', years.map(year => [year, year]), 'Anno') : ''}
-					${multi('months', months.map(month => [month, DIARY_MONTHS[Number(month) - 1]]), 'Mese')}
+				${months.length ? fold('period', t('Periodo'), escapeHtml(periodLabel(filters)), filters.years.length || filters.months.length, `
+					${years.length > 1 ? multi('years', years.map(year => [year, year]), t('Anno')) : ''}
+					${multi('months', months.map(month => [month, DIARY_MONTHS[Number(month) - 1]]), t('Mese'))}
 				`) : ''}
 			</section>
 		`;
@@ -206,7 +207,7 @@ export function createDiaryViews(context) {
 	// Filtri attivi sopra l'elenco: una pillola per filtro con la X per toglierlo (diary.js, data-diary-clear).
 	function activeFilterPills(filters, sort) {
 		const pill = (name, content, label) => `
-			<li><button class="archive-filter-pill" type="button" data-diary-clear="${name}" aria-label="Togli il filtro: ${escapeHtml(label)}" title="Togli il filtro">
+			<li><button class="archive-filter-pill" type="button" data-diary-clear="${name}" aria-label="${t('Togli il filtro: {label}', { label: escapeHtml(label) })}" title="${t('Togli il filtro')}">
 				<span class="archive-filter-pill-text">${content}</span>${icon('close', 'archive-filter-pill-close')}
 			</button></li>`;
 		const order = filters.order === 'asc' ? 'asc' : 'desc';
@@ -214,14 +215,14 @@ export function createDiaryViews(context) {
 		const voted = DIARY_VOTED.find(([value]) => value && value === filters.voted)?.[1];
 		const month = value => DIARY_MONTHS[Number(value) - 1];
 		const pills = [
-			sort.sort !== 'date' || order === 'asc' ? pill('sort', escapeHtml(sort.short[order]), `ordine: ${lowerFirst(sort.short[order])}`) : '',
-			...filters.years.map(year => pill(`years:${year}`, escapeHtml(year), `anno ${year}`)),
+			sort.sort !== 'date' || order === 'asc' ? pill('sort', escapeHtml(sort.short[order]), t('ordine: {order}', { order: lowerFirst(sort.short[order]) })) : '',
+			...filters.years.map(year => pill(`years:${year}`, escapeHtml(year), t('anno {year}', { year }))),
 			...filters.months.map(value => pill(`months:${value}`, escapeHtml(month(value)), lowerFirst(month(value)))),
 			type ? pill('type', escapeHtml(type), lowerFirst(type)) : '',
 			voted ? pill('voted', escapeHtml(voted), lowerFirst(voted)) : '',
-			ratingLimited(filters) ? pill('rating', `Voto ${escapeHtml(lowerFirst(diaryRatingLabel(filters)))}`, `voto ${lowerFirst(diaryRatingLabel(filters))}`) : ''
+			ratingLimited(filters) ? pill('rating', t('Voto {rating}', { rating: escapeHtml(lowerFirst(diaryRatingLabel(filters))) }), t('voto {rating}', { rating: lowerFirst(diaryRatingLabel(filters)) })) : ''
 		].filter(Boolean);
-		return pills.length ? `<ul class="archive-filter-pills" aria-label="Filtri attivi">${pills.join('')}</ul>` : '';
+		return pills.length ? `<ul class="archive-filter-pills" aria-label="${t('Filtri attivi')}">${pills.join('')}</ul>` : '';
 	}
 
 	// Con un filtro sul voto restano solo le visioni che ne hanno uno. Gli episodi non hanno voto: con quei filtri
@@ -258,7 +259,7 @@ export function createDiaryViews(context) {
 		const pills = activeFilterPills(filters, sort);
 		// Le righe arrivano a pezzi mentre si scorre (progressive.js); la chiave dice quando l'elenco è un altro.
 		const key = JSON.stringify([filters, query]);
-		if (!viewings.length) return pills + startList('diary', { key, sections: [] }) + emptyState(filtering ? 'Nessuna visione con questi filtri.' : 'Nessuna visione con questo titolo o regista.');
+		if (!viewings.length) return pills + startList('diary', { key, sections: [] }) + emptyState(filtering ? t('Nessuna visione con questi filtri.') : t('Nessuna visione con questo titolo o regista.'));
 		if (sort.sort !== 'date') return pills + renderRanking(viewings, sort, ascending, neverRated, filtering, key);
 		const days = [];
 		viewings.filter(viewing => viewing.date).forEach(viewing => {
@@ -272,7 +273,7 @@ export function createDiaryViews(context) {
 		const undated = viewings.filter(viewing => !viewing.date)
 			.sort((first, second) => String(first.createdAt || '').localeCompare(String(second.createdAt || '')));
 		const found = groups.reduce((sum, day) => sum + day.entries.length, 0) + undated.length;
-		const summary = filtering ? `<p class="archive-result-count">${found} ${found === 1 ? 'visione' : 'visioni'}${groups.length ? ` in ${groups.length} ${groups.length === 1 ? 'giorno' : 'giorni'}` : ''}${groups.length && undated.length ? ` e ${undated.length} senza data` : ''}</p>` : '';
+		const summary = filtering ? `<p class="archive-result-count">${tn(found, '{count} visione', '{count} visioni')}${groups.length ? ` ${tn(groups.length, 'in {count} giorno', 'in {count} giorni')}` : ''}${groups.length && undated.length ? ` ${t('e {count} senza data', { count: undated.length })}` : ''}</p>` : '';
 		const sections = (ascending ? [...groups].reverse() : groups).map(day => ({
 			open: count => `
 				<article class="archive-entry" data-archive-entry="${escapeHtml(day.date)}-${day.entries.length}" style="--films: ${count}" data-list-section>
@@ -289,8 +290,8 @@ export function createDiaryViews(context) {
 				open: count => `
 					<article class="archive-entry archive-undated" data-archive-entry="senza-data-${undated.length}" style="--films: ${count}" data-list-section>
 						<header class="archive-entry-head">
-							<h2 class="archive-date">Senza data</h2>
-							<p class="archive-ranking-note">Visti, ma non si sa quando: la data, se te la ricordi, si aggiunge con la matita.</p>
+							<h2 class="archive-date">${t('Senza data')}</h2>
+							<p class="archive-ranking-note">${t('Visti, ma non si sa quando: la data, se te la ricordi, si aggiunge con la matita.')}</p>
 						</header>
 						<div class="archive-films" data-rows>`,
 				close: '</div></article>',
@@ -346,7 +347,7 @@ export function createDiaryViews(context) {
 		// Il titoletto dei titoli senza voto è una riga anche lui, così arriva al suo posto quando si scorre.
 		const items = [...ranked, ...(rest.length ? [{ heading: sort.empty }] : []), ...rest.map(item => ({ ...item, position: 0 }))];
 		return `
-			${filtering ? `<p class="archive-result-count">${found} ${found === 1 ? 'visione' : 'visioni'}</p>` : ''}
+			${filtering ? `<p class="archive-result-count">${tn(found, '{count} visione', '{count} visioni')}</p>` : ''}
 			${startList('diary', {
 				key,
 				sections: [{
@@ -369,13 +370,13 @@ export function createDiaryViews(context) {
 	// (verde se ti è piaciuto di più, rosso se di meno).
 	function rankingLine({ viewing, value }, sort, position) {
 		const parts = [];
-		if (position) parts.push(`<span class="archive-rank">${position}°</span>`);
+		if (position) parts.push(`<span class="archive-rank">${t('{position}°', { position })}</span>`);
 		parts.push(`<span>${escapeHtml(viewingDay(viewing.date))}</span>`);
 		const line = `<p class="archive-ranking-line">${parts.join('<span class="archive-ranking-dot" aria-hidden="true">·</span>')}</p>`;
 		if (sort.sort !== 'gap' || value === null) return line;
 		const gap = Math.abs(value) >= 0.05
-			? `<span class="archive-gap ${value > 0 ? 'up' : 'down'}">${value > 0 ? '+' : '−'}${Math.abs(value).toFixed(1).replace('.', ',')}</span>`
-			: '<span class="archive-gap">uguale</span>';
+			? `<span class="archive-gap ${value > 0 ? 'up' : 'down'}">${value > 0 ? '+' : '−'}${ratingNumber(Math.abs(value).toFixed(1))}</span>`
+			: `<span class="archive-gap">${t('uguale')}</span>`;
 		return `${line}<p class="archive-ranking-line archive-ranking-vote">IMDb <strong>${ratingNumber(imdbRating(viewing.movie))}</strong> ${gap}</p>`;
 	}
 
@@ -385,7 +386,7 @@ export function createDiaryViews(context) {
 		const { movie } = viewing;
 		// Della nota solo il testo, con gli a capo diventati spazi: nel diario se ne vede una riga.
 		const notes = sanitizeNotes(viewing.notes).text.replace(/\s+/g, ' ').trim();
-		const what = `la visione di ${movie.title} ${ofViewingDay(viewing.date)}`;
+		const what = t('la visione di {title} {day}', { title: movie.title, day: ofViewingDay(viewing.date) });
 		return `
 			<article class="archive-film-row diary-row" data-movie-row="${escapeHtml(movie.id)}">
 				${moviePosterButton(movie, 'archive-film-poster')}
@@ -393,7 +394,7 @@ export function createDiaryViews(context) {
 					<h3 class="archive-film-title">${escapeHtml(movieName(movie))}${labelHtml(viewing.label)}</h3>
 					${line}
 					${movieDetails(movie)}
-					<button class="review-summary review-summary-button viewing-read" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="Leggi ${escapeHtml(what)}${viewing.rating ? `: ${escapeHtml(formatSpipe(viewing.rating))}` : ''}">${ratingSummary(viewing.rating)}</button>
+					<button class="review-summary review-summary-button viewing-read" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${t('Leggi {what}', { what: escapeHtml(what) })}${viewing.rating ? `: ${escapeHtml(formatSpipe(viewing.rating))}` : ''}">${ratingSummary(viewing.rating)}</button>
 					${notes ? `<p class="diary-notes viewing-read" data-viewing-id="${escapeHtml(viewing.id)}">${escapeHtml(notes)}</p>` : ''}
 				</div>
 				<div class="archive-film-actions">${editButton(viewing)}</div>
@@ -406,12 +407,12 @@ export function createDiaryViews(context) {
 		const { movie } = viewing;
 		// Una serie vista "come un film": prima di tutto, quali episodi (episode-picker.js).
 		if (viewing.needsEpisodes) {
-			return `<button class="icon-button small resolve-episodes" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${escapeHtml(`Quali episodi di ${movie.title} hai visto${viewing.date ? ` il ${formatDate(viewing.date)}` : ''}?`)}" title="Quali episodi?">${icon('playlist_add_check')}</button>`;
+			return `<button class="icon-button small resolve-episodes" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${escapeHtml(viewing.date ? t('Quali episodi di {title} hai visto il {date}?', { title: movie.title, date: formatDate(viewing.date) }) : t('Quali episodi di {title} hai visto?', { title: movie.title }))}" title="${t('Quali episodi?')}">${icon('playlist_add_check')}</button>`;
 		}
 		const draft = hasViewingDraft(viewing.id);
 		const rated = hasRating(viewing);
-		const label = `${rated ? 'Modifica la visione' : 'Vota la visione'} di ${movie.title} ${ofViewingDay(viewing.date)}${draft ? ' (bozza non salvata)' : ''}`;
-		return `<button class="icon-button small review-toggle viewing-edit${draft ? ' has-review-draft' : ''}" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${escapeHtml(label)}" title="${rated ? 'Modifica' : 'Vota'}${draft ? ' (bozza non salvata)' : ''}">${icon(rated ? 'edit' : 'add_comment')}</button>`;
+		const label = `${t(rated ? 'Modifica la visione di {title} {day}' : 'Vota la visione di {title} {day}', { title: movie.title, day: ofViewingDay(viewing.date) })}${draft ? t(' (bozza non salvata)') : ''}`;
+		return `<button class="icon-button small review-toggle viewing-edit${draft ? ' has-review-draft' : ''}" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${escapeHtml(label)}" title="${rated ? t('Modifica') : t('Vota')}${draft ? t(' (bozza non salvata)') : ''}">${icon(rated ? 'edit' : 'add_comment')}</button>`;
 	}
 
 	// Un giorno di episodi di una serie: quali e quanti. La matita apre il giorno (diary.js): la data per tutti, o
@@ -419,7 +420,7 @@ export function createDiaryViews(context) {
 	function episodeDayRow(date, viewings) {
 		const { movie } = viewings[0];
 		const episodes = viewings.flatMap(viewing => viewing.episodes || []);
-		const count = episodes.length === 1 ? '1 episodio' : `${episodes.length} episodi`;
+		const count = tn(episodes.length, '{count} episodio', '{count} episodi');
 		return `
 			<article class="archive-film-row diary-row diary-episodes-row" data-movie-row="${escapeHtml(movie.id)}">
 				${moviePosterButton(movie, 'archive-film-poster')}
@@ -429,7 +430,7 @@ export function createDiaryViews(context) {
 					<p class="diary-meta">${escapeHtml(count)}</p>
 				</div>
 				<div class="archive-film-actions">
-					<button class="icon-button small diary-day-edit" data-movie-id="${escapeHtml(movie.id)}" data-date="${escapeHtml(date)}" type="button" aria-label="Modifica gli episodi di ${escapeHtml(movie.title)} del ${escapeHtml(formatDate(date))}" title="Modifica">${icon('edit')}</button>
+					<button class="icon-button small diary-day-edit" data-movie-id="${escapeHtml(movie.id)}" data-date="${escapeHtml(date)}" type="button" aria-label="${t('Modifica gli episodi di {title} del {date}', { title: escapeHtml(movie.title), date: escapeHtml(formatDate(date)) })}" title="${t('Modifica')}">${icon('edit')}</button>
 				</div>
 			</article>
 		`;
@@ -441,8 +442,8 @@ export function createDiaryViews(context) {
 	const dateField = ({ id, date, clearable = false }) => `
 		<div class="form-grid">
 			<div class="field full date-field">
-				<label for="${id}-date-button">Data</label>
-				${datePickerField({ id: `${id}-date`, name: 'date', value: date, max: today(), today: today(), clearable, placeholder: clearable ? 'Senza data: non ricordo quando' : 'Scegli il giorno' })}
+				<label for="${id}-date-button">${t('Data')}</label>
+				${datePickerField({ id: `${id}-date`, name: 'date', value: date, max: today(), today: today(), clearable, placeholder: clearable ? t('Senza data: non ricordo quando') : t('Scegli il giorno') })}
 			</div>
 		</div>
 	`;
@@ -453,18 +454,18 @@ export function createDiaryViews(context) {
 	function renderEpisodeDayForm({ movie, date, viewings, draft = null }) {
 		const episodes = viewings.flatMap(viewing => viewing.episodes || []).sort((first, second) => first.s - second.s || first.e - second.e);
 		const list = episodes.map(episode => `<li>${escapeHtml(viewingLabel({ scope: 'episodes', episodes: [episode] }, movie.seasons))}</li>`).join('');
-		const count = episodes.length === 1 ? 'questo episodio' : `questi ${episodes.length} episodi`;
+		const count = tn(episodes.length, 'questo episodio', 'questi {count} episodi');
 		return `
 			<form class="review-form viewing-form episode-day-form" data-episode-day-form data-draft-key="day:${escapeHtml(movie.id)}:${escapeHtml(date)}" data-movie-id="${escapeHtml(movie.id)}" data-date="${escapeHtml(date)}" novalidate>
 				${draftNotice(draft)}
 				<p class="viewing-form-title">${escapeHtml(movieName(movie))}${labelHtml(formatDate(date))}</p>
 				<ul class="episode-day-list">${list}</ul>
 				${dateField({ id: 'episode-day', date: draft?.fields?.date || date })}
-				<p class="help-text">Voti e note della serie stanno nella sua scheda: il voto alle stagioni, alla serie e la nota.</p>
+				<p class="help-text">${t('Voti e note della serie stanno nella sua scheda: il voto alle stagioni, alla serie e la nota.')}</p>
 				${formActions}
 				<div class="viewing-delete-zone">
-					<button class="text-button episode-day-delete" type="button">${icon('delete')}<span>Togli dal diario ${escapeHtml(count)}</span></button>
-					<p class="help-text">Tornano da vedere.</p>
+					<button class="text-button episode-day-delete" type="button">${icon('delete')}<span>${t('Togli dal diario {what}', { what: escapeHtml(count) })}</span></button>
+					<p class="help-text">${t('Tornano da vedere.')}</p>
 				</div>
 			</form>
 		`;
@@ -476,7 +477,7 @@ export function createDiaryViews(context) {
 		const notes = sanitizeNotes(viewing.notes).html;
 		return `
 			<article class="viewing-summary">
-				<button class="icon-button viewing-summary-edit" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="Modifica questa visione" title="Modifica">${icon('edit')}</button>
+				<button class="icon-button viewing-summary-edit" data-viewing-id="${escapeHtml(viewing.id)}" type="button" aria-label="${t('Modifica questa visione')}" title="${t('Modifica')}">${icon('edit')}</button>
 				<div class="viewing-summary-head">
 					${poster(movie, 'movie-poster')}
 					<div>
@@ -486,8 +487,8 @@ export function createDiaryViews(context) {
 				</div>
 				<div class="viewing-summary-rating">${viewing.rating
 					? `<span class="cat-rating" aria-hidden="true">${catCells(Number(viewing.rating))}</span><strong>${escapeHtml(ratingNumber(viewing.rating))}</strong><span class="visually-hidden">${escapeHtml(formatSpipe(viewing.rating))}</span>`
-					: `<span class="cat-rating" aria-hidden="true">${catCells(0)}</span><span class="help-text">Senza voto</span>`}</div>
-				${notes ? `<div class="review-content viewing-summary-notes">${notes}</div>` : '<p class="help-text">Nessuna nota.</p>'}
+					: `<span class="cat-rating" aria-hidden="true">${catCells(0)}</span><span class="help-text">${t('Senza voto')}</span>`}</div>
+				${notes ? `<div class="review-content viewing-summary-notes">${notes}</div>` : `<p class="help-text">${t('Nessuna nota.')}</p>`}
 			</article>
 		`;
 	}
@@ -499,10 +500,10 @@ export function createDiaryViews(context) {
 		if (!list.length || contentType(movie) === 'series') return '';
 		const rounded = average === null ? null : Math.round(average * 2) / 2;
 		const summary = ratedCount > 1
-			? `<p class="my-viewings-average">Media ${escapeHtml(formatSpipe(rounded))} · ${list.length} visioni</p>`
-			: list.length > 1 ? `<p class="my-viewings-average">${list.length} visioni</p>` : '';
+			? `<p class="my-viewings-average">${t('Media {rating} · {count} visioni', { rating: escapeHtml(formatSpipe(rounded)), count: list.length })}</p>`
+			: list.length > 1 ? `<p class="my-viewings-average">${tn(list.length, '{count} visione', '{count} visioni')}</p>` : '';
 		return `
-			<h3 id="movie-info-viewings-title" class="section-title">I miei voti</h3>
+			<h3 id="movie-info-viewings-title" class="section-title">${t('I miei voti')}</h3>
 			${summary}
 			<ul class="my-viewings">
 				${list.map(viewing => myViewingItem(viewing)).join('')}
@@ -515,7 +516,7 @@ export function createDiaryViews(context) {
 		const notes = sanitizeNotes(viewing.notes).text;
 		return `
 			<li class="my-viewing-item">
-				<button class="my-viewing viewing-read" type="button" data-viewing-id="${escapeHtml(viewing.id)}" aria-label="Leggi la visione ${escapeHtml(ofViewingDay(viewing.date))}${viewing.rating ? `: ${escapeHtml(formatSpipe(viewing.rating))}` : ''}">
+				<button class="my-viewing viewing-read" type="button" data-viewing-id="${escapeHtml(viewing.id)}" aria-label="${t('Leggi la visione {day}', { day: escapeHtml(ofViewingDay(viewing.date)) })}${viewing.rating ? `: ${escapeHtml(formatSpipe(viewing.rating))}` : ''}">
 					<span class="my-viewing-date">${escapeHtml(viewingDay(viewing.date))}</span>
 					<span class="review-summary">${ratingSummary(viewing.rating)}</span>
 					${notes ? `<span class="my-viewing-notes">${escapeHtml(notes.length > 140 ? `${notes.slice(0, 140).trim()}…` : notes)}</span>` : ''}
@@ -538,21 +539,21 @@ export function createDiaryViews(context) {
 				${draftNotice(draft)}
 				<p class="viewing-form-title">${escapeHtml(movieName(movie))}${labelHtml(viewing?.label || '')}</p>
 				<fieldset class="review-rating">
-					<legend id="viewing-rating-label-${id}">Il tuo voto <span>(facoltativo)</span></legend>
+					<legend id="viewing-rating-label-${id}">${t('Il tuo voto <span>(facoltativo)</span>')}</legend>
 					<input type="hidden" name="rating" value="${rating || ''}">
 					<div class="rating-slider cat-rating" data-rating-slider role="slider" tabindex="0"
 						aria-labelledby="viewing-rating-label-${id}" aria-valuemin="0.5" aria-valuemax="10"
-						${rating ? `aria-valuenow="${rating}" aria-valuetext="${escapeHtml(formatSpipe(rating))}"` : 'aria-valuetext="Nessun voto"'}>${catCells(rating)}</div>
+						${rating ? `aria-valuenow="${rating}" aria-valuetext="${escapeHtml(formatSpipe(rating))}"` : `aria-valuetext="${t('Nessun voto')}"`}>${catCells(rating)}</div>
 					<div class="rating-row">
-						<output class="review-rating-output">${rating ? formatSpipe(rating) : 'Seleziona un punteggio da mezza spipa a dieci spipe'}</output>
-						<button class="text-button viewing-clear-rating" type="button"${rating ? '' : ' hidden'}>Togli il voto</button>
+						<output class="review-rating-output">${rating ? formatSpipe(rating) : t('Seleziona un punteggio da mezza spipa a dieci spipe')}</output>
+						<button class="text-button viewing-clear-rating" type="button"${rating ? '' : ' hidden'}>${t('Togli il voto')}</button>
 					</div>
 				</fieldset>
 				${dateField({ id: `viewing-${id}`, date: 'date' in fields ? fields.date : viewing ? viewing.date || '' : today(), clearable: true })}
-				${richEditor({ label: 'Note <span>(facoltative)</span>', toolbarLabel: 'Formattazione delle note', textLabel: 'Note sulla visione', content })}
+				${richEditor({ label: t('Note <span>(facoltative)</span>'), toolbarLabel: t('Formattazione delle note'), textLabel: t('Note sulla visione'), content })}
 				${!viewing && inWatchlist ? `
 					<label class="viewing-remove-watchlist">
-						<span>Togli dalla watchlist</span>
+						<span>${t('Togli dalla watchlist')}</span>
 						<input class="switch" name="removeFromWatchlist" type="checkbox" role="switch" checked>
 					</label>
 				` : ''}
@@ -567,12 +568,12 @@ export function createDiaryViews(context) {
 	function deleteZone(viewing) {
 		const date = ofViewingDay(viewing.date);
 		const [label, help, question] = viewing.scope === 'season' || viewing.scope === 'series'
-			? ['Elimina questo voto', 'Toglie dal diario il voto con la sua nota.', 'Eliminare questo voto dal diario, con la sua nota?']
-			: ['Elimina questa visione dal diario', `Toglie dal diario tutta la visione ${date}, con voto e note.`, `Eliminare dal diario la visione ${date}, con voto e note?`];
+			? [t('Elimina questo voto'), t('Toglie dal diario il voto con la sua nota.'), t('Eliminare questo voto dal diario, con la sua nota?')]
+			: [t('Elimina questa visione dal diario'), t('Toglie dal diario tutta la visione {day}, con voto e note.', { day: date }), t('Eliminare dal diario la visione {day}, con voto e note?', { day: date })];
 		return `
 			<div class="viewing-delete-zone">
 				<button class="text-button viewing-delete" type="button" data-confirm="${escapeHtml(question)}">${icon('delete')}<span>${escapeHtml(label)}</span></button>
-				<p class="help-text">${escapeHtml(help)} Per cancellare solo la nota, svuotala e salva.</p>
+				<p class="help-text">${escapeHtml(help)} ${t('Per cancellare solo la nota, svuotala e salva.')}</p>
 			</div>
 		`;
 	}
@@ -584,16 +585,16 @@ export function createDiaryViews(context) {
 			<div class="review-editor-wrap">
 				<span class="review-editor-label">${label}</span>
 				<div class="review-toolbar" role="toolbar" aria-label="${toolbarLabel}">
-					<button type="button" data-review-format="bold" aria-label="Grassetto" title="Grassetto">${icon('format_bold')}</button>
-					<button type="button" data-review-format="italic" aria-label="Corsivo" title="Corsivo">${icon('format_italic')}</button>
-					<button type="button" data-review-format="strikeThrough" aria-label="Barrato" title="Barrato">${icon('strikethrough_s')}</button>
-					<button type="button" data-review-format="formatBlock" data-review-value="blockquote" aria-label="Citazione" title="Citazione">${icon('format_quote')}</button>
-					<button type="button" data-review-format="insertUnorderedList" aria-label="Elenco puntato" title="Elenco puntato">${icon('format_list_bulleted')}</button>
-					<button type="button" data-review-format="insertOrderedList" aria-label="Elenco numerato" title="Elenco numerato">${icon('format_list_numbered')}</button>
-					<button type="button" data-review-format="createLink" aria-label="Inserisci link esterno" title="Inserisci link esterno">${icon('link')}</button>
+					<button type="button" data-review-format="bold" aria-label="${t('Grassetto')}" title="${t('Grassetto')}">${icon('format_bold')}</button>
+					<button type="button" data-review-format="italic" aria-label="${t('Corsivo')}" title="${t('Corsivo')}">${icon('format_italic')}</button>
+					<button type="button" data-review-format="strikeThrough" aria-label="${t('Barrato')}" title="${t('Barrato')}">${icon('strikethrough_s')}</button>
+					<button type="button" data-review-format="formatBlock" data-review-value="blockquote" aria-label="${t('Citazione')}" title="${t('Citazione')}">${icon('format_quote')}</button>
+					<button type="button" data-review-format="insertUnorderedList" aria-label="${t('Elenco puntato')}" title="${t('Elenco puntato')}">${icon('format_list_bulleted')}</button>
+					<button type="button" data-review-format="insertOrderedList" aria-label="${t('Elenco numerato')}" title="${t('Elenco numerato')}">${icon('format_list_numbered')}</button>
+					<button type="button" data-review-format="createLink" aria-label="${t('Inserisci link esterno')}" title="${t('Inserisci link esterno')}">${icon('link')}</button>
 				</div>
 				<div class="review-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${textLabel}" data-review-editor>${content}</div>
-				<p class="review-character-count" aria-live="polite">0 / 20.000 caratteri</p>
+				<p class="review-character-count" aria-live="polite">${t('0 / 20.000 caratteri')}</p>
 			</div>
 		`;
 	}

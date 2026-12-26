@@ -1,5 +1,6 @@
 // Dialog condivisi: conferma delle operazioni e locandina ingrandita.
 import { createLightboxZoom } from './lightbox-zoom.js';
+import { t } from './i18n.js';
 
 export function createDialogs() {
 	const actionDialog = document.getElementById('action-dialog');
@@ -22,7 +23,7 @@ export function createDialogs() {
 	}
 
 	// danger: il pulsante di conferma è del colore dell'errore (per azioni che tolgono qualcosa).
-	function showActionDialog({ title, message, submitText, cancelText = 'Annulla', danger = false }) {
+	function showActionDialog({ title, message, submitText, cancelText = t('Annulla'), danger = false }) {
 		return new Promise(resolve => {
 			actionDialogTitle.textContent = title;
 			actionDialogMessage.textContent = message;
@@ -36,12 +37,12 @@ export function createDialogs() {
 	}
 
 	// Senza opzioni il titolo e il pulsante sono generici; `title` e `submitText` dicono cosa succede ("Archivia").
-	function askConfirmation(message, { title = 'Conferma operazione', submitText = 'Conferma', danger = false } = {}) {
+	function askConfirmation(message, { title = t('Conferma operazione'), submitText = t('Conferma'), danger = false } = {}) {
 		return showActionDialog({ title, message, submitText, danger });
 	}
 
 	// Domanda con titolo e pulsanti propri, per esempio "Hai finito la stagione 2!" / "Dai un voto".
-	function ask({ title, message, submitText = 'Sì', cancelText = 'Annulla' }) {
+	function ask({ title, message, submitText = t('Sì'), cancelText = t('Annulla') }) {
 		return showActionDialog({ title, message, submitText, cancelText });
 	}
 

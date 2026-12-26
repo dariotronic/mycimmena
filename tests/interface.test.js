@@ -51,18 +51,18 @@ test('the welcome asks where the watchlist is, shows only that service and offer
 	assert.doesNotMatch(importHowTo('imdb'), /Letterboxd/);
 	assert.match(importHowTo(), /<h2>Letterboxd<\/h2>[\s\S]*<h2>IMDb<\/h2>/, 'nella finestra dell’importazione restano tutti e due');
 	const onboarding = read('../www/assets/js/onboarding.js');
-	assert.match(onboarding, /data-ob-source="letterboxd"[\s\S]*data-ob-source="imdb"[\s\S]*data-ob-next><strong>No, parto da zero/);
+	assert.match(onboarding, /data-ob-source="letterboxd"[\s\S]*data-ob-source="imdb"[\s\S]*data-ob-next><strong>\$\{t\('No, parto da zero'\)\}/);
 	// Lo stesso .zip della watchlist porta anche diario e voti; da IMDb i voti sono un file a parte, scelto insieme o dopo.
 	// I numeri arrivano dalla finestra dell'importazione.
 	assert.match(onboarding, /const sorted = await sortImportFiles\(files\);\s+lastFiles = sorted\.diary;/);
 	assert.match(onboarding, /if \(lastFiles\.length \|\| state\(\)\.importSource === 'imdb'\) return goTo\('import', \{ imported, offerDiary: true \}\);/);
 	assert.match(onboarding, /openImport\(\{ files, kind: 'diary', afterImport: diaryImported, offerRest: false \}\)/);
-	assert.match(onboarding, /IMDB_RATINGS_HOW_TO\.replace\('<h2>IMDb<\/h2>', '<h2>Come scaricare i voti<\/h2>'\)/);
+	assert.match(onboarding, /IMDB_RATINGS_HOW_TO\.replace\('<h2>IMDb<\/h2>', `<h2>\$\{t\('Come scaricare i voti'\)\}<\/h2>`\)/);
 	const importUi = read('../www/assets/js/import-ui.js');
 	assert.match(importUi, /onDone\(\{ kind: 'watchlist', count: added\.length \}\)/);
 	assert.match(importUi, /onDone\(\{ kind: 'diary', \.\.\.result \}\)/);
 	// Il saluto dice cosa è arrivato e ricorda il backup (prima era un passaggio a sé).
-	assert.match(onboarding, /È tutto pronto: ho portato \$\{parts\.join\(' e '\)\}/);
+	assert.match(onboarding, /t\('È tutto pronto: ho portato \{items\}\.', \{ items: parts\.join\(t\(' e '\)\) \}\)/);
 	assert.match(onboarding, /Dopo 30 giorni senza, te lo ricordo io\./);
 	// La barra in alto non cambia lunghezza scegliendo la versione completa: la chiave sta sul trattino delle schede.
 	assert.match(onboarding, /const PROGRESS = STEPS\.filter\(id => id !== 'key'\);/);
@@ -192,7 +192,7 @@ test('shows profile, detail mode, key actions, info page and credit in Settings'
 	const info = views.renderInfo();
 	assert.match(info, /CC BY-NC 4\.0/);
 	assert.match(info, /myCimmena non è collegata a IMDb/);
-	assert.match(info, /Nessuna pubblicità, nessuna statistica d'uso/);
+	assert.match(info, /Nessuna pubblicità, nessuna statistica d’uso/);
 });
 
 test('greets on the birthday and wires onboarding, banner, key dialog and Android back', () => {

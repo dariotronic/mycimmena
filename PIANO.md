@@ -112,7 +112,7 @@ Store IndexedDB (schema versione 2, in `www/assets/js/store.js`). `profile`, `se
 
 Ogni passaggio ha "Indietro". Alla fine niente è definitivo: tutto si cambia dalle Impostazioni. Nella 2.0 i passaggi sono scesi da 8 a 5 (6 con la versione completa): la conferma della versione è passata nella scelta delle schede e "I tuoi dati stanno qui" nel saluto finale. Chi si era fermato su un passaggio tolto riparte dal più vicino. La barra in alto ha un trattino per passaggio; la chiave sta sul trattino delle schede, così la barra non si allunga scegliendo la versione completa.
 
-1. **Benvenuto:** logo, "Ti do il benvenuto in myCimmena" (neutro: l'app non sa ancora chi sei), una riga su cos'è e tre righe su cosa fa, con le icone della barra in basso (watchlist e Hypometro, serate e Randomizer, diario). Pulsanti "Iniziamo" e "Ho un backup: ripristinalo". Il tasto Indietro di Android qui manda l'app in sottofondo, come dalla Home.
+1. **Benvenuto:** logo, "Ti do il benvenuto in myCimmena" (neutro: l'app non sa ancora chi sei), una riga su cos'è e tre righe su cosa fa, con le icone della barra in basso (watchlist e Hypometro, serate e Randomizer, diario). Pulsanti "Iniziamo" e "Ho un backup: ripristinalo". In alto a destra lo switch della lingua, **IT | EN** (§19). Il tasto Indietro di Android qui manda l'app in sottofondo, come dalla Home. Nel benvenuto i toast compaiono in alto, lontano dai pulsanti in fondo.
 2. **Chi sei:** nome (con cui l'app ti saluta), compleanno facoltativo ("per farti gli auguri") e film del cuore facoltativo. Scelto il film, compare "Colora l'app con la sua locandina", già acceso (§18), con sotto la stessa anteprima delle Impostazioni: le pastiglie dei colori adatti e "Rimescola colori" (§13). Si aggiorna sul posto, senza ridisegnare il modulo. Il ✓ della tastiera chiude la tastiera, che altrimenti copre "Avanti".
 3. ~~Due chiacchiere~~: tolto nella 2.0 (vedi §18). Il film del cuore è passato in "Chi sei"; chi si era fermato qui riparte da lì.
 4. **Quanto dettagliate vuoi le schede?** L'interruttore Light / Completa e sotto la scheda d'esempio dello **stesso film vero** nella versione scelta, con i suoi pro e contro:
@@ -162,7 +162,7 @@ Se l'app viene chiusa a metà, al riavvio riparte dal passaggio raggiunto.
 - **Home, il carosello della watchlist** (2.0): con voti nell'Hypometro "I più attesi", dal voto più alto; senza, "Da vedere" con 8 titoli **a caso**, scelti di nuovo ogni volta che si torna sulla Home (come i 3 di "Da votare"). Finché si resta sulla pagina la scelta non cambia; un titolo che esce dalla watchlist lascia il posto a un altro. Prima erano gli ultimi aggiunti, sempre gli stessi.
 - **Randomizer:** estrazione pesata, filtri, rullo di locandine, suoni.
 - **Scheda film:** locandina ingrandibile, dati light o completi, più la sezione **"I miei voti"** (sotto).
-- **Tema** giorno/notte (nella variante "my", §13), toast, sagoma di caricamento, accessibilità.
+- **Tema** giorno/notte (nella variante "my", §13), toast (piccoli, in basso; nel benvenuto in alto), sagoma di caricamento, accessibilità.
 - **Condivisione** dell'immagine della serata in programma e file `.ics`.
 - **Editor** di testo delle recensioni, riusato per le note del diario.
 - **Voto in spipe**, con i gatti calico.
@@ -298,7 +298,7 @@ Si raggiunge dall'onboarding (§4, passaggio 8) e da Impostazioni → "Importa w
 ### Come funziona
 - Il selettore accetta `.zip` e `.csv`. Lo zip si apre con un lettore minimo scritto nell'app (`zip.js`), che usa `DecompressionStream('deflate-raw')` della WebView: niente librerie esterne.
 - L'app riconosce il formato dalle intestazioni delle colonne, non dal nome del file.
-- **IMDb:** ogni riga ha già l'id (`tt…`) e quasi tutto il resto: **niente abbinamento** (2.0). I titoli entrano subito, come nel file: titolo (nella lingua del profilo di IMDb, es. «Mi chiamo Sam»), anno, tipo, genere, regista, durata, voto IMDb e titolo originale (`facts`, mostrati nella scheda light e contati nelle statistiche; i generi di IMDb in italiano sono gli stessi nomi delle statistiche). La finestra va dritta al riepilogo ("478 titoli"). Mancano locandina e attori: li cerca in sottofondo `title-lookups.js` sulla ricerca IMDb, per id, due alla volta, mentre si usa l'app ("Locandine e attori: 120/700" in basso); senza rete si ferma e riprende all'apertura o al ritorno della rete. Prima della 2.0 ogni titolo passava dalla ricerca come quelli di Letterboxd (mezzo secondo l'uno: 6 minuti per 700 titoli) e prendeva il titolo inglese. I dettagli da OMDb arrivano in sottofondo se la chiave c'è (§5). Le intestazioni delle colonne sono in inglese, i valori nella lingua del sito: "Serie TV", "Mini serie TV", "Episodio TV" si riconoscono come "TV Series" e "TV Episode"; giochi e podcast restano fuori.
+- **IMDb:** ogni riga ha già l'id (`tt…`) e quasi tutto il resto: **niente abbinamento** (2.0). I titoli entrano subito, come nel file: titolo (nella lingua del profilo di IMDb, es. «Mi chiamo Sam»), anno, tipo, genere, regista, durata, voto IMDb e titolo originale (`facts`, mostrati nella scheda light e contati nelle statistiche; i generi di IMDb in italiano sono gli stessi nomi delle statistiche). La finestra va dritta al riepilogo ("478 titoli"). Mancano locandina e attori: li cerca in sottofondo `title-lookups.js` sulla ricerca IMDb, per id, due alla volta, mentre si usa l'app ("Locandine e attori 120/700" in una striscia fissa in alto, uguale in ogni pagina, con la barra di avanzamento); senza rete si ferma e riprende all'apertura o al ritorno della rete. Prima della 2.0 ogni titolo passava dalla ricerca come quelli di Letterboxd (mezzo secondo l'uno: 6 minuti per 700 titoli) e prendeva il titolo inglese. I dettagli da OMDb arrivano in sottofondo se la chiave c'è (§5). Le intestazioni delle colonne sono in inglese, i valori nella lingua del sito: "Serie TV", "Mini serie TV", "Episodio TV" si riconoscono come "TV Series" e "TV Episode"; giochi e podcast restano fuori.
 - **Uniforma i titoli** (2.0, Impostazioni → "Titoli importati", solo se ce ne sono): la ricerca di IMDb (e OMDb) dà il nome internazionale («I Am Sam»), quindi i titoli aggiunti cercando e quelli del file possono essere in lingue diverse. Acceso, i titoli dei file prendono il nome internazionale (quelli ancora da cercare lo prendono quando arriva, e così quelli importati dopo); spento, tornano come nel file. Si può cambiare quando si vuole: l'altro nome resta (`fileTitle`, `imdbTitle`), e le ricerche nelle liste trovano il titolo con tutti e due, e con l'originale. Un titolo del file ritrovato cercando (o scelto come film del cuore) tiene il suo nome.
 - **I file di IMDb hanno nomi a caso** (un codice): si riconoscono dal contenuto (`imdbFileKind`). Il file dei voti non ha la colonna `Position`; una lista in cui più di metà dei titoli ha il tuo voto è una lista di **film visti** (come la "watched" che si fanno in tanti) e va nel diario; le altre sono watchlist.
 - **Più file insieme** (`sortImportFiles`): il selettore ne accetta tanti. Quelli della watchlist si importano, quelli del diario si propongono alla fine ("Nei file che hai scelto ci sono anche il diario e i voti: li porto nel diario?"); se sono tutti dell'altra importazione, la finestra passa a quella. Nella watchlist non entrano i titoli già visti: quelli con il tuo voto e quelli nei voti o nelle liste di film visti scelti insieme ("3 già visti, lasciati fuori").
@@ -554,3 +554,27 @@ Proposte; ne sceglierei 3 o 4, tutte saltabili, sulla stessa schermata. Le prime
 ### Altro
 - **Icona:** dalla 2.0 è il rapace a colori del sito sul blu di myCimmena (§13). Fino alla 1.1 era la proposta A "Velluto".
 - **Dominio di `feedback.php`:** deciso in Fase 4: `https://www.clubdelcimmena.it/mycimmena/feedback.php`, sullo stesso spazio IONOS del sito, caricato dal deploy del sito.
+
+---
+
+## 19. Lingua (italiano e inglese)
+
+- Dalla 2.0 l'app è in italiano o in inglese. La lingua si sceglie con lo switch **IT | EN** in alto a destra nel primo passaggio del benvenuto e nella riga "Lingua" delle Impostazioni, sotto "Aspetto". Senza una scelta segue il telefono: italiano se il telefono è in italiano, inglese con qualsiasi altra lingua.
+- La scelta sta sul dispositivo (`localStorage`, chiave `mycimmena-language`), come la modalità colore, e non va nel backup. Cambiandola l'app si riapre sulla stessa pagina, così cambiano lingua anche i testi preparati all'avvio.
+- **Come è fatta** (`www/assets/js/i18n.js`):
+  - i testi restano scritti in italiano nel codice, dentro `t()`, e `lang/en.js` ha la traduzione inglese di ognuno;
+  - i valori vanno tra graffe (`t('{count} titoli', { count })`) e i plurali passano da `tn(numero, singolare, plurale)`;
+  - una parola con due traduzioni si distingue con un contesto dopo la `@`: `t('Film@tipo')` è "Movie", `t('Film')` è "Movies";
+  - date e numeri usano `Intl` nella lingua scelta (in inglese `en-GB`: "26 December 2026", "8.5");
+  - i testi fissi di `index.html` li traduce `translateStatic` all'avvio; le frasi con dentro un grassetto o un link hanno `data-t` e si traducono intere;
+  - la schermata "Serve un aggiornamento" la traduce `boot.js`, perché lì i moduli non girano.
+- **Parole scelte per l'inglese:**
+  - Hypometro → "hype meter";
+  - spipe → "cats" ("7½ cats out of 10");
+  - serata → "evening";
+  - film del cuore → "favourite title";
+  - schede light e complete → "light cards" e "full cards";
+  - "Uniforma i titoli" → "Use international titles".
+  - L'inglese è britannico ("colours", "favourite").
+- **Restano come sono:** i titoli (del file o di IMDb), i dati di OMDb nella scheda (trama, generi e premi, in inglese), le informazioni tecniche delle segnalazioni e i messaggi della console.
+- **Test** (`tests/i18n.test.js`): ogni testo in `t()` e `tn()`, anche nei due rami di un `?:`, e ogni testo fisso di `index.html` deve avere la traduzione, con gli stessi segnaposto. Gli altri test girano in italiano.

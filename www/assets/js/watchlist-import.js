@@ -8,6 +8,7 @@
 // status: 'pending' (da abbinare) | 'matched' | 'doubt' (da controllare) | 'duplicate' (già nella watchlist) | 'skipped'
 // | 'seen' (nella watchlist di IMDb ma con il tuo voto: l'hai già visto, resta fuori)
 import { isZip, readZipEntry, zipEntries } from './zip.js';
+import { t } from './i18n.js';
 
 export const IMPORT_SOURCES = { letterboxd: 'Letterboxd', imdb: 'IMDb' };
 const DATE = /^\d{4}-\d{2}-\d{2}/;
@@ -116,8 +117,8 @@ export function entriesFromCsv(text, fileName = '') {
 	let entries;
 	const imdbKind = imdbFileKind(columns, rows);
 	if (imdbKind) {
-		if (imdbKind === 'ratings') throw new Error('Questo è il file dei voti di IMDb: va nel diario, da "Importa diario e voti".');
-		if (imdbKind === 'seen') throw new Error('In questa lista di IMDb quasi tutti i titoli hanno il tuo voto: sono film visti, vanno nel diario da "Importa diario e voti".');
+		if (imdbKind === 'ratings') throw new Error(t('Questo è il file dei voti di IMDb: va nel diario, da "Importa diario e voti".'));
+		if (imdbKind === 'seen') throw new Error(t('In questa lista di IMDb quasi tutti i titoli hanno il tuo voto: sono film visti, vanno nel diario da "Importa diario e voti".'));
 		source = 'imdb';
 		entries = rows.map(row => ({
 			imdbId: /^tt\d{1,20}$/.test(row.Const) ? row.Const : '',
@@ -130,7 +131,7 @@ export function entriesFromCsv(text, fileName = '') {
 			...(row['Your Rating'] ? { seen: true } : {})
 		})).filter(entry => entry.imdbId && entry.title && entry.type !== 'other');
 	} else if (letterboxdKind(columns, fileName)) {
-		if (letterboxdKind(columns, fileName) !== 'watchlist') throw new Error('Questo file di Letterboxd contiene voti, diario o film visti: per la watchlist scegli watchlist.csv, o lo zip intero.');
+		if (letterboxdKind(columns, fileName) !== 'watchlist') throw new Error(t('Questo file di Letterboxd contiene voti, diario o film visti: per la watchlist scegli watchlist.csv, o lo zip intero.'));
 		source = 'letterboxd';
 		entries = rows.map(row => ({
 			imdbId: '',
@@ -140,10 +141,10 @@ export function entriesFromCsv(text, fileName = '') {
 			addedAt: addedAt(row.Date)
 		})).filter(entry => entry.title);
 	} else {
-		throw new Error('Il file non sembra una watchlist di Letterboxd o di IMDb: controlla di aver scelto il file giusto.');
+		throw new Error(t('Il file non sembra una watchlist di Letterboxd o di IMDb: controlla di aver scelto il file giusto.'));
 	}
-	if (!entries.length) throw new Error('La watchlist nel file è vuota.');
-	if (entries.length > MAX_ITEMS) throw new Error(`La watchlist ha più di ${MAX_ITEMS} titoli: è troppo grande da importare in una volta.`);
+	if (!entries.length) throw new Error(t('La watchlist nel file è vuota.'));
+	if (entries.length > MAX_ITEMS) throw new Error(t('La watchlist ha più di {count} titoli: è troppo grande da importare in una volta.', { count: MAX_ITEMS }));
 	return { source, entries };
 }
 
@@ -155,12 +156,12 @@ export async function readWatchlistFile(file) {
 	if (isZip(bytes)) {
 		const entries = zipEntries(bytes);
 		const watchlist = entries.find(entry => entry.name === 'watchlist.csv') || entries.find(entry => /(^|\/)watchlist\.csv$/i.test(entry.name));
-		if (!watchlist) throw new Error('Nello zip non c’è watchlist.csv: è l’esportazione di Letterboxd?');
+		if (!watchlist) throw new Error(t('Nello zip non c’è watchlist.csv: è l’esportazione di Letterboxd?'));
 		text = new TextDecoder().decode(await readZipEntry(bytes, watchlist));
 		name = watchlist.name;
 	} else {
 		text = new TextDecoder().decode(bytes);
-		if (text.includes('\u0000')) throw new Error('Il file non è un CSV o uno zip: controlla di aver scelto il file giusto.');
+		if (text.includes('\u0000')) throw new Error(t('Il file non è un CSV o uno zip: controlla di aver scelto il file giusto.'));
 	}
 	return entriesFromCsv(text, name);
 }

@@ -5,6 +5,7 @@
 import { escapeHtml, formatDate, movieName } from './domain.js';
 import { hydrateIcons, icon } from './icons.js';
 import { episodeTitle, formatEpisodes, missingOmdbSeasons, nextEpisodes } from './series.js';
+import { t, tn } from './i18n.js';
 
 // Stato di una serie nel selettore, dai dati com'erano all'apertura (o dopo che sono arrivate le stagioni).
 // `already`: episodi già segnati nel giorno della serata (con quelli, di solito, non c'è altro da aggiungere).
@@ -27,10 +28,10 @@ export function pickState(info, { date = null, ongoing = false, loading = false 
 
 // Cosa succede con il numero scelto, in una riga.
 export function pickSummary(state, zeroText = null) {
-	if (state.loading) return 'Carico gli episodi…';
-	if (!state.seasons) return 'Non conosco ancora le stagioni: segna gli episodi dalla sua scheda.';
-	if (!state.available.length) return 'Hai già visto tutti gli episodi che conosco.';
-	if (!state.count) return zeroText || (state.ongoing ? 'Nessuno: resta in «Stai guardando».' : 'Nessuno: resta nella watchlist.');
+	if (state.loading) return t('Carico gli episodi…');
+	if (!state.seasons) return t('Non conosco ancora le stagioni: segna gli episodi dalla sua scheda.');
+	if (!state.available.length) return t('Hai già visto tutti gli episodi che conosco.');
+	if (!state.count) return zeroText || (state.ongoing ? t('Nessuno: resta in «Stai guardando».') : t('Nessuno: resta nella watchlist.'));
 	const episodes = state.available.slice(0, state.count);
 	const title = episodes.length === 1 ? episodeTitle(state.seasons, episodes[0]) : '';
 	return `${formatEpisodes(episodes, state.seasons)}${title ? ` «${title}»` : ''}`;
@@ -40,9 +41,9 @@ function renderPick(movie, state, zeroText) {
 	const max = state.loading || !state.seasons ? 0 : state.available.length;
 	const stepper = max ? `
 		<div class="structure-stepper">
-			<button class="icon-button small" type="button" data-pick-step="-1" aria-label="Un episodio in meno di ${escapeHtml(movie.title)}"${state.count ? '' : ' disabled'}>${icon('remove')}</button>
-			<output class="structure-value" data-pick-count aria-label="Episodi visti di ${escapeHtml(movie.title)}">${state.count}</output>
-			<button class="icon-button small" type="button" data-pick-step="1" aria-label="Un episodio in più di ${escapeHtml(movie.title)}"${state.count < max ? '' : ' disabled'}>${icon('add')}</button>
+			<button class="icon-button small" type="button" data-pick-step="-1" aria-label="${t('Un episodio in meno di {title}', { title: escapeHtml(movie.title) })}"${state.count ? '' : ' disabled'}>${icon('remove')}</button>
+			<output class="structure-value" data-pick-count aria-label="${t('Episodi visti di {title}', { title: escapeHtml(movie.title) })}">${state.count}</output>
+			<button class="icon-button small" type="button" data-pick-step="1" aria-label="${t('Un episodio in più di {title}', { title: escapeHtml(movie.title) })}"${state.count < max ? '' : ' disabled'}>${icon('add')}</button>
 		</div>` : '';
 	return `
 		<section class="episode-pick" data-pick="${escapeHtml(movie.id)}">
@@ -53,7 +54,7 @@ function renderPick(movie, state, zeroText) {
 				</div>
 				${stepper}
 			</div>
-			${state.already.length ? `<p class="help-text episode-pick-already">Già segnati per quel giorno: ${escapeHtml(formatEpisodes(state.already, state.seasons))}</p>` : ''}
+			${state.already.length ? `<p class="help-text episode-pick-already">${t('Già segnati per quel giorno: {episodes}', { episodes: escapeHtml(formatEpisodes(state.already, state.seasons)) })}</p>` : ''}
 		</section>
 	`;
 }
@@ -71,9 +72,9 @@ export function createEpisodePicker({ getData, loadSeasons }) {
 		body.innerHTML = `
 			<form class="episode-picker-form" data-episode-picker-form>
 				${intro ? `<div class="episode-picker-intro">${intro}</div>` : ''}
-				<p class="field-label">Quanti episodi avete visto?</p>
+				<p class="field-label">${t('Quanti episodi avete visto?')}</p>
 				<div class="episode-picks">${items.map(item => renderPick(item.movie, item.state, zeroText)).join('')}</div>
-				<p class="help-text">Si parte dal primo episodio non ancora visto. Per episodi sparsi usa la scheda della serie.</p>
+				<p class="help-text">${t('Si parte dal primo episodio non ancora visto. Per episodi sparsi usa la scheda della serie.')}</p>
 				<div class="button-row review-form-actions">
 					<button class="button secondary" type="button" data-pick-cancel>${escapeHtml(cancelText)}</button>
 					<button class="button" type="submit"${items.some(item => item.state.loading) ? ' disabled' : ''}>${icon('task_alt')}<span>${escapeHtml(submitText)}</span></button>
@@ -104,7 +105,7 @@ export function createEpisodePicker({ getData, loadSeasons }) {
 
 	// series: [{ movie, ongoing }]; date: il giorno della serata (per "già segnati"); zeroText: cosa succede con zero
 	// episodi, se non è "resta dov'era". Restituisce movieId → episodi, o null se si annulla.
-	function open({ heading, intro = '', series, date, submitText, cancelText = 'Annulla', zeroText = null }) {
+	function open({ heading, intro = '', series, date, submitText, cancelText = t('Annulla'), zeroText = null }) {
 		if (current) finish(null);
 		return new Promise(resolve => {
 			const items = series.map(({ movie, ongoing }) => {
@@ -157,7 +158,7 @@ export function createEpisodePicker({ getData, loadSeasons }) {
 // Testo in cima al selettore della serata: la data e i film che vanno nel diario.
 export function eveningIntro({ date, films }) {
 	const list = films.length
-		? `<p class="help-text">${films.length === 1 ? 'Va nel diario' : 'Vanno nel diario'} ed ${films.length === 1 ? 'esce' : 'escono'} dalla watchlist: ${films.map(movie => `<strong>${escapeHtml(movieName(movie))}</strong>`).join(', ')}.</p>`
+		? `<p class="help-text">${tn(films.length, 'Va nel diario ed esce dalla watchlist: {titles}.', 'Vanno nel diario ed escono dalla watchlist: {titles}.', { titles: films.map(movie => `<strong>${escapeHtml(movieName(movie))}</strong>`).join(', ') })}</p>`
 		: '';
 	return `<p class="episode-picker-when">${escapeHtml(formatDate(date))}</p>${list}`;
 }

@@ -44,10 +44,13 @@ import { createStatsPage } from './assets/js/stats-ui.js';
 import { initCustomSelects } from './assets/js/custom-select.js';
 import { hasDraft } from './assets/js/review-drafts.js';
 import { forgetLists } from './assets/js/progressive.js';
+import { chooseLanguage, t, translateStatic } from './assets/js/i18n.js';
 
 // Finestre animate e fogli trascinabili: prima di tutto, perché cambiano showModal() e close() per tutti i moduli.
 enableModals();
 enableSheetGestures();
+// I testi fissi della pagina (barra in basso, finestre) nella lingua scelta, prima che qualcuno li legga o li copi.
+translateStatic(document.body);
 hydrateIcons(document);
 // Menù a tendina nello stile dell'app (custom-select.js), per tutti quelli che compaiono nella pagina.
 initCustomSelects();
@@ -165,12 +168,12 @@ async function resolveSeriesViewing(viewingId) {
 	const { movie } = viewing;
 	const info = getData().seriesOf(movie.id);
 	const picked = await episodePicker.open({
-		heading: 'Quali episodi?',
+		heading: t('Quali episodi?'),
 		intro: eveningIntro({ date: viewing.date, films: [] }),
 		series: [{ movie, ongoing: ['watching', 'paused'].includes(info.status) }],
 		date: viewing.date,
-		submitText: 'Salva',
-		zeroText: 'Nessuno: la visione esce dal diario (voto e nota passano alla serie).'
+		submitText: t('Salva'),
+		zeroText: t('Nessuno: la visione esce dal diario (voto e nota passano alla serie).')
 	});
 	if (!picked) return;
 	const episodes = picked[movie.id] || [];
@@ -211,7 +214,7 @@ const lookups = createTitleLookups({
 		renderSoon();
 		refreshMovieInfo();
 	},
-	onProgress: progress => settings.showProgress(progress, 'Locandine e attori')
+	onProgress: progress => settings.showProgress(progress, t('Locandine e attori'))
 });
 // Dopo un ripristino o un'importazione: locandine e dettagli dei titoli nuovi in sottofondo.
 const completeNewTitles = ids => {
@@ -327,10 +330,10 @@ async function updateNotifyStatus() {
 	const status = document.querySelector('[data-notify-status]');
 	if (!status) return;
 	const state = await notifications.permission();
-	status.textContent = state === 'denied' ? 'Android blocca le notifiche di myCimmena: riattivale da Impostazioni di Android → App → myCimmena → Notifiche.' : '';
+	status.textContent = state === 'denied' ? t('Android blocca le notifiche di myCimmena: riattivale da Impostazioni di Android → App → myCimmena → Notifiche.') : '';
 }
 
-const ROUTE_TITLES = { home: 'Home', diario: 'Diario', statistiche: 'Statistiche', prossimi: 'Randomizer', lista: 'Watchlist', impostazioni: 'Impostazioni', informazioni: 'Informazioni' };
+const ROUTE_TITLES = { home: 'Home', diario: t('Diario'), statistiche: t('Statistiche'), prossimi: 'Randomizer', lista: 'Watchlist', impostazioni: t('Impostazioni'), informazioni: t('Informazioni') };
 // Pagine senza una voce loro nella barra in basso: resta accesa quella da cui ci si arriva.
 const PARENT_ROUTES = { statistiche: 'diario', informazioni: 'impostazioni' };
 // Nomi delle pagine sul sito (e la vecchia pagina Serata, ora in Home): un link salvato porta comunque alla pagina giusta.
@@ -378,7 +381,7 @@ function render() {
 	if (dataLoadError) {
 		const warning = document.createElement('p');
 		warning.className = 'status-message error';
-		warning.textContent = `Impossibile leggere i dati salvati. Dettaglio: ${dataLoadError}`;
+		warning.textContent = t('Impossibile leggere i dati salvati. Dettaglio: {detail}', { detail: dataLoadError });
 		app.prepend(warning);
 	}
 	bindViewEvents();
@@ -516,6 +519,12 @@ function updateDocumentTitle() {
 	const title = ROUTE_TITLES[route()];
 	document.title = title && route() !== 'home' ? `${title} · myCimmena` : 'myCimmena';
 }
+
+// Switch della lingua (benvenuto e Impostazioni): la scelta si salva e l'app si riapre nella lingua nuova.
+document.addEventListener('click', event => {
+	const button = event.target.closest('[data-language]');
+	if (button && button.getAttribute('aria-pressed') !== 'true') chooseLanguage(button.dataset.language);
+});
 
 window.addEventListener('hashchange', () => {
 	// Un foglio o il menu ⋮ ancora aperti restavano sopra la pagina nuova.

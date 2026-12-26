@@ -4,7 +4,9 @@
 
 // Compleanno: si chiedono solo giorno e mese ("MM-GG"); i profili salvati prima hanno ancora "AAAA-MM-GG".
 // L'anno non serve: l'app fa gli auguri, non conta gli anni.
-export const MONTHS = Object.freeze(['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']);
+import { t } from './i18n.js';
+
+export const MONTHS = Object.freeze([t('gennaio'), t('febbraio'), t('marzo'), t('aprile'), t('maggio'), t('giugno'), t('luglio'), t('agosto'), t('settembre'), t('ottobre'), t('novembre'), t('dicembre')]);
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 // "MM-GG" da un compleanno salvato in uno dei due formati, o '' se manca o non è valido.
@@ -30,12 +32,12 @@ export function birthdayFields(id, value) {
 	const [month, day] = monthDay ? monthDay.split('-').map(Number) : [0, 0];
 	return `
 		<div class="birthday-fields">
-			<select id="${id}-day" name="birthdayDay" aria-label="Giorno del compleanno">
-				<option value="">Giorno</option>
+			<select id="${id}-day" name="birthdayDay" aria-label="${t('Giorno del compleanno')}">
+				<option value="">${t('Giorno')}</option>
 				${Array.from({ length: 31 }, (_, index) => `<option value="${index + 1}"${index + 1 === day ? ' selected' : ''}>${index + 1}</option>`).join('')}
 			</select>
-			<select id="${id}-month" name="birthdayMonth" aria-label="Mese del compleanno">
-				<option value="">Mese</option>
+			<select id="${id}-month" name="birthdayMonth" aria-label="${t('Mese del compleanno')}">
+				<option value="">${t('Mese')}</option>
 				${MONTHS.map((name, index) => `<option value="${index + 1}"${index + 1 === month ? ' selected' : ''}>${name}</option>`).join('')}
 			</select>
 		</div>

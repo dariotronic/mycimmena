@@ -2,14 +2,16 @@
 // un titolo non votato ha `mine` null.
 // Le emoji si cambiano qui, senza toccare altro. I livelli devono restare 6 (da 0 a 5, li controlla anche store.js);
 // `label` non si vede, ma è il testo letto dagli screen reader e mostrato passando il dito o il mouse sull'emoji.
-export const HYPE_TITLE = 'Hypometro';
+import { t } from './i18n.js';
+
+export const HYPE_TITLE = t('Hypometro');
 export const HYPE_LEVELS = Object.freeze([
-	{ emoji: '😶', label: 'Nessuna voglia' },
-	{ emoji: '🥱', label: 'Se proprio capita' },
-	{ emoji: '🙂', label: 'Perché no' },
-	{ emoji: '😃', label: 'Volentieri' },
-	{ emoji: '🤩', label: 'Ci tengo' },
-	{ emoji: '🔥', label: 'Non vedo l’ora' }
+	{ emoji: '😶', label: t('Nessuna voglia') },
+	{ emoji: '🥱', label: t('Se proprio capita') },
+	{ emoji: '🙂', label: t('Perché no') },
+	{ emoji: '😃', label: t('Volentieri') },
+	{ emoji: '🤩', label: t('Ci tengo') },
+	{ emoji: '🔥', label: t('Non vedo l’ora') }
 ]);
 // Il secchiello resta il simbolo dei punti nelle probabilità del randomizer e nell'icona dell'ordinamento.
 export const HYPE_POINTS_EMOJI = '🍿';
@@ -24,5 +26,5 @@ export const watchlistVotes = movie => ({ total: Number(movie?.votes?.total) || 
 
 // Voto in parole, per screen reader e tooltip: "Hypometro: Volentieri (3 su 5)".
 export const formatHype = score => (score === null || score === undefined
-	? 'Non ancora votato'
-	: `${HYPE_TITLE}: ${hypeLevel(score).label} (${score} su ${HYPE_MAX})`);
+	? t('Non ancora votato')
+	: t('{title}: {label} ({score} su {max})', { title: HYPE_TITLE, label: hypeLevel(score).label, score, max: HYPE_MAX }));

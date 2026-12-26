@@ -4,6 +4,7 @@
 import { escapeHtml, movieName } from './domain.js';
 import { searchImdb } from './imdb.js';
 import { icon } from './icons.js';
+import { t } from './i18n.js';
 
 // Locandina piccola di IMDb (120 px di larghezza) per risultati e card.
 const smallPoster = url => String(url || '').replace(/\._V1_.*\.jpg$/, '._V1_SX120.jpg');
@@ -13,18 +14,18 @@ function chosenCard(movie) {
 	return `
 		${src ? `<img class="movie-picker-poster" src="${escapeHtml(src)}" alt="" loading="lazy">` : '<span class="movie-picker-poster empty" aria-hidden="true"></span>'}
 		<span class="movie-picker-name"><strong>${escapeHtml(movie.title)}</strong>${movie.year ? `<small>${escapeHtml(movie.year)}</small>` : ''}</span>
-		<button class="icon-button small" type="button" data-movie-picker-clear aria-label="Togli ${escapeHtml(movie.title)} come film del cuore" title="Togli">${icon('close')}</button>
+		<button class="icon-button small" type="button" data-movie-picker-clear aria-label="${t('Togli {title} come film del cuore', { title: escapeHtml(movie.title) })}" title="${t('Togli')}">${icon('close')}</button>
 	`;
 }
 
 // `favorite`: il film del cuore salvato (dati delle viste) o null; `label`: il nome del campo di ricerca.
-export function renderMoviePicker(favorite, { label = 'Cerca il tuo film del cuore' } = {}) {
+export function renderMoviePicker(favorite, { label = t('Cerca il tuo film del cuore') } = {}) {
 	return `
 		<div class="movie-picker" data-movie-picker>
 			<input type="hidden" name="favoriteMovieId" value="${escapeHtml(favorite?.id || '')}">
 			<div class="movie-picker-chosen" data-movie-picker-chosen${favorite ? '' : ' hidden'}>${favorite ? chosenCard(favorite) : ''}</div>
 			<div class="movie-picker-search" data-movie-picker-search${favorite ? ' hidden' : ''}>
-				<input type="search" placeholder="Cerca un titolo" aria-label="${escapeHtml(label)}" data-movie-picker-input>
+				<input type="search" placeholder="${t('Cerca un titolo')}" aria-label="${escapeHtml(label)}" data-movie-picker-input>
 				<div class="movie-picker-results" data-movie-picker-results></div>
 			</div>
 		</div>
@@ -53,7 +54,7 @@ export function bindMoviePicker(root, { onPick = async () => {} } = {}) {
 			return;
 		}
 		timer = window.setTimeout(async () => {
-			results.innerHTML = '<p class="help-text" role="status">Ricerca in corso…</p>';
+			results.innerHTML = `<p class="help-text" role="status">${t('Ricerca in corso…')}</p>`;
 			try {
 				const list = await searchImdb(query);
 				if (current !== sequence) return;
@@ -64,7 +65,7 @@ export function bindMoviePicker(root, { onPick = async () => {} } = {}) {
 							${movie.poster ? `<img class="movie-picker-poster" src="${escapeHtml(smallPoster(movie.poster))}" alt="" loading="lazy">` : '<span class="movie-picker-poster empty" aria-hidden="true"></span>'}
 							<span class="movie-picker-name"><strong>${escapeHtml(movieName(movie))}</strong>${movie.stars ? `<small>${escapeHtml(movie.stars)}</small>` : ''}</span>
 						</button></li>`).join('')}</ul>`
-					: '<p class="help-text">Nessun risultato.</p>';
+					: `<p class="help-text">${t('Nessun risultato.')}</p>`;
 			} catch (error) {
 				if (current === sequence) results.innerHTML = `<p class="help-text error">${escapeHtml(error.message)}</p>`;
 			}

@@ -8,6 +8,7 @@
 import { escapeHtml, movieName } from './domain.js';
 import { icon } from './icons.js';
 import { posterColors, posterPalette } from './poster-theme.js';
+import { t } from './i18n.js';
 
 export const POSTER_THEME_KEY = 'mycimmena-poster-theme';
 // Si alza quando cambia il calcolo dei colori: le palette salvate con un numero diverso si rifanno. Il numero è scritto
@@ -80,31 +81,31 @@ export function themeForChoices(movieId, choices, hue = null) {
 export function posterColorsPanel(favorite, on, theme) {
 	const name = escapeHtml(movieName(favorite));
 	if (theme?.status !== 'ready') {
-		return `<p class="help-text poster-colors-note" role="status">${theme?.status === 'waiting' ? `Scarico la locandina di ${name} per leggerne i colori (serve la connessione)…` : `Leggo i colori della locandina di ${name}…`}</p>`;
+		return `<p class="help-text poster-colors-note" role="status">${theme?.status === 'waiting' ? t('Scarico la locandina di {title} per leggerne i colori (serve la connessione)…', { title: name }) : t('Leggo i colori della locandina di {title}…', { title: name })}</p>`;
 	}
 	const vars = Object.entries(theme.vars).map(([variable, value]) => `${variable}: ${value}`).join('; ');
 	return `
 		<div class="poster-preview" data-poster-preview style="${escapeHtml(vars)}" aria-hidden="true">
 			<div class="poster-preview-stage">
-				<span class="poster-preview-eyebrow">${icon('event')}Prossima serata</span>
+				<span class="poster-preview-eyebrow">${icon('event')}${t('Prossima serata')}</span>
 				<strong class="poster-preview-title">${name}</strong>
-				<span class="poster-preview-cta">Com’è andata?</span>
+				<span class="poster-preview-cta">${t('Com’è andata?')}</span>
 			</div>
 			<div class="poster-preview-paper">
-				<span class="poster-preview-button">${icon('add')}Aggiungi</span>
-				<span class="poster-preview-chip">Da vedere</span>
-				<span class="poster-preview-progress"><span class="poster-preview-track"><span class="poster-preview-bar"></span></span><span class="poster-preview-label">S1 · E6</span></span>
+				<span class="poster-preview-button">${icon('add')}${t('Aggiungi')}</span>
+				<span class="poster-preview-chip">${t('Da vedere')}</span>
+				<span class="poster-preview-progress"><span class="poster-preview-track"><span class="poster-preview-bar"></span></span><span class="poster-preview-label">${t('S1 · E6')}</span></span>
 			</div>
 		</div>
-		<p class="help-text poster-colors-note">${on ? 'L’app adesso è così.' : 'Così sarebbe l’app: accendi l’interruttore per usare questi colori.'}</p>
-		${theme.mono ? `<p class="help-text poster-colors-note">La locandina di ${name} è in bianco e nero, e così l’app: nera di giorno, bianca di notte.</p>` : `
+		<p class="help-text poster-colors-note">${on ? t('L’app adesso è così.') : t('Così sarebbe l’app: accendi l’interruttore per usare questi colori.')}</p>
+		${theme.mono ? `<p class="help-text poster-colors-note">${t('La locandina di {title} è in bianco e nero, e così l’app: nera di giorno, bianca di notte.', { title: name })}</p>` : `
 		<div class="poster-choices">
-			<div class="poster-swatches" role="group" aria-label="Colori della locandina adatti come accento">
-				${theme.swatches.map((swatch, index) => `<button class="poster-swatch" type="button" data-poster-choice="${index}" style="--swatch: ${escapeHtml(swatch)}" aria-pressed="${index === theme.pick}" aria-label="Colore ${index + 1} di ${theme.count}${index === 0 ? ', quello proposto' : ''}" title="Colore ${index + 1}"></button>`).join('')}
+			<div class="poster-swatches" role="group" aria-label="${t('Colori della locandina adatti come accento')}">
+				${theme.swatches.map((swatch, index) => `<button class="poster-swatch" type="button" data-poster-choice="${index}" style="--swatch: ${escapeHtml(swatch)}" aria-pressed="${index === theme.pick}" aria-label="${t('Colore {number} di {count}', { number: index + 1, count: theme.count })}${index === 0 ? t(', quello proposto') : ''}" title="${t('Colore {number}', { number: index + 1 })}"></button>`).join('')}
 			</div>
-			<button class="button secondary poster-shuffle" type="button" data-poster-shuffle${theme.count < 2 ? ' disabled' : ''}>${icon('shuffle')}Rimescola colori</button>
+			<button class="button secondary poster-shuffle" type="button" data-poster-shuffle${theme.count < 2 ? ' disabled' : ''}>${icon('shuffle')}${t('Rimescola colori')}</button>
 		</div>
-		${theme.count < 2 ? '<p class="help-text poster-colors-note">La locandina ha un solo colore adatto come accento.</p>' : ''}`}
+		${theme.count < 2 ? `<p class="help-text poster-colors-note">${t('La locandina ha un solo colore adatto come accento.')}</p>` : ''}`}
 	`;
 }
 

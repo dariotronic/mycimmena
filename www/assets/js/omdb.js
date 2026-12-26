@@ -1,6 +1,7 @@
 // OMDb con la chiave personale dell'utente (PIANO.md, §2 e §5): dettagli dei titoli, verifica della chiave ed episodi
 // delle stagioni. OMDb risponde con CORS aperto, quindi basta un fetch. I dati OMDb sono sotto licenza CC BY-NC 4.0.
 import { isPlaceholderTitle } from './series.js';
+import { t } from './i18n.js';
 
 export const OMDB_URL = 'https://www.omdbapi.com/';
 export const OMDB_SIGNUP_URL = 'https://www.omdbapi.com/apikey.aspx';
@@ -20,12 +21,12 @@ export class OmdbError extends Error {
 }
 
 const MESSAGES = {
-	invalid: 'Chiave non valida o non ancora attivata: hai cliccato il link nella mail?',
-	limit: 'Hai usato tutte le richieste di oggi a OMDb: si riprende domani.',
-	network: 'OMDb non risponde. Controlla la connessione e riprova.',
-	offline: 'Sei offline: per scaricare i dettagli serve la connessione.',
-	'not-found': 'OMDb non conosce questo titolo.',
-	other: 'OMDb ha risposto con un errore.'
+	invalid: t('Chiave non valida o non ancora attivata: hai cliccato il link nella mail?'),
+	limit: t('Hai usato tutte le richieste di oggi a OMDb: si riprende domani.'),
+	network: t('OMDb non risponde. Controlla la connessione e riprova.'),
+	offline: t('Sei offline: per scaricare i dettagli serve la connessione.'),
+	'not-found': t('OMDb non conosce questo titolo.'),
+	other: t('OMDb ha risposto con un errore.')
 };
 
 function classify(message) {

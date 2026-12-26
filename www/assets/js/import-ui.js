@@ -10,6 +10,7 @@ import { showErrorToast, showToast } from './toasts.js';
 import { createJob, IMPORT_SOURCES, jobSummary, moviesToImport, readWatchlistFiles, resolveDoubt, runMatching, sortImportFiles } from './watchlist-import.js';
 import { createBackgroundTask } from './background-task.js';
 import { BUSY_DAY, busyDays, markedCount, readHistoryFiles, undatedCount, viewingCount, viewingsToImport } from './history-import.js';
+import { t, tn } from './i18n.js';
 
 // Passaggi per scaricare diario e voti.
 export const historyHowTo = () => `
@@ -17,14 +18,14 @@ export const historyHowTo = () => `
 		<section>
 			<h2>Letterboxd</h2>
 			<ol>
-				<li>Apri letterboxd.com dal browser (nell'app di Letterboxd l'esportazione non c'è).</li>
-				<li>Impostazioni → scheda <strong>Data</strong> → <strong>Export your data</strong>.</li>
-				<li>Dai lo <code>.zip</code> a myCimmena così com'è: prende diario, recensioni, voti e film visti.</li>
+				<li>${t('Apri letterboxd.com dal browser (nell’app di Letterboxd l’esportazione non c’è).')}</li>
+				<li>${t('Impostazioni → scheda <strong>Data</strong> → <strong>Export your data</strong>.')}</li>
+				<li>${t('Dai lo <code>.zip</code> a myCimmena così com’è: prende diario, recensioni, voti e film visti.')}</li>
 			</ol>
 		</section>
 		${IMDB_RATINGS_HOW_TO}
 	</div>
-	<p class="help-text">Ogni visione entra nel diario con il suo voto (le stelle di Letterboxd raddoppiate: 3½ stelle = 7 spipe). Le date di IMDb sono quelle dei voti, non per forza delle visioni: prima di importare scegli quali tenere. Le visioni già nel diario si saltano.</p>
+	<p class="help-text">${t('Ogni visione entra nel diario con il suo voto (le stelle di Letterboxd raddoppiate: 3½ stelle = 7 spipe). Le date di IMDb sono quelle dei voti, non per forza delle visioni: prima di importare scegli quali tenere. Le visioni già nel diario si saltano.')}</p>
 `;
 
 // I voti di IMDb, a parte (IMDb esporta ogni pagina per conto suo): qui e nel benvenuto dopo la watchlist.
@@ -32,10 +33,10 @@ export const IMDB_RATINGS_HOW_TO = `
 		<section>
 			<h2>IMDb</h2>
 			<ol>
-				<li>Apri imdb.com e la pagina <strong>Your Ratings</strong> (i tuoi voti).</li>
-				<li>Menu <strong>⋯</strong> → <strong>Export</strong>.</li>
-				<li>Dalla pagina <strong>Your exports</strong> scarica il file <code>.csv</code> quando è pronto.</li>
-				<li>Hai anche una lista dei film che hai visto? Esportala allo stesso modo (apri la lista → <strong>⋯</strong> → <strong>Export</strong>) e scegli i file insieme.</li>
+				<li>${t('Apri imdb.com e la pagina <strong>Your Ratings</strong> (i tuoi voti).')}</li>
+				<li>${t('Menu <strong>⋯</strong> → <strong>Export</strong>.')}</li>
+				<li>${t('Dalla pagina <strong>Your exports</strong> scarica il file <code>.csv</code> quando è pronto.')}</li>
+				<li>${t('Hai anche una lista dei film che hai visto? Esportala allo stesso modo (apri la lista → <strong>⋯</strong> → <strong>Export</strong>) e scegli i file insieme.')}</li>
 			</ol>
 		</section>
 `;
@@ -47,9 +48,9 @@ const WATCHLIST_HOW_TO = {
 		<section>
 			<h2>${heading || 'Letterboxd'}</h2>
 			<ol>
-				<li>Apri letterboxd.com dal browser (nell'app di Letterboxd l'esportazione non c'è).</li>
-				<li>Impostazioni → scheda <strong>Data</strong> → <strong>Export your data</strong>.</li>
-				<li>Si scarica un file <code>.zip</code>: myCimmena lo legge così com'è.</li>
+				<li>${t('Apri letterboxd.com dal browser (nell’app di Letterboxd l’esportazione non c’è).')}</li>
+				<li>${t('Impostazioni → scheda <strong>Data</strong> → <strong>Export your data</strong>.')}</li>
+				<li>${t('Si scarica un file <code>.zip</code>: myCimmena lo legge così com’è.')}</li>
 			</ol>
 		</section>
 	`,
@@ -57,24 +58,22 @@ const WATCHLIST_HOW_TO = {
 		<section>
 			<h2>${heading || 'IMDb'}</h2>
 			<ol>
-				<li>Apri imdb.com e la tua <strong>Watchlist</strong>.</li>
-				<li>Menu <strong>⋯</strong> → <strong>Export</strong>.</li>
-				<li>Dalla pagina <strong>Your exports</strong> scarica il file <code>.csv</code> quando è pronto.</li>
-				<li>Vuoi anche i voti? Dalla pagina <strong>Your Ratings</strong>, sempre <strong>⋯</strong> → <strong>Export</strong>. Puoi scegliere i file tutti insieme: myCimmena capisce da sola qual è la watchlist e quali sono i voti.</li>
+				<li>${t('Apri imdb.com e la tua <strong>Watchlist</strong>.')}</li>
+				<li>${t('Menu <strong>⋯</strong> → <strong>Export</strong>.')}</li>
+				<li>${t('Dalla pagina <strong>Your exports</strong> scarica il file <code>.csv</code> quando è pronto.')}</li>
+				<li>${t('Vuoi anche i voti? Dalla pagina <strong>Your Ratings</strong>, sempre <strong>⋯</strong> → <strong>Export</strong>. Puoi scegliere i file tutti insieme: myCimmena capisce da sola qual è la watchlist e quali sono i voti.')}</li>
 			</ol>
 		</section>
 	`
 };
 export const importHowTo = (source = '') => `
-	<div class="onboarding-import">${WATCHLIST_HOW_TO[source] ? WATCHLIST_HOW_TO[source]('Come scaricare il file') : `${WATCHLIST_HOW_TO.letterboxd()}${WATCHLIST_HOW_TO.imdb()}`}</div>
+	<div class="onboarding-import">${WATCHLIST_HOW_TO[source] ? WATCHLIST_HOW_TO[source](t('Come scaricare il file')) : `${WATCHLIST_HOW_TO.letterboxd()}${WATCHLIST_HOW_TO.imdb()}`}</div>
 `;
 
 export const FILE_ACCEPT ='.csv,.zip,text/csv,text/comma-separated-values,application/zip,application/x-zip-compressed,application/octet-stream';
 
 // Per più file insieme (IMDb ne fa uno per lista): il selettore li accetta tutti.
 export const fileInput = (attribute, label) => `<label class="button file-button">${label}<input type="file" accept="${FILE_ACCEPT}" multiple ${attribute}></label>`;
-
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 // Cosa succede con le scelte fatte: sotto le date, e di nuovo a ogni spunta.
 // Quante visioni hanno la data e quante no, con le scelte di adesso (per la barra sotto i giorni).
@@ -85,12 +84,15 @@ export function datesCounts(job) {
 
 export function datesStatus(job) {
 	const { dated, undated } = datesCounts(job);
-	if (!undated) return 'Così tutte le visioni hanno la loro data.';
-	if (!dated) return 'Così tutte le visioni restano senza data: stanno in fondo al diario e contano solo nelle statistiche di sempre.';
-	return `Così ${plural(dated, 'visione ha', 'visioni hanno')} la data e ${plural(undated, 'resta', 'restano')} senza: quelle stanno in fondo al diario e contano solo nelle statistiche di sempre.`;
+	if (!undated) return t('Così tutte le visioni hanno la loro data.');
+	if (!dated) return t('Così tutte le visioni restano senza data: stanno in fondo al diario e contano solo nelle statistiche di sempre.');
+	return t('Così {dated} e {undated} senza: quelle stanno in fondo al diario e contano solo nelle statistiche di sempre.', {
+		dated: tn(dated, '{count} visione ha la data', '{count} visioni hanno la data'),
+		undated: tn(undated, '{count} resta', '{count} restano')
+	});
 }
 
-const MONTHS_SHORT = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+const MONTHS_SHORT = [t('gen'), t('feb'), t('mar'), t('apr'), t('mag'), t('giu'), t('lug'), t('ago'), t('set'), t('ott'), t('nov'), t('dic')];
 // Il giorno come un foglietto del calendario: numero, mese e anno.
 function dayTile(date) {
 	const [year, month, day] = String(date).split('-');
@@ -98,7 +100,7 @@ function dayTile(date) {
 }
 // I primi titoli di un giorno, e quanti altri.
 const PREVIEW_TITLES = 3;
-const titlesPreview = titles => `${titles.slice(0, PREVIEW_TITLES).join(', ')}${titles.length === PREVIEW_TITLES + 1 ? ' e un altro' : titles.length > PREVIEW_TITLES ? ` e altri ${titles.length - PREVIEW_TITLES}` : ''}`;
+const titlesPreview = titles => `${titles.slice(0, PREVIEW_TITLES).join(', ')}${titles.length === PREVIEW_TITLES + 1 ? t(' e un altro') : titles.length > PREVIEW_TITLES ? t(' e altri {count}', { count: titles.length - PREVIEW_TITLES }) : ''}`;
 // La barra sotto i giorni: quante visioni con la data (colore pieno) e quante senza.
 export function datesMeter(job) {
 	const { dated, undated } = datesCounts(job);
@@ -107,8 +109,8 @@ export function datesMeter(job) {
 		<div class="import-dates-meter">
 			<div class="import-dates-bar" aria-hidden="true"><span data-import-dates-bar style="width: ${share}%"></span></div>
 			<div class="import-dates-legend" aria-hidden="true">
-				<span class="import-dates-dated"><i></i><b data-import-dated>${dated}</b> con la data</span>
-				<span class="import-dates-undated"><i></i><b data-import-undated>${undated}</b> senza</span>
+				<span class="import-dates-dated"><i></i>${t('{count} con la data', { count: `<b data-import-dated>${dated}</b>` })}</span>
+				<span class="import-dates-undated"><i></i>${t('{count} senza', { count: `<b data-import-undated>${undated}</b>` })}</span>
 			</div>
 			<p class="import-dates-status" role="status" data-import-dates-status>${escapeHtml(datesStatus(job))}</p>
 		</div>
@@ -126,10 +128,10 @@ export function renderDateChoices(job) {
 	const busy = busyDays(job);
 	const imdb = job.source === 'imdb';
 	const lead = imdb
-		? 'IMDb dà il giorno del voto, non quello della visione.'
-		: `Per ${plural(marked, 'film', 'film')} Letterboxd dà il giorno in cui ${marked === 1 ? 'l’hai segnato' : 'li hai segnati'} come visti, non quello della visione.`;
+		? t('IMDb dà il giorno del voto, non quello della visione.')
+		: tn(marked, 'Per {count} film Letterboxd dà il giorno in cui l’hai segnato come visti, non quello della visione.', 'Per {count} film Letterboxd dà il giorno in cui li hai segnati come visti, non quello della visione.');
 	const others = marked - busy.reduce((sum, day) => sum + day.count, 0);
-	const state = '<small class="import-day-state" aria-hidden="true"><span class="import-day-on">Tengono la data</span><span class="import-day-off">Senza data</span></small>';
+	const state = `<small class="import-day-state" aria-hidden="true"><span class="import-day-on">${t('Tengono la data')}</span><span class="import-day-off">${t('Senza data')}</span></small>`;
 	const row = ({ attribute, checked, tile, title, help = '', label, more = '' }) => `
 		<li class="import-day">
 			<label class="import-day-head">
@@ -144,11 +146,11 @@ export function renderDateChoices(job) {
 		attribute: `data-import-keep-day="${escapeHtml(day.date)}"`,
 		checked: job.keepDays?.[day.date] === true,
 		tile: dayTile(day.date),
-		title: plural(day.count, 'titolo', 'titoli'),
-		label: `${formatDate(day.date)}, ${plural(day.count, 'titolo', 'titoli')}: li ho visti quel giorno`,
+		title: tn(day.count, '{count} titolo', '{count} titoli'),
+		label: t('{date}, {titles}: li ho visti quel giorno', { date: formatDate(day.date), titles: tn(day.count, '{count} titolo', '{count} titoli') }),
 		more: `
 			<details class="import-day-titles">
-				<summary><span class="import-day-preview">${escapeHtml(titlesPreview(day.titles))}</span><span class="import-day-hide">Nascondi i titoli</span>${icon('expand_more')}</summary>
+				<summary><span class="import-day-preview">${escapeHtml(titlesPreview(day.titles))}</span><span class="import-day-hide">${t('Nascondi i titoli')}</span>${icon('expand_more')}</summary>
 				<p>${escapeHtml(day.titles.join(', '))}</p>
 			</details>
 		`
@@ -157,29 +159,29 @@ export function renderDateChoices(job) {
 		attribute: 'data-import-keep-other',
 		checked: job.keepOtherDays !== false,
 		tile: `<span class="import-day-tile import-day-tile-icon" aria-hidden="true">${icon('event')}</span>`,
-		title: busy.length ? 'Gli altri giorni' : 'Tieni le date',
+		title: busy.length ? t('Gli altri giorni') : t('Tieni le date'),
 		help: busy.length
-			? `${plural(others, 'titolo', 'titoli')}, al massimo ${BUSY_DAY - 1} per giorno: probabilmente visti quel giorno`
-			: `${plural(others, 'titolo', 'titoli')}: spegni se non sono i giorni in cui li hai visti`,
-		label: busy.length ? 'Gli altri giorni: tieni le date' : 'Tieni le date'
+			? t('{titles}, al massimo {max} per giorno: probabilmente visti quel giorno', { titles: tn(others, '{count} titolo', '{count} titoli'), max: BUSY_DAY - 1 })
+			: t('{titles}: spegni se non sono i giorni in cui li hai visti', { titles: tn(others, '{count} titolo', '{count} titoli') }),
+		label: busy.length ? t('Gli altri giorni: tieni le date') : t('Tieni le date')
 	}) : '';
 	return `
 		<fieldset class="import-dates">
-			<legend>Le date</legend>
+			<legend>${t('Le date')}</legend>
 			<div class="import-callout">
 				${icon('info')}
 				<div>
-					<p><strong>${busy.length ? 'Accendi solo i giorni in cui li hai visti davvero' : 'Tieni le date solo se sono quelle delle visioni'}</strong>: ${busy.length ? 'gli altri titoli restano senza data.' : 'spente, i titoli restano senza data.'}</p>
-					<p class="help-text">${escapeHtml(lead)}${busy.length ? ` In ${plural(busy.length, 'giorno', 'giorni')} hai ${imdb ? 'votato' : 'segnato'} ${BUSY_DAY} o più titoli insieme: li avrai recuperati.` : ''}</p>
+					<p><strong>${busy.length ? t('Accendi solo i giorni in cui li hai visti davvero') : t('Tieni le date solo se sono quelle delle visioni')}</strong>: ${busy.length ? t('gli altri titoli restano senza data.') : t('spente, i titoli restano senza data.')}</p>
+					<p class="help-text">${escapeHtml(lead)}${busy.length ? t(imdb ? ' In {days} hai votato {count} o più titoli insieme: li avrai recuperati.' : ' In {days} hai segnato {count} o più titoli insieme: li avrai recuperati.', { days: tn(busy.length, '{count} giorno', '{count} giorni'), count: BUSY_DAY }) : ''}</p>
 				</div>
 			</div>
 			${busy.length ? `
 				<div class="import-days-head">
-					<h3>${busy.length === 1 ? 'Il giorno affollato' : `${busy.length} giorni affollati`}</h3>
+					<h3>${tn(busy.length, 'Il giorno affollato', '{count} giorni affollati')}</h3>
 					${busy.length > 1 ? `
 						<div class="import-days-all">
-							<button class="import-chip" type="button" data-import-days="all">Tutti con la data</button>
-							<button class="import-chip" type="button" data-import-days="none">Tutti senza</button>
+							<button class="import-chip" type="button" data-import-days="all">${t('Tutti con la data')}</button>
+							<button class="import-chip" type="button" data-import-days="none">${t('Tutti senza')}</button>
 						</div>
 					` : ''}
 				</div>
@@ -197,10 +199,10 @@ function renderOffer(offer) {
 	const diary = offer.kind === 'diary';
 	return `
 		<p class="import-summary"><strong>${escapeHtml(offer.done)}</strong></p>
-		<p>${diary ? 'Nei file che hai scelto ci sono anche il diario e i voti: li porto nel diario?' : 'Tra i file che hai scelto c’è anche una watchlist: la porto in myCimmena?'}</p>
+		<p>${diary ? t('Nei file che hai scelto ci sono anche il diario e i voti: li porto nel diario?') : t('Tra i file che hai scelto c’è anche una watchlist: la porto in myCimmena?')}</p>
 		<div class="button-row">
-			<button class="button" type="button" data-import-rest>${diary ? 'Importa diario e voti' : 'Importa la watchlist'}</button>
-			<button class="text-button" type="button" data-import-close>No, grazie</button>
+			<button class="button" type="button" data-import-rest>${diary ? t('Importa diario e voti') : t('Importa la watchlist')}</button>
+			<button class="text-button" type="button" data-import-close>${t('No, grazie')}</button>
 		</div>
 	`;
 }
@@ -208,11 +210,10 @@ function renderOffer(offer) {
 // Quanto manca all'abbinamento, in parole; vuoto finché non si sa (servono qualche titolo per misurare il passo).
 export function timeLeft(seconds) {
 	if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return '';
-	if (seconds < 60) return 'ancora meno di un minuto';
-	const minutes = Math.round(seconds / 60);
-	return `ancora circa ${minutes} ${minutes === 1 ? 'minuto' : 'minuti'}`;
+	if (seconds < 60) return t('ancora meno di un minuto');
+	return tn(Math.round(seconds / 60), 'ancora circa {count} minuto', 'ancora circa {count} minuti');
 }
-export const progressLabel = ({ done, total, secondsLeft = null }) => [`Abbinamento ${done}/${total}`, timeLeft(secondsLeft)].filter(Boolean).join(' · ');
+export const progressLabel = ({ done, total, secondsLeft = null }) => [t('Abbinamento {done}/{total}', { done, total }), timeLeft(secondsLeft)].filter(Boolean).join(' · ');
 
 const candidateButton = (item, candidate) => `
 	<button class="import-candidate" type="button" data-import-pick="${escapeHtml(item.key)}" data-movie-id="${escapeHtml(candidate.id)}">
@@ -226,24 +227,24 @@ function seriesNote(job, matched) {
 	if (job.kind !== 'diary' || job.source !== 'imdb') return '';
 	const series = matched.filter(item => (item.movie?.type || item.type) === 'series').length;
 	if (!series) return '';
-	return `<div class="import-callout">${icon('info')}<p><strong>${series === 1 ? 'Di una serie entra solo il voto' : `Di ${series} serie entra solo il voto`}</strong>: IMDb non dice quali episodi hai visto. Nel diario c'è il voto alla serie; gli episodi li segni dalla sua scheda.</p></div>`;
+	return `<div class="import-callout">${icon('info')}<p><strong>${tn(series, 'Di una serie entra solo il voto', 'Di {count} serie entra solo il voto')}</strong>: ${t('IMDb non dice quali episodi hai visto. Nel diario c’è il voto alla serie; gli episodi li segni dalla sua scheda.')}</p></div>`;
 }
 
 export function renderImportBody({ job, phase, progress = null, error = '', kind = 'watchlist', offer = null }) {
 	if (!job && offer) return renderOffer(offer);
 	if (!job && kind === 'diary') {
 		return `
-			<p>Porta in myCimmena il diario e i voti di Letterboxd o IMDb. Prima scarica il file dal sito:</p>
+			<p>${t('Porta in myCimmena il diario e i voti di Letterboxd o IMDb. Prima scarica il file dal sito:')}</p>
 			${historyHowTo()}
-			${fileInput('data-import-file', 'Scegli i file (.zip o .csv)')}
+			${fileInput('data-import-file', t('Scegli i file (.zip o .csv)'))}
 			${error ? `<p class="status-message error" role="alert">${escapeHtml(error)}</p>` : ''}
 		`;
 	}
 	if (!job) {
 		return `
-			<p>Porta in myCimmena i film da vedere salvati su Letterboxd o IMDb. Prima scarica il file dal sito:</p>
+			<p>${t('Porta in myCimmena i film da vedere salvati su Letterboxd o IMDb. Prima scarica il file dal sito:')}</p>
 			${importHowTo()}
-			${fileInput('data-import-file', 'Scegli i file (.zip o .csv)')}
+			${fileInput('data-import-file', t('Scegli i file (.zip o .csv)'))}
 			${error ? `<p class="status-message error" role="alert">${escapeHtml(error)}</p>` : ''}
 		`;
 	}
@@ -252,7 +253,7 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 	if (phase === 'matching' || summary.pending) {
 		const done = progress?.done ?? summary.total - summary.pending;
 		return `
-			<p>${job.kind === 'diary' ? 'Diario' : 'Watchlist'} di ${escapeHtml(source)}${job.fileName ? ` (${escapeHtml(job.fileName)})` : ''}: cerco ogni titolo su IMDb.</p>
+			<p>${t(job.kind === 'diary' ? 'Diario di {source}{file}: cerco ogni titolo su IMDb.' : 'Watchlist di {source}{file}: cerco ogni titolo su IMDb.', { source: escapeHtml(source), file: job.fileName ? ` (${escapeHtml(job.fileName)})` : '' })}</p>
 			<div class="import-progress">
 				<progress max="${summary.total}" value="${done}"></progress>
 				<p role="status">${escapeHtml(progressLabel({ done, total: summary.total, secondsLeft: phase === 'matching' ? progress?.secondsLeft ?? null : null }))}</p>
@@ -260,8 +261,8 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 			${error ? `<p class="status-message error" role="alert">${escapeHtml(error)}</p>` : ''}
 			<div class="button-row">
 				${phase === 'matching'
-					? '<button class="button secondary" type="button" data-import-stop>Interrompi</button><p class="help-text">Tieni lo schermo acceso finché non ha finito: con lo schermo spento il telefono mette in pausa l’abbinamento. Finché resti qui lo schermo non si spegne da solo; puoi anche usare altre app, e a che punto è lo dice la notifica. Se lo interrompi, quello già abbinato resta e riprendi quando vuoi.</p>'
-					: '<button class="button" type="button" data-import-resume>Riprendi l’abbinamento</button><button class="text-button" type="button" data-import-discard>Annulla l’importazione</button>'}
+					? `<button class="button secondary" type="button" data-import-stop>${t('Interrompi')}</button><p class="help-text">${t('Tieni lo schermo acceso finché non ha finito: con lo schermo spento il telefono mette in pausa l’abbinamento. Finché resti qui lo schermo non si spegne da solo; puoi anche usare altre app, e a che punto è lo dice la notifica. Se lo interrompi, quello già abbinato resta e riprendi quando vuoi.')}</p>`
+					: `<button class="button" type="button" data-import-resume>${t('Riprendi l’abbinamento')}</button><button class="text-button" type="button" data-import-discard>${t('Annulla l’importazione')}</button>`}
 			</div>
 		`;
 	}
@@ -269,26 +270,26 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 	const matched = job.items.filter(item => item.status === 'matched');
 	// Dai file di IMDb i titoli non si cercano: sono quelli del file.
 	const fromFile = matched.length > 0 && matched.every(item => item.movie?.fileTitle);
-	const parts = [fromFile ? `${summary.matched} ${summary.matched === 1 ? 'titolo' : 'titoli'}` : `${summary.matched} ${summary.matched === 1 ? 'trovato' : 'trovati'}`];
-	if (summary.doubts) parts.push(`${summary.doubts} da controllare`);
-	if (summary.duplicates) parts.push(`${summary.duplicates} già nella tua watchlist`);
-	if (summary.seen) parts.push(`${summary.seen} già ${summary.seen === 1 ? 'visto, lasciato fuori' : 'visti, lasciati fuori'}`);
+	const parts = [fromFile ? tn(summary.matched, '{count} titolo', '{count} titoli') : tn(summary.matched, '{count} trovato', '{count} trovati')];
+	if (summary.doubts) parts.push(t('{count} da controllare', { count: summary.doubts }));
+	if (summary.duplicates) parts.push(t('{count} già nella tua watchlist', { count: summary.duplicates }));
+	if (summary.seen) parts.push(tn(summary.seen, '{count} già visto, lasciato fuori', '{count} già visti, lasciati fuori'));
 	const diary = job.kind === 'diary';
 	const count = diary ? viewingCount(job) : matched.length;
-	if (summary.skipped) parts.push(`${summary.skipped} ${summary.skipped === 1 ? 'saltato' : 'saltati'}`);
+	if (summary.skipped) parts.push(tn(summary.skipped, '{count} saltato', '{count} saltati'));
 	return `
 		<p class="import-summary"><strong>${escapeHtml(parts.join(', '))}.</strong></p>
-		${fromFile ? '<p class="help-text">Entrano subito, con i titoli del file. Locandine e attori arrivano dopo, in sottofondo: li cerco su IMDb mentre usi l’app.</p>' : ''}
+		${fromFile ? `<p class="help-text">${t('Entrano subito, con i titoli del file. Locandine e attori arrivano dopo, in sottofondo: li cerco su IMDb mentre usi l’app.')}</p>` : ''}
 		${doubts.length ? `
 			<section class="import-doubts" aria-labelledby="import-doubts-title">
-				<h3 id="import-doubts-title">Da controllare</h3>
-				<p class="help-text">Scegli il titolo giusto, oppure salta.</p>
+				<h3 id="import-doubts-title">${t('Da controllare')}</h3>
+				<p class="help-text">${t('Scegli il titolo giusto, oppure salta.')}</p>
 				<ul>
 					${doubts.map(item => `
 						<li class="import-doubt">
 							<p><strong>${escapeHtml(item.title)}</strong>${item.year ? ` (${escapeHtml(item.year)})` : ''}</p>
-							${item.candidates.length ? `<div class="import-candidates">${item.candidates.map(candidate => candidateButton(item, candidate)).join('')}</div>` : '<p class="help-text">Nessun risultato su IMDb: potrai cercarlo a mano.</p>'}
-							<button class="text-button" type="button" data-import-pick="${escapeHtml(item.key)}" data-movie-id="">Salta</button>
+							${item.candidates.length ? `<div class="import-candidates">${item.candidates.map(candidate => candidateButton(item, candidate)).join('')}</div>` : `<p class="help-text">${t('Nessun risultato su IMDb: potrai cercarlo a mano.')}</p>`}
+							<button class="text-button" type="button" data-import-pick="${escapeHtml(item.key)}" data-movie-id="">${t('Salta')}</button>
 						</li>
 					`).join('')}
 				</ul>
@@ -298,15 +299,15 @@ export function renderImportBody({ job, phase, progress = null, error = '', kind
 		${seriesNote(job, matched)}
 		${matched.length ? `
 			<details class="import-found">
-				<summary><span>${fromFile ? 'I titoli' : 'Titoli trovati'} (${matched.length})</span>${icon('expand_more')}</summary>
+				<summary><span>${fromFile ? t('I titoli') : t('Titoli trovati')} (${matched.length})</span>${icon('expand_more')}</summary>
 				<ul>${matched.map(item => `<li>${escapeHtml(movieName(item.movie))}</li>`).join('')}</ul>
 			</details>
 		` : ''}
 		<div class="button-row">
-			${matched.length ? `<button class="button" type="button" data-import-commit>Importa ${diary ? `${count} ${count === 1 ? 'visione' : 'visioni'}` : `${count} ${count === 1 ? 'titolo' : 'titoli'}`}</button>` : ''}
-			<button class="text-button" type="button" data-import-discard>Annulla l’importazione</button>
+			${matched.length ? `<button class="button" type="button" data-import-commit>${diary ? tn(count, 'Importa {count} visione', 'Importa {count} visioni') : tn(count, 'Importa {count} titolo', 'Importa {count} titoli')}</button>` : ''}
+			<button class="text-button" type="button" data-import-discard>${t('Annulla l’importazione')}</button>
 		</div>
-		${doubts.length && matched.length ? '<p class="help-text">I titoli da controllare che non scegli restano fuori.</p>' : ''}
+		${doubts.length && matched.length ? `<p class="help-text">${t('I titoli da controllare che non scegli restano fuori.')}</p>` : ''}
 	`;
 }
 
@@ -330,7 +331,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	const title = document.getElementById('import-title');
 
 	function draw() {
-		title.textContent = kind === 'diary' ? 'Importa diario e voti' : 'Importa watchlist';
+		title.textContent = kind === 'diary' ? t('Importa diario e voti') : t('Importa watchlist');
 		body.innerHTML = renderImportBody({ job, phase, progress, error, kind, offer });
 		hydrateIcons(body);
 	}
@@ -371,7 +372,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		// Il passo si misura da quando si (ri)parte: dal primo titolo abbinato, il tempo medio per titolo.
 		let pace = null;
 		// Nell'app un servizio Android tiene sveglia la pagina con il telefono bloccato, con la notifica dell'avanzamento.
-		const task = createBackgroundTask({ title: kind === 'diary' ? 'Importo diario e voti' : 'Importo la watchlist' });
+		const task = createBackgroundTask({ title: kind === 'diary' ? t('Importo diario e voti') : t('Importo la watchlist') });
 		const before = jobSummary(job);
 		await task.start(progressLabel({ done: before.total - before.pending, total: before.total }), before.total - before.pending, before.total);
 		try {
@@ -396,7 +397,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 				save: value => store.saveImportJob(value)
 			});
 		} catch (problem) {
-			error = `${problem.message} Quello già abbinato resta: riprendi quando vuoi.`;
+			error = `${problem.message} ${t('Quello già abbinato resta: riprendi quando vuoi.')}`;
 		} finally {
 			phase = 'idle';
 			progress = null;
@@ -404,8 +405,8 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 			const after = jobSummary(job);
 			const away = globalThis.document?.visibilityState === 'hidden';
 			await task.stop(!away ? '' : error
-				? 'L’abbinamento si è interrotto: apri myCimmena per riprenderlo.'
-				: `Abbinamento finito: ${after.matched} ${after.matched === 1 ? 'trovato' : 'trovati'}${after.doubts ? `, ${after.doubts} da controllare` : ''}. Apri myCimmena per salvare.`);
+				? t('L’abbinamento si è interrotto: apri myCimmena per riprenderlo.')
+				: t('Abbinamento finito: {found}{doubts}. Apri myCimmena per salvare.', { found: tn(after.matched, '{count} trovato', '{count} trovati'), doubts: after.doubts ? t(', {count} da controllare', { count: after.doubts }) : '' }));
 		}
 		await refresh();
 		if (dialog.open) draw();
@@ -468,7 +469,6 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	};
 
 	async function commit() {
-		const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 		if (job.kind === 'diary') {
 			const result = await store.importViewings(viewingsToImport(job));
 			await keepTitlesUniform();
@@ -479,7 +479,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 			showToast('diaryImported', result);
 			onImported(ids);
 			await Promise.resolve(onDone({ kind: 'diary', ...result })).catch(showErrorToast);
-			finish(`Diario importato: ${plural(result.added, 'visione', 'visioni')}.`);
+			finish(t('Diario importato: {viewings}.', { viewings: tn(result.added, '{count} visione', '{count} visioni') }));
 			return;
 		}
 		const movies = moviesToImport(job);
@@ -491,7 +491,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 		showToast('watchlistImported', { count: added.length });
 		onImported(added);
 		await Promise.resolve(onDone({ kind: 'watchlist', count: added.length })).catch(showErrorToast);
-		finish(`Watchlist importata: ${plural(added.length, 'titolo', 'titoli')}.`);
+		finish(t('Watchlist importata: {titles}.', { titles: tn(added.length, '{count} titolo', '{count} titoli') }));
 	}
 
 	// Dopo una scelta cambiano solo la barra e la riga che dice cosa succede (i titoli aperti restano aperti).
@@ -508,7 +508,7 @@ export function createImportUi({ store, getData, refresh, askConfirmation, onImp
 	}
 
 	async function discard() {
-		if (!(await askConfirmation('L’importazione verrà annullata e i titoli abbinati finora andranno persi. Continuare?'))) return;
+		if (!(await askConfirmation(t('L’importazione verrà annullata e i titoli abbinati finora andranno persi. Continuare?')))) return;
 		await store.clearImportJob();
 		job = null;
 		await refresh();

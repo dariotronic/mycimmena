@@ -1,3 +1,5 @@
+import { locale, t, tn } from './i18n.js';
+
 export const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, character => ({
 	'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[character]);
@@ -24,8 +26,9 @@ export const formatSpipe = rating => {
 	const value = Number(rating);
 	const whole = Math.floor(value);
 	const half = value - whole >= 0.5;
-	if (!whole) return '½ spipa su 10';
-	return `${whole} ${whole === 1 ? 'spipa' : 'spipe'}${half ? ' e ½' : ''} su 10`;
+	if (!whole) return t('½ spipa su 10');
+	if (half) return tn(whole, '{count} spipa e ½ su 10', '{count} spipe e ½ su 10');
+	return tn(whole, '{count} spipa su 10', '{count} spipe su 10');
 };
 
 // Stato del gatto in posizione `index` (0-9) per un voto da 0 a 10 a mezzi punti.
@@ -34,13 +37,13 @@ export const catState = (rating, index) => {
 	return value >= index + 1 ? 'full' : value >= index + 0.5 ? 'half' : 'empty';
 };
 
-// Data ISO (AAAA-MM-GG) in italiano, es. "3 novembre 2026"; un valore non valido resta com'è.
+// Data ISO (AAAA-MM-GG) nella lingua dell'app, es. "3 novembre 2026" o "3 November 2026"; un valore non valido resta com'è.
 export function formatDate(value) {
 	if (!value) return '';
 	const date = new Date(`${value}T12:00:00`);
 	return Number.isNaN(date.getTime())
 		? value
-		: new Intl.DateTimeFormat('it-IT', {
+		: new Intl.DateTimeFormat(locale(), {
 			day: 'numeric',
 			month: 'long',
 			year: 'numeric'

@@ -5,6 +5,8 @@
 // risposta (se non c'è niente di nuovo GitHub risponde 304); i controlli automatici si fermano quando ne restano
 // meno di 5, fino all'ora indicata da GitHub. Lo stato sta in meta.updateCheck:
 // { lastAt, etag, latest: { version, notes, url, apkUrl, sha256, size, publishedAt } | null, remaining, resetAt, dismissedVersion, dismissedUntil }
+import { locale, t } from './i18n.js';
+
 export const RELEASES_URL = 'https://api.github.com/repos/dariotronic/mycimmena/releases/latest';
 export const HOUR_MS = 60 * 60 * 1000;
 const MANUAL_REPEAT_MS = 30 * 1000;
@@ -43,16 +45,16 @@ export const isNewer = (latest, currentVersion) => Boolean(latest) && compareVer
 export const isSnoozed = (check, now = Date.now()) => Boolean(check?.latest) && check.dismissedVersion === check.latest.version && Number(check.dismissedUntil || 0) > now;
 
 // Ora di Roma in cui GitHub rimette a disposizione le richieste: "15:40".
-export const formatResetTime = resetAt => new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(Number(resetAt) * 1000));
+export const formatResetTime = resetAt => new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(Number(resetAt) * 1000));
 
 // Esito di un controllo in parole, per il pulsante manuale.
 export function describeResult(result, currentVersion) {
 	switch (result.kind) {
-		case 'available': return `È disponibile myCimmena ${result.latest.version}.`;
-		case 'current': return `Hai già l’ultima versione (${currentVersion}).`;
-		case 'offline': return 'Sei offline: riprova quando torna la connessione.';
-		case 'limited': return `GitHub ha ricevuto troppe richieste da questa rete: riprova dopo le ${formatResetTime(result.resetAt)}.`;
-		default: return 'Non riesco a controllare gli aggiornamenti in questo momento. Riprova più tardi.';
+		case 'available': return t('È disponibile myCimmena {version}.', { version: result.latest.version });
+		case 'current': return t('Hai già l’ultima versione ({version}).', { version: currentVersion });
+		case 'offline': return t('Sei offline: riprova quando torna la connessione.');
+		case 'limited': return t('GitHub ha ricevuto troppe richieste da questa rete: riprova dopo le {time}.', { time: formatResetTime(result.resetAt) });
+		default: return t('Non riesco a controllare gli aggiornamenti in questo momento. Riprova più tardi.');
 	}
 }
 

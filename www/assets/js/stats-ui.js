@@ -12,15 +12,15 @@ import { icon } from './icons.js';
 import { morphDialog } from './modals.js';
 import { poster } from './movie-info.js';
 import { computeStats, formatAverage, MONTHS, ofKind, SCATTER_MINIMUM, spipeLabel, statsYears } from './stats.js';
+import { t, tn, locale } from './i18n.js';
 
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-const visioni = count => plural(count, 'visione', 'visioni');
-const filmCount = count => plural(count, 'film', 'film');
-const voti = count => plural(count, 'voto', 'voti');
-const spipe = value => `${formatAverage(value)} spipe`;
+const visioni = count => tn(count, '{count} visione', '{count} visioni');
+const filmCount = count => tn(count, '{count} film', '{count} film');
+const voti = count => tn(count, '{count} voto', '{count} voti');
+const spipe = value => t('{value} spipe', { value: formatAverage(value) });
 // Un voto dato è a mezze spipe ("8", "8,5"); una media ha sempre un decimale ("8,3").
 const scoreText = value => (Number.isInteger(value * 2) ? ratingNumber(value) : formatAverage(value));
-// "2026-11-28" → "28/11/2026".
+// "2026-11-28" → "28/11/2026" (in inglese uguale, all'inglese britannico).
 const shortDate = value => String(value || '').split('-').reverse().join('/');
 
 function tile(value, label, note = '') {
@@ -34,7 +34,7 @@ const tableCell = (cell, key) => (key && typeof cell === 'number' && cell > 0
 	: escapeHtml(String(cell)));
 const table = (head, rows, detail = () => '') => `
 	<details class="chart-table">
-		<summary>Vedi come tabella</summary>
+		<summary>${t('Vedi come tabella')}</summary>
 		<table>
 			<thead><tr>${head.map(cell => `<th scope="col">${escapeHtml(cell)}</th>`).join('')}</tr></thead>
 			<tbody>${rows.map((row, rowIndex) => `<tr>${row.map((cell, index) => (index ? `<td>${tableCell(cell, detail(rowIndex))}</td>` : `<th scope="row">${escapeHtml(String(cell))}</th>`)).join('')}</tr>`).join('')}</tbody>
@@ -46,7 +46,7 @@ const table = (head, rows, detail = () => '') => `
 // Le voci a zero non aprono niente.
 const detailKey = (detail, item, index) => (detail && (item.count || item.total) ? `${detail}:${index}` : '');
 const detailAttributes = key => (key ? ` data-stats-detail="${escapeHtml(key)}" aria-haspopup="dialog"` : '');
-const detailLabel = (text, key) => escapeHtml(key ? `${text}. Vedi i film` : text);
+const detailLabel = (text, key) => escapeHtml(key ? t('{text}. Vedi i film', { text }) : text);
 
 // actions: HTML già pronto da mettere a destra del titolo.
 const card = (id, title, subtitle, body, actions = '') => `
@@ -63,7 +63,7 @@ const card = (id, title, subtitle, body, actions = '') => `
 // a pari merito (le altre nel suggerimento e nella tabella).
 // Con un `total` più grande di `count` (i titoli in watchlist) la colonna sbiadita è il totale e quella piena
 // dentro sono i visti; in cima "visti/totale", sulla colonna più alta.
-function columns({ id, title, subtitle, items, describe, head = ['', 'Visioni'], row = item => [item.tableLabel || item.label, item.count], actions = '', detail = '' }) {
+function columns({ id, title, subtitle, items, describe, head = ['', t('Visioni')], row = item => [item.tableLabel || item.label, item.count], actions = '', detail = '' }) {
 	const stacked = items.some(item => item.total > item.count);
 	const size = item => (stacked ? item.total : item.count);
 	const max = Math.max(1, ...items.map(size));
@@ -87,7 +87,7 @@ function columns({ id, title, subtitle, items, describe, head = ['', 'Visioni'],
 // `scale`: il valore che riempie la barra (di solito il più grande); `label`: come scrivere il numero.
 // Se qualche voce ha un `total` più grande di `count` (i film ancora in watchlist), la barra chiara è il totale e
 // quella scura dentro sono i visti; il numero diventa "visti / totale" e sopra c'è la legenda.
-const STACK_LEGEND = `<p class="bar-legend" aria-hidden="true"><span class="bar-key seen"></span>Visti <span class="bar-key pending"></span>Ancora in watchlist</p>`;
+const STACK_LEGEND = `<p class="bar-legend" aria-hidden="true"><span class="bar-key seen"></span>${t('Visti')} <span class="bar-key pending"></span>${t('Ancora in watchlist')}</p>`;
 
 function bars({ id, title, subtitle, items, empty, describe, head, row, scale = 0, label = item => item.count, detail = '' }) {
 	const stacked = items.some(item => item.total > item.count);
@@ -115,7 +115,7 @@ function bars({ id, title, subtitle, items, empty, describe, head, row, scale = 
 }
 
 // Con i titoli in watchlist (`total` più grande di `count`) la tabella ha anche la colonna di quelli da vedere.
-const pendingText = item => (item.total > item.count ? ` (e ${item.total - item.count} in watchlist)` : '');
+const pendingText = item => (item.total > item.count ? t(' (e {count} in watchlist)', { count: item.total - item.count }) : '');
 const rankingBars = (id, title, items, empty, subtitle = '', detail = '', titleCount = filmCount) => {
 	const stacked = items.some(item => item.total > item.count);
 	return bars({
@@ -125,8 +125,8 @@ const rankingBars = (id, title, items, empty, subtitle = '', detail = '', titleC
 		subtitle,
 		items,
 		empty,
-		describe: item => `${item.name}: ${titleCount(item.count)}${pendingText(item)}${item.average !== null ? `, media ${spipe(item.average)}` : ''}`,
-		head: stacked ? ['', 'Visti', 'In watchlist', 'Voto medio'] : ['', 'Visti', 'Voto medio'],
+		describe: item => `${item.name}: ${titleCount(item.count)}${pendingText(item)}${item.average !== null ? t(', media {rating}', { rating: spipe(item.average) }) : ''}`,
+		head: stacked ? ['', t('Visti'), t('In watchlist'), t('Voto medio')] : ['', t('Visti'), t('Voto medio')],
 		row: item => (stacked ? [item.name, item.count, item.total - item.count, formatAverage(item.average)] : [item.name, item.count, formatAverage(item.average)])
 	});
 };
@@ -136,8 +136,8 @@ export const BEST_MARKS = ['🥇', '🥈', '🥉', '🍿', '🎟️'];
 export const WORST_MARKS = ['💩', '🍅', '🥱', '😴', '🙈'];
 
 // Il voto grande con "/10" piccolo: nei podi e negli elenchi che si aprono dalle barre.
-const scoreContent = (item, className) => `<span class="${className}" aria-label="${escapeHtml(`${item.count > 1 ? 'Media' : 'Voto'} ${scoreText(item.average)} su 10`)}">${escapeHtml(scoreText(item.average))}<small aria-hidden="true">/10</small></span>`;
-const seenLine = item => [item.date ? `Visto il ${shortDate(item.date)}` : 'Visto, senza data', item.times > 1 ? `${item.times} volte` : ''].filter(Boolean).join(' · ');
+const scoreContent = (item, className) => `<span class="${className}" aria-label="${escapeHtml(t(item.count > 1 ? 'Media {score} su 10' : 'Voto {score} su 10', { score: scoreText(item.average) }))}">${escapeHtml(scoreText(item.average))}<small aria-hidden="true">/10</small></span>`;
+const seenLine = item => [item.date ? t('Visto il {date}', { date: shortDate(item.date) }) : t('Visto, senza data'), item.times > 1 ? t('{count} volte', { count: item.times }) : ''].filter(Boolean).join(' · ');
 
 // Classifica dei più o meno amati (`tone`: 'best' o 'worst'): locandina con la medaglia sull'angolo, titolo e data, e a
 // destra il voto. Il primo posto è in evidenza. Toccando la riga si apre la scheda (movie-info.js).
@@ -146,12 +146,12 @@ function filmList(id, title, subtitle, items, marks, tone) {
 		<ol class="stats-podium stats-podium-${tone}">
 			${items.map((item, index) => `
 				<li class="stats-podium-item${index ? '' : ' lead'}" data-movie-row="${escapeHtml(item.movie.id)}">
-					<button class="movie-poster-trigger stats-podium-poster" type="button" data-movie-id="${escapeHtml(item.movie.id)}" aria-label="Apri i dettagli di ${escapeHtml(movieName(item.movie))}">
+					<button class="movie-poster-trigger stats-podium-poster" type="button" data-movie-id="${escapeHtml(item.movie.id)}" aria-label="${t('Apri i dettagli di {title}', { title: escapeHtml(movieName(item.movie)) })}">
 						${poster(item.movie, 'stats-podium-cover')}
 						<span class="stats-podium-mark" aria-hidden="true">${marks[index] || ''}</span>
 					</button>
 					<span class="stats-podium-copy">
-						<span class="stats-podium-title"><span class="visually-hidden">${index + 1}°: </span>${escapeHtml(movieName(item.movie))}</span>
+						<span class="stats-podium-title"><span class="visually-hidden">${t('{position}°', { position: index + 1 })}: </span>${escapeHtml(movieName(item.movie))}</span>
 						<span class="stats-podium-meta">${escapeHtml(seenLine(item))}</span>
 					</span>
 					<span class="stats-score-block">${scoreContent(item, 'stats-podium-score')}</span>
@@ -164,10 +164,10 @@ function filmList(id, title, subtitle, items, marks, tone) {
 // Pulsanti − e + dello zoom (hype-zoom.js) e, nella card, quello che apre il grafico a tutto schermo.
 const hypeZoomButton = (action, iconName, label, disabled) => `<button class="pill-switch-option icon-only" type="button" data-hype-zoom="${action}" aria-label="${label}" title="${label}"${disabled ? ' disabled' : ''}>${icon(iconName)}</button>`;
 const hypeZoomControls = fullscreen => `
-	<div class="pill-switch hype-zoom" role="group" aria-label="Zoom del grafico">
-		${hypeZoomButton('out', 'remove', 'Riduci', true)}
-		${hypeZoomButton('in', 'add', 'Ingrandisci', false)}
-		${fullscreen ? `<button class="pill-switch-option icon-only" type="button" data-hype-fullscreen aria-label="Apri il grafico a tutto schermo" title="Apri a tutto schermo">${icon('zoom_out_map')}</button>` : ''}
+	<div class="pill-switch hype-zoom" role="group" aria-label="${t('Zoom del grafico')}">
+		${hypeZoomButton('out', 'remove', t('Riduci'), true)}
+		${hypeZoomButton('in', 'add', t('Ingrandisci'), false)}
+		${fullscreen ? `<button class="pill-switch-option icon-only" type="button" data-hype-fullscreen aria-label="${t('Apri il grafico a tutto schermo')}" title="${t('Apri a tutto schermo')}">${icon('zoom_out_map')}</button>` : ''}
 	</div>
 `;
 
@@ -176,7 +176,7 @@ const hypeZoomControls = fullscreen => `
 // rifanno. `points`: { movie, x, y, describe } nei dati; `kind`, `from`, `to`, `low`, `high` descrivono la scala
 // (chartScale) sul grafico, per la copia a tutto schermo. `zones`: le scritte negli angoli (in alto a sinistra, in
 // basso a destra); `axis`: le due scritte sotto l'asse orizzontale; `yLabel`: quella dell'asse verticale.
-function posterScatter({ id, title, subtitle, kind, from, to, low, high, points, zones, axis, yLabel = 'Il tuo voto →', after }) {
+function posterScatter({ id, title, subtitle, kind, from, to, low, high, points, zones, axis, yLabel = t('Il tuo voto →'), after }) {
 	const scale = chartScale(kind, from, to, low, high);
 	const { full } = scale;
 	const x = value => `${((value - full.x0) / (full.x1 - full.x0)) * 100}%`;
@@ -193,14 +193,14 @@ function posterScatter({ id, title, subtitle, kind, from, to, low, high, points,
 		</div>
 		<div class="scatter hype-scatter ${kind}-scatter">
 			<span class="scatter-axis-y" aria-hidden="true">${escapeHtml(yLabel)}</span>
-			<div class="scatter-plot hype-plot" data-hype-plot ${scaleAttributes(kind, from, to, low, high)} tabindex="0" role="group" aria-label="Grafico ${escapeHtml(title)}: + e − per lo zoom, 0 per la vista intera, le frecce per spostarsi">
+			<div class="scatter-plot hype-plot" data-hype-plot ${scaleAttributes(kind, from, to, low, high)} tabindex="0" role="group" aria-label="${t('Grafico {title}: + e − per lo zoom, 0 per la vista intera, le frecce per spostarsi', { title: escapeHtml(title) })}">
 				<span class="hype-grid" aria-hidden="true">${hypeGridHtml(full, scale)}</span>
 				<span aria-hidden="true">
 					<span class="scatter-zone top left">${escapeHtml(zones[0])}</span>
 					<span class="scatter-zone bottom right">${escapeHtml(zones[1])}</span>
 				</span>
 				${sorted.map((item, index) => `
-					<button class="movie-poster-trigger hype-point" type="button" data-movie-id="${escapeHtml(item.movie.id)}" data-x="${item.x}" data-y="${item.y}" style="--x: ${x(item.x)}; --y: ${y(item.y)}; --shift: ${shifts[index]}" data-tip="${escapeHtml(item.describe)}" aria-label="${escapeHtml(`${item.describe}. Apri i dettagli`)}">
+					<button class="movie-poster-trigger hype-point" type="button" data-movie-id="${escapeHtml(item.movie.id)}" data-x="${item.x}" data-y="${item.y}" style="--x: ${x(item.x)}; --y: ${y(item.y)}; --shift: ${shifts[index]}" data-tip="${escapeHtml(item.describe)}" aria-label="${escapeHtml(t('{text}. Apri i dettagli', { text: item.describe }))}">
 						${poster(item.movie, 'hype-cover')}
 						${scorePill(item.pill)}
 					</button>
@@ -208,7 +208,7 @@ function posterScatter({ id, title, subtitle, kind, from, to, low, high, points,
 			</div>
 			<span class="scatter-axis-x" aria-hidden="true"><span>${escapeHtml(axis[0])}</span><span>${escapeHtml(axis[1])}</span></span>
 		</div>
-		<p class="help-text hype-zoom-hint"><span class="mouse">Per guardare da vicino usa + e −, Ctrl + rotellina o il doppio clic; con lo zoom trascina il grafico per spostarti.</span><span class="touch">Per guardare da vicino usa + e − o allarga con due dita; con lo zoom trascina il grafico per spostarti.</span></p>
+		<p class="help-text hype-zoom-hint"><span class="mouse">${t('Per guardare da vicino usa + e −, Ctrl + rotellina o il doppio clic; con lo zoom trascina il grafico per spostarti.')}</span><span class="touch">${t('Per guardare da vicino usa + e − o allarga con due dita; con lo zoom trascina il grafico per spostarti.')}</span></p>
 		<p class="visually-hidden hype-zoom-status" role="status"></p>
 		${after}
 	</section>
@@ -229,26 +229,26 @@ function scorePill({ ref, score, gap }) {
 function hypeCard(stats) {
 	const strong = movie => `<strong>${escapeHtml(movieName(movie))}</strong>`;
 	const sentence = [
-		stats.surprise ? `La sorpresa più grande è ${strong(stats.surprise.movie)}: dall’Hypometro ti aspettavi un ${escapeHtml(scoreText(stats.surprise.hype * 2))}, gli hai dato ${escapeHtml(scoreText(stats.surprise.average))}.` : '',
-		stats.letdown ? `La delusione più grande è ${strong(stats.letdown.movie)}: ti aspettavi un ${escapeHtml(scoreText(stats.letdown.hype * 2))}, gli hai dato ${escapeHtml(scoreText(stats.letdown.average))}.` : ''
+		stats.surprise ? t('La sorpresa più grande è {title}: dall’Hypometro ti aspettavi un {expected}, gli hai dato {score}.', { title: strong(stats.surprise.movie), expected: escapeHtml(scoreText(stats.surprise.hype * 2)), score: escapeHtml(scoreText(stats.surprise.average)) }) : '',
+		stats.letdown ? t('La delusione più grande è {title}: ti aspettavi un {expected}, gli hai dato {score}.', { title: strong(stats.letdown.movie), expected: escapeHtml(scoreText(stats.letdown.hype * 2)), score: escapeHtml(scoreText(stats.letdown.average)) }) : ''
 	].filter(Boolean).join(' ');
 	return posterScatter({
 		id: 'stats-hype',
-		title: 'Hype e realtà',
-		subtitle: `Quanta voglia avevi di vederlo, nell’Hypometro, e quanto poi ti è piaciuto. Contano i titoli votati nell’Hypometro prima di vederli: per ora sono ${stats.hype.length}.`,
+		title: t('Hype e realtà'),
+		subtitle: t('Quanta voglia avevi di vederlo, nell’Hypometro, e quanto poi ti è piaciuto. Contano i titoli votati nell’Hypometro prima di vederli: per ora sono {count}.', { count: stats.hype.length }),
 		kind: 'hype',
 		points: stats.hype.map(item => ({
 			movie: item.movie,
 			x: item.hype,
 			y: item.average,
-			describe: `${movieName(item.movie)}: attesa ${item.hype} su 5, voto ${scoreText(item.average)}`,
-			pill: { ref: [HYPE_TITLE, `${item.hype}/5`], score: ['Tu', scoreText(item.average)], gap: item.surprise }
+			describe: t('{title}: attesa {hype} su 5, voto {score}', { title: movieName(item.movie), hype: item.hype, score: scoreText(item.average) }),
+			pill: { ref: [HYPE_TITLE, `${item.hype}/5`], score: [t('Tu'), scoreText(item.average)], gap: item.surprise }
 		})),
-		zones: ['Sorprese', 'Delusioni'],
-		axis: ['← Poca voglia', 'Tanta voglia →'],
+		zones: [t('Sorprese'), t('Delusioni')],
+		axis: [t('← Poca voglia'), t('Tanta voglia →')],
 		after: `
 			${sentence ? `<p class="stats-note">${sentence}</p>` : ''}
-			${table(['', 'Attesa (su 5)', 'Atteso (su 10)', 'Voto'], [...stats.hype].sort((first, second) => second.surprise - first.surprise).map(item => [movieName(item.movie), String(item.hype), scoreText(item.hype * 2), scoreText(item.average)]))}
+			${table(['', t('Attesa (su 5)'), t('Atteso (su 10)'), t('Voto')], [...stats.hype].sort((first, second) => second.surprise - first.surprise).map(item => [movieName(item.movie), String(item.hype), scoreText(item.hype * 2), scoreText(item.average)]))}
 		`
 	});
 }
@@ -275,15 +275,21 @@ function imdbCard(stats) {
 	const strong = movie => `<strong>${escapeHtml(movieName(movie))}</strong>`;
 	const { imdbLoved: loved, imdbPanned: panned, imdbGap: gap } = stats;
 	const size = formatAverage(Math.abs(gap));
+	// "1,0" (o "1.0" in inglese) vuole il singolare.
+	const gapSentence = (value, text) => {
+		const one = Math.round(Math.abs(value) * 10) === 10;
+		if (value > 0) return t(one ? 'In media dai {size} punto in più di IMDb.' : 'In media dai {size} punti in più di IMDb.', { size: text });
+		return t(one ? 'In media dai {size} punto in meno di IMDb.' : 'In media dai {size} punti in meno di IMDb.', { size: text });
+	};
 	const sentence = [
-		loved ? `Quello che hai amato più di IMDb è ${strong(loved.movie)}: tu ${escapeHtml(scoreText(loved.average))}, IMDb ${escapeHtml(formatAverage(loved.imdb))}.` : '',
-		panned ? `Quello che hai stroncato è ${strong(panned.movie)}: tu ${escapeHtml(scoreText(panned.average))}, IMDb ${escapeHtml(formatAverage(panned.imdb))}.` : '',
-		Math.abs(gap) < 0.05 ? 'In media la pensi proprio come IMDb.' : `In media dai ${escapeHtml(size)} ${size === '1,0' ? 'punto' : 'punti'} ${gap > 0 ? 'in più' : 'in meno'} di IMDb.`
+		loved ? t('Quello che hai amato più di IMDb è {title}: tu {score}, IMDb {imdb}.', { title: strong(loved.movie), score: escapeHtml(scoreText(loved.average)), imdb: escapeHtml(formatAverage(loved.imdb)) }) : '',
+		panned ? t('Quello che hai stroncato è {title}: tu {score}, IMDb {imdb}.', { title: strong(panned.movie), score: escapeHtml(scoreText(panned.average)), imdb: escapeHtml(formatAverage(panned.imdb)) }) : '',
+		Math.abs(gap) < 0.05 ? t('In media la pensi proprio come IMDb.') : gapSentence(gap, escapeHtml(size))
 	].filter(Boolean).join(' ');
 	return posterScatter({
 		id: 'stats-imdb',
-		title: 'Io e IMDb',
-		subtitle: `Il tuo voto contro quello di IMDb, tra i titoli votati di cui si conosce il voto IMDb (dalla scheda completa o dal file di IMDb): per ora sono ${points.length}. È il voto IMDb di quando la scheda è stata scaricata o il file esportato.`,
+		title: t('Io e IMDb'),
+		subtitle: t('Il tuo voto contro quello di IMDb, tra i titoli votati di cui si conosce il voto IMDb (dalla scheda completa o dal file di IMDb): per ora sono {count}. È il voto IMDb di quando la scheda è stata scaricata o il file esportato.', { count: points.length }),
 		kind: 'imdb',
 		from,
 		to,
@@ -293,14 +299,14 @@ function imdbCard(stats) {
 			movie: item.movie,
 			x: item.imdb,
 			y: item.average,
-			describe: `${movieName(item.movie)}: IMDb ${formatAverage(item.imdb)}, tu ${scoreText(item.average)}`,
-			pill: { ref: ['IMDb', formatAverage(item.imdb)], score: ['Tu', scoreText(item.average)], gap: item.gap }
+			describe: t('{title}: IMDb {imdb}, tu {score}', { title: movieName(item.movie), imdb: formatAverage(item.imdb), score: scoreText(item.average) }),
+			pill: { ref: ['IMDb', formatAverage(item.imdb)], score: [t('Tu'), scoreText(item.average)], gap: item.gap }
 		})),
-		zones: ['Meglio per te', 'Meglio per IMDb'],
-		axis: ['', 'Voto IMDb →'],
+		zones: [t('Meglio per te'), t('Meglio per IMDb')],
+		axis: ['', t('Voto IMDb →')],
 		after: `
 			<p class="stats-note">${sentence}</p>
-			${table(['', 'IMDb', 'Tu', 'Scarto'], [...points].sort((first, second) => second.gap - first.gap).map(item => [movieName(item.movie), formatAverage(item.imdb), scoreText(item.average), signed(item.gap)]))}
+			${table(['', 'IMDb', t('Tu'), t('Scarto')], [...points].sort((first, second) => second.gap - first.gap).map(item => [movieName(item.movie), formatAverage(item.imdb), scoreText(item.average), signed(item.gap)]))}
 		`
 	});
 }
@@ -327,12 +333,13 @@ function arrangeCards(cards) {
 // Elenco dei titoli di una barra o colonna (chiave 'grafico:indice', vedi detailKey): locandina, titolo, regista e data; a
 // destra il voto. Visti e titoli in watchlist, quando ci sono entrambi, sono due schede con lo switch in alto
 // (bindDetailDialog). Le informazioni già dette dal titolo del foglio (il regista, la data) non si ripetono.
-const MONTH_NAMES = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
-const WEEKDAYS = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
-// "2026-11-04" → "Mercoledì 4 novembre".
+const MONTH_NAMES = [t('Gennaio'), t('Febbraio'), t('Marzo'), t('Aprile'), t('Maggio'), t('Giugno'), t('Luglio'), t('Agosto'), t('Settembre'), t('Ottobre'), t('Novembre'), t('Dicembre')];
+// "2026-11-04" → "Mercoledì 4 novembre" ("Wednesday 4 November" in inglese).
 const longDay = value => {
 	const date = new Date(`${value}T12:00:00`);
-	return Number.isNaN(date.getTime()) ? shortDate(value) : `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTH_NAMES[date.getMonth()].toLocaleLowerCase('it')}`;
+	if (Number.isNaN(date.getTime())) return shortDate(value);
+	const text = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(date).replace(',', '');
+	return text.charAt(0).toLocaleUpperCase(locale()) + text.slice(1);
 };
 const realValue = value => (value && value !== 'N/A' ? value : '');
 // Una visione come voce dell'elenco: il suo voto, e per le serie gli episodi o la stagione votata.
@@ -351,7 +358,7 @@ function detailFilm(item, { director = true, date = true, runtime = false } = {}
 	return `
 		<li class="stats-detail-film${seen ? ' seen' : ''}${sameDay ? ' same-meeting' : ''}" data-movie-row="${escapeHtml(movie.id)}">
 			<span class="stats-detail-poster-wrap">
-				<button class="movie-poster-trigger stats-detail-poster" type="button" data-movie-id="${escapeHtml(movie.id)}" aria-label="Apri i dettagli di ${escapeHtml(movieName(movie))}">
+				<button class="movie-poster-trigger stats-detail-poster" type="button" data-movie-id="${escapeHtml(movie.id)}" aria-label="${t('Apri i dettagli di {title}', { title: escapeHtml(movieName(movie)) })}">
 					${poster(movie, 'stats-detail-cover')}
 				</button>
 			</span>
@@ -360,7 +367,7 @@ function detailFilm(item, { director = true, date = true, runtime = false } = {}
 				${lines.map(line => `<span class="stats-detail-meta">${escapeHtml(line)}</span>`).join('')}
 				${!seen && votes.mine !== null ? `<span class="stats-detail-hype"><span class="vote-marker" title="${escapeHtml(formatHype(votes.mine))}"><span aria-hidden="true">${escapeHtml(hypeLevel(votes.mine).emoji)}</span><span class="visually-hidden">${escapeHtml(formatHype(votes.mine))}</span></span></span>` : ''}
 			</span>
-			${seen ? `<span class="stats-detail-score">${item.count ? scoreContent(item, 'stats-detail-average') : '<span class="stats-detail-votes">senza voto</span>'}</span>` : ''}
+			${seen ? `<span class="stats-detail-score">${item.count ? scoreContent(item, 'stats-detail-average') : `<span class="stats-detail-votes">${t('senza voto')}</span>`}</span>` : ''}
 		</li>
 	`;
 }
@@ -369,14 +376,14 @@ const detailList = (items, options) => `<ul class="stats-detail-list">${items.ma
 // Visti e in watchlist: con entrambi due schede (`tabs`), altrimenti l'elenco che c'è.
 function seenAndPending(item, options) {
 	const tabs = [
-		{ label: 'Visti', count: item.seen.length, body: detailList(item.seen, options) },
-		{ label: 'In watchlist', count: item.pending.length, body: detailList(item.pending, options) }
+		{ label: t('Visti'), count: item.seen.length, body: detailList(item.seen, options) },
+		{ label: t('In watchlist'), count: item.pending.length, body: detailList(item.pending, options) }
 	].filter(tab => tab.count);
 	return tabs.length > 1 ? { tabs } : { body: tabs[0]?.body || '' };
 }
 const seenSummary = item => [
-	item.seen.length || !item.pending.length ? plural(item.seen.length, 'visto', 'visti') : '',
-	item.pending.length ? `${item.pending.length} in watchlist` : ''
+	item.seen.length || !item.pending.length ? tn(item.seen.length, '{count} visto', '{count} visti') : '',
+	item.pending.length ? t('{count} in watchlist', { count: item.pending.length }) : ''
 ].filter(Boolean).join(', ');
 
 // Contenuto del foglio: { title, summary, body } oppure { title, summary, tabs: [{ label, count, body }] }.
@@ -387,7 +394,7 @@ export function detailContent(stats, key) {
 		const item = stats[chart][index];
 		if (!item) return null;
 		const directors = chart === 'directors';
-		return { title: item.name, summary: `${seenSummary(item)}${item.average !== null ? ` · media ${spipe(item.average)}` : ''}`, ...seenAndPending(item, { director: !directors, runtime: directors }) };
+		return { title: item.name, summary: `${seenSummary(item)}${item.average !== null ? t(' · media {rating}', { rating: spipe(item.average) }) : ''}`, ...seenAndPending(item, { director: !directors, runtime: directors }) };
 	}
 	if (chart === 'decades') {
 		const item = stats.decades[index];
@@ -395,7 +402,7 @@ export function detailContent(stats, key) {
 	}
 	if (chart === 'ratings') {
 		const item = stats.ratingBuckets[index];
-		return item?.count ? { title: `Voto: ${item.tableLabel}`, summary: `${voti(item.count)}, dal più recente`, body: detailList(item.viewings.map(viewingItem)) } : null;
+		return item?.count ? { title: t('Voto: {rating}', { rating: item.tableLabel }), summary: t('{ratings}, dal più recente', { ratings: voti(item.count) }), body: detailList(item.viewings.map(viewingItem)) } : null;
 	}
 	if (chart === 'months') {
 		const item = stats.perMonth[index];
@@ -403,7 +410,7 @@ export function detailContent(stats, key) {
 		const days = [...new Set(item.viewings.map(viewing => viewing.date))];
 		return {
 			title: `${MONTH_NAMES[Number(item.key.slice(5)) - 1]} ${item.year}`,
-			summary: stats.kind === 'series' ? plural(item.count, 'episodio', 'episodi') : visioni(item.count),
+			summary: stats.kind === 'series' ? tn(item.count, '{count} episodio', '{count} episodi') : visioni(item.count),
 			body: days.map(day => `
 				<section class="stats-detail-section">
 					<h3 class="stats-detail-heading">${escapeHtml(longDay(day))}</h3>
@@ -422,7 +429,7 @@ const DETAIL_DIALOG = `
 			<h2 id="stats-detail-title" class="section-title"></h2>
 			<p id="stats-detail-summary" class="stats-detail-summary"></p>
 			<div id="stats-detail-tabs"></div>
-			<button id="stats-detail-close" class="icon-button movie-info-close" type="button" aria-label="Chiudi" title="Chiudi">
+			<button id="stats-detail-close" class="icon-button movie-info-close" type="button" aria-label="${t('Chiudi')}" title="${t('Chiudi')}">
 				${icon('close')}
 			</button>
 		</div>
@@ -438,7 +445,7 @@ const HYPE_DIALOG = `
 			<div class="stats-hype-dialog-head">
 				<h2 id="stats-hype-dialog-title" class="stats-card-title"></h2>
 				<div id="stats-hype-dialog-zoom"></div>
-				<button id="stats-hype-dialog-close" class="icon-button" type="button" aria-label="Chiudi" title="Chiudi">
+				<button id="stats-hype-dialog-close" class="icon-button" type="button" aria-label="${t('Chiudi')}" title="${t('Chiudi')}">
 					${icon('close')}
 				</button>
 			</div>
@@ -449,15 +456,15 @@ const HYPE_DIALOG = `
 
 // Switch delle schede (Visti / In watchlist) con il numero di film di ognuna.
 const detailTabs = (tabs, active) => `
-	<div class="pill-switch stats-detail-switch" role="group" aria-label="Quali film mostrare">
+	<div class="pill-switch stats-detail-switch" role="group" aria-label="${t('Quali film mostrare')}">
 		${tabs.map((tab, index) => `<button class="pill-switch-option${index === active ? ' active' : ''}" type="button" data-stats-detail-tab="${index}" aria-pressed="${index === active}">${escapeHtml(tab.label)} <span class="stats-detail-count">${tab.count}</span></button>`).join('')}
 	</div>
 `;
 
 // Interruttore Film | Serie TV, come quello delle schede nel benvenuto.
 const kindSwitch = kind => `
-	<div class="stats-kind" role="radiogroup" aria-label="Statistiche di">
-		${[['movies', 'Film'], ['series', 'Serie TV']].map(([value, label]) => `<button class="stats-kind-option${kind === value ? ' active' : ''}" type="button" role="radio" aria-checked="${kind === value}" data-stats-kind="${value}">${label}</button>`).join('')}
+	<div class="stats-kind" role="radiogroup" aria-label="${t('Statistiche di')}">
+		${[['movies', t('Film')], ['series', t('Serie TV')]].map(([value, label]) => `<button class="stats-kind-option${kind === value ? ' active' : ''}" type="button" role="radio" aria-checked="${kind === value}" data-stats-kind="${value}">${label}</button>`).join('')}
 	</div>
 `;
 
@@ -466,18 +473,18 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 	const stats = computeStats(data, { year, today, kind });
 	const series = kind === 'series';
 	const years = statsYears(ofKind(data?.viewings, kind));
-	const unit = count => (series ? plural(count, 'episodio', 'episodi') : visioni(count));
-	const units = series ? 'Episodi' : 'Visioni';
-	const titleCount = count => (series ? plural(count, 'serie', 'serie') : filmCount(count));
-	const period = year ? `nel ${year}` : 'in tutto';
+	const unit = count => (series ? tn(count, '{count} episodio', '{count} episodi') : visioni(count));
+	const units = series ? t('Episodi') : t('Visioni');
+	const titleCount = count => (series ? tn(count, '{count} serie', '{count} serie') : filmCount(count));
+	const period = year ? t('nel {year}', { year }) : t('in tutto');
 	const filter = `
 		<div class="stats-controls">
 			${kindSwitch(kind)}
 			${years.length > 1 ? `
 				<div class="stats-filter">
-					<label for="stats-year">Periodo</label>
+					<label for="stats-year">${t('Periodo')}</label>
 					<select id="stats-year" data-stats-year>
-						<option value="">Tutto il diario</option>
+						<option value="">${t('Tutto il diario')}</option>
 						${years.map(value => `<option value="${value}"${value === year ? ' selected' : ''}>${value}</option>`).join('')}
 					</select>
 				</div>
@@ -485,29 +492,31 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 		</div>
 	`;
 	if (!stats.watches && !stats.rated) {
-		const what = series ? 'episodi di serie' : 'film';
-		return `${filter}<div class="empty-state"><p>${year ? `Nel ${escapeHtml(year)} non ci sono ${what} nel diario.` : `Nel diario non ci sono ancora ${what}: le statistiche arrivano con le prime visioni.`}</p></div>`;
+		const empty = year
+			? t(series ? 'Nel {year} non ci sono episodi di serie nel diario.' : 'Nel {year} non ci sono film nel diario.', { year: escapeHtml(year) })
+			: t(series ? 'Nel diario non ci sono ancora episodi di serie: le statistiche arrivano con le prime visioni.' : 'Nel diario non ci sono ancora film: le statistiche arrivano con le prime visioni.');
+		return `${filter}<div class="empty-state"><p>${empty}</p></div>`;
 	}
 	const needsDetails = stats.detailsShare < 1;
-	const detailsNote = needsDetails ? ` Solo ${series ? 'dalle serie' : 'dai film'} con la scheda completa o importati da IMDb.` : '';
+	const detailsNote = needsDetails ? t(series ? ' Solo dalle serie con la scheda completa o importate da IMDb.' : ' Solo dai film con la scheda completa o importati da IMDb.') : '';
 	return `
 		${filter}
 		<div class="stat-tiles">
 			${series
-				? `${tile(stats.episodes, `${stats.episodes === 1 ? 'episodio' : 'episodi'} ${period}`, stats.votedOnly ? `${plural(stats.votedOnly, 'serie solo votata', 'serie solo votate')}, senza episodi` : '')}${tile(stats.series, stats.series === 1 ? 'serie' : 'serie diverse', stats.completed ? plural(stats.completed, 'completata', 'completate') : '')}`
-				: `${tile(stats.watches, `${stats.watches === 1 ? 'visione' : 'visioni'} ${period}`, stats.rewatches ? plural(stats.rewatches, 'film rivisto', 'film rivisti') : '')}${tile(stats.films, stats.films === 1 ? 'film diverso' : 'film diversi')}`}
-			${stats.hours ? tile(`${stats.hours} h`, 'davanti allo schermo', stats.timedUnits < stats.units ? `${series ? `contati ${stats.timedUnits} episodi su ${stats.units}, quelli` : `contate ${stats.timedUnits} visioni su ${stats.units}, quelle`} con la durata` : '') : ''}
-			${stats.pending ? tile(stats.pending, 'in watchlist', stats.pendingHours ? `ti aspettano altre ${stats.pendingHours} ore` : '') : ''}
-			${stats.rated ? tile(stats.rated, stats.rated === 1 ? 'voto dato' : 'voti dati') : ''}
-			${stats.average !== null ? tile(formatAverage(stats.average), 'voto medio, in spipe') : ''}
+				? `${tile(stats.episodes, tn(stats.episodes, 'episodio {period}', 'episodi {period}', { period }), stats.votedOnly ? tn(stats.votedOnly, '{count} serie solo votata, senza episodi', '{count} serie solo votate, senza episodi') : '')}${tile(stats.series, tn(stats.series, 'serie', 'serie diverse'), stats.completed ? tn(stats.completed, '{count} completata', '{count} completate') : '')}`
+				: `${tile(stats.watches, tn(stats.watches, 'visione {period}', 'visioni {period}', { period }), stats.rewatches ? tn(stats.rewatches, '{count} film rivisto', '{count} film rivisti') : '')}${tile(stats.films, tn(stats.films, 'film diverso', 'film diversi'))}`}
+			${stats.hours ? tile(`${stats.hours} h`, t('davanti allo schermo'), stats.timedUnits < stats.units ? t(series ? 'contati {count} episodi su {total}, quelli con la durata' : 'contate {count} visioni su {total}, quelle con la durata', { count: stats.timedUnits, total: stats.units }) : '') : ''}
+			${stats.pending ? tile(stats.pending, t('in watchlist'), stats.pendingHours ? t('ti aspettano altre {count} ore', { count: stats.pendingHours }) : '') : ''}
+			${stats.rated ? tile(stats.rated, tn(stats.rated, 'voto dato', 'voti dati')) : ''}
+			${stats.average !== null ? tile(formatAverage(stats.average), t('voto medio, in spipe')) : ''}
 		</div>
 		${arrangeCards([
 			// Le colonne per mese e per anno solo se c'è qualcosa: con le sole serie votate (dai voti di IMDb, senza
 			// episodi) o i soli visti senza data sarebbero tutte vuote.
 			{ wide: true, html: stats.perMonth.some(item => item.count) ? columns({
 				id: 'stats-months',
-				title: `${units} per mese${year ? `, ${year}` : ''}`,
-				subtitle: year ? '' : 'Dalla prima visione, al massimo gli ultimi 12 mesi.',
+				title: `${t('{units} per mese', { units })}${year ? `, ${year}` : ''}`,
+				subtitle: year ? '' : t('Dalla prima visione, al massimo gli ultimi 12 mesi.'),
 				items: stats.perMonth.map(item => ({ ...item, tableLabel: `${MONTHS[Number(item.key.slice(5)) - 1]} ${item.year}` })),
 				describe: item => `${item.tableLabel}: ${unit(item.count)}`,
 				head: ['', units],
@@ -515,33 +524,33 @@ export function renderStats(data, { year = '', today, kind = 'movies' }) {
 			}) : '' },
 			{ wide: true, html: stats.rated ? columns({
 				id: 'stats-ratings',
-				title: 'I tuoi voti',
-				subtitle: 'Quante volte hai dato ogni voto, da ½ a 10 spipe. Le colonne più tenui sono le mezze spipe.',
+				title: t('I tuoi voti'),
+				subtitle: t('Quante volte hai dato ogni voto, da ½ a 10 spipe. Le colonne più tenui sono le mezze spipe.'),
 				items: stats.ratingBuckets,
 				describe: item => `${item.tableLabel}: ${voti(item.count)}`,
-				head: ['', 'Voti'],
+				head: ['', t('Voti')],
 				detail: 'ratings'
 			}) : '' },
-			{ group: 'loved', html: stats.best.length ? filmList('stats-best', series ? 'Le più amate' : 'I più amati', 'I tuoi voti più alti.', stats.best, BEST_MARKS, 'best') : '' },
-			{ group: 'loved', html: stats.worst.length ? filmList('stats-worst', series ? 'Le meno amate' : 'I meno amati', 'I tuoi voti più bassi.', stats.worst, WORST_MARKS, 'worst') : '' },
+			{ group: 'loved', html: stats.best.length ? filmList('stats-best', series ? t('Le più amate') : t('I più amati'), t('I tuoi voti più alti.'), stats.best, BEST_MARKS, 'best') : '' },
+			{ group: 'loved', html: stats.worst.length ? filmList('stats-worst', series ? t('Le meno amate') : t('I meno amati'), t('I tuoi voti più bassi.'), stats.worst, WORST_MARKS, 'worst') : '' },
 			{ wide: true, html: stats.hype.length >= SCATTER_MINIMUM ? hypeCard(stats) : '' },
 			{ wide: true, html: stats.imdb.length >= SCATTER_MINIMUM ? imdbCard(stats) : '' },
-			{ group: 'films', html: rankingBars('stats-genres', 'Generi più visti', stats.genres, 'Servono le schede complete (con la chiave OMDb) per sapere i generi.', stats.genres.length ? `Un titolo può avere più generi.${stats.pending ? ' Sbiaditi quelli ancora in watchlist.' : ''}${detailsNote}` : '', 'genres', titleCount) },
-			{ group: 'films', html: series ? '' : rankingBars('stats-directors', 'Registi più visti', stats.directors, stats.detailsShare ? 'Ancora nessun regista con almeno due film.' : 'Servono le schede complete (con la chiave OMDb) per sapere i registi.', stats.directors.length ? `${stats.pending ? 'Chi hai visto almeno una volta e ha almeno due film tra visti e watchlist.' : 'Solo chi hai visto almeno due volte.'}${detailsNote}` : '', 'directors') },
+			{ group: 'films', html: rankingBars('stats-genres', t('Generi più visti'), stats.genres, t('Servono le schede complete (con la chiave OMDb) per sapere i generi.'), stats.genres.length ? `${t('Un titolo può avere più generi.')}${stats.pending ? t(' Sbiaditi quelli ancora in watchlist.') : ''}${detailsNote}` : '', 'genres', titleCount) },
+			{ group: 'films', html: series ? '' : rankingBars('stats-directors', t('Registi più visti'), stats.directors, stats.detailsShare ? t('Ancora nessun regista con almeno due film.') : t('Servono le schede complete (con la chiave OMDb) per sapere i registi.'), stats.directors.length ? `${stats.pending ? t('Chi hai visto almeno una volta e ha almeno due film tra visti e watchlist.') : t('Solo chi hai visto almeno due volte.')}${detailsNote}` : '', 'directors') },
 			{ group: 'films', html: !year && stats.perYear.length > 1 && stats.perYear.some(item => item.count) ? columns({
 				id: 'stats-years',
-				title: `${units} per anno`,
+				title: t('{units} per anno', { units }),
 				items: stats.perYear,
 				describe: item => `${item.label}: ${unit(item.count)}`,
 				head: ['', units]
 			}) : '' },
 			{ group: 'films', html: stats.decades.length ? columns({
 				id: 'stats-decades',
-				title: series ? 'Di che anni sono le serie' : 'Di che anni sono i film',
-				subtitle: stats.pending ? 'Per decennio di uscita: pieni quelli visti, sbiaditi quelli ancora in watchlist.' : 'Per decennio di uscita.',
+				title: series ? t('Di che anni sono le serie') : t('Di che anni sono i film'),
+				subtitle: stats.pending ? t('Per decennio di uscita: pieni quelli visti, sbiaditi quelli ancora in watchlist.') : t('Per decennio di uscita.'),
 				items: stats.decades,
-				describe: item => `${item.tableLabel}: ${plural(item.count, 'titolo visto', 'titoli visti')}${item.total > item.count ? `, ${item.total - item.count} in watchlist` : ''}`,
-				head: stats.pending ? ['', 'Visti', 'In watchlist'] : ['', 'Titoli'],
+				describe: item => `${item.tableLabel}: ${tn(item.count, '{count} titolo visto', '{count} titoli visti')}${item.total > item.count ? t(', {count} in watchlist', { count: item.total - item.count }) : ''}`,
+				head: stats.pending ? ['', t('Visti'), t('In watchlist')] : ['', t('Titoli')],
 				row: item => (stats.pending ? [item.tableLabel, item.count, item.total - item.count] : [item.tableLabel, item.count]),
 				detail: 'decades'
 			}) : '' }
@@ -563,7 +572,7 @@ export function createStatsPage({ getData, getToday }) {
 		// L'anno scelto può non esserci più (visioni eliminate).
 		if (year && !statsYears(ofKind(getData()?.viewings, kind)).includes(year)) year = '';
 		return `
-			${pageHeader('Statistiche', 'Il tuo diario in numeri.', `<a class="icon-button" href="#diario" aria-label="Torna al diario" title="Diario">${icon('archive')}</a>`)}
+			${pageHeader(t('Statistiche'), t('Il tuo diario in numeri.'), `<a class="icon-button" href="#diario" aria-label="${t('Torna al diario')}" title="${t('Diario')}">${icon('archive')}</a>`)}
 			<div id="stats-content" class="stats-page">${renderStats(getData(), options())}</div>
 			${DETAIL_DIALOG}
 			${HYPE_DIALOG}

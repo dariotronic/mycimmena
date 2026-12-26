@@ -7,6 +7,7 @@
 // un'azione dell'utente: compleanno salvato, serata salvata, interruttore acceso.
 import { movieName } from './domain.js';
 import { birthdayMonthDay } from './profile.js';
+import { t } from './i18n.js';
 
 export const NOTIFICATION_IDS = Object.freeze({ birthday: 1001, evening: 1002 });
 const HOUR = 9;
@@ -39,8 +40,8 @@ export function plannedNotifications(data, now = new Date()) {
 	if (birthday) {
 		list.push({
 			id: NOTIFICATION_IDS.birthday,
-			title: `🎂 Buon compleanno${name ? `, ${name}` : ''}!`,
-			body: data.favorite ? `Per festeggiare: ${movieName(data.favorite)}?` : 'Tanti auguri da myCimmena.',
+			title: name ? t('🎂 Buon compleanno, {name}!', { name }) : t('🎂 Buon compleanno!'),
+			body: data.favorite ? t('Per festeggiare: {title}?', { title: movieName(data.favorite) }) : t('Tanti auguri da myCimmena.'),
 			at: birthday
 		});
 	}
@@ -51,8 +52,8 @@ export function plannedNotifications(data, now = new Date()) {
 			const titles = evening.movies.map(movie => movie.title);
 			list.push({
 				id: NOTIFICATION_IDS.evening,
-				title: `🍿 Stasera: ${titles.length > 2 ? `${titles.slice(0, 2).join(', ')} e altri ${titles.length - 2}` : titles.join(' e ')}`,
-				body: 'C’è una serata in programma.',
+				title: t('🍿 Stasera: {titles}', { titles: titles.length > 2 ? t('{titles} e altri {count}', { titles: titles.slice(0, 2).join(', '), count: titles.length - 2 }) : titles.join(t(' e ')) }),
+				body: t('C’è una serata in programma.'),
 				at
 			});
 		}

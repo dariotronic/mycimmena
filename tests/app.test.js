@@ -9,7 +9,8 @@ import { createViews } from '../www/assets/js/views.js';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const webFiles = () => [
 	'../www/index.html', '../www/script.js', '../www/style.css',
-	...readdirSync(new URL('../www/assets/js/', import.meta.url)).map(name => `../www/assets/js/${name}`)
+	...readdirSync(new URL('../www/assets/js/', import.meta.url)).filter(name => name.endsWith('.js')).map(name => `../www/assets/js/${name}`),
+	'../www/assets/js/lang/en.js'
 ];
 
 test('keeps the app version aligned in app-info.js, package.json and build.gradle', () => {

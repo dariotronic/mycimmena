@@ -5,6 +5,7 @@ import { APP_VERSION } from './app-info.js';
 import { backupFileName, buildBackup, describeBackup, parseBackup, saveBackupFile } from './backup.js';
 import { hydrateIcons } from './icons.js';
 import { showErrorToast, showToast } from './toasts.js';
+import { t, tn } from './i18n.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const REMINDER_DAYS = 30;
@@ -34,37 +35,37 @@ export function renderBackupBody({ data, pending = null, error = '', restoreOnly
 	if (pending) {
 		return `
 			<section class="backup-section" aria-labelledby="backup-restore-title">
-				<h3 id="backup-restore-title">Ripristina questo backup?</h3>
-				<p>${escapeHtml(pending.summary.name ? `Backup di ${pending.summary.name}: ` : '')}${escapeHtml(describeBackup(pending.summary, formatDate))}</p>
-				${pending.skipped ? `<p class="help-text">${pending.skipped} ${pending.skipped === 1 ? 'voce non valida verrà saltata' : 'voci non valide verranno saltate'}.</p>` : ''}
+				<h3 id="backup-restore-title">${t('Ripristina questo backup?')}</h3>
+				<p>${escapeHtml(pending.summary.name ? t('Backup di {name}: ', { name: pending.summary.name }) : '')}${escapeHtml(describeBackup(pending.summary, formatDate))}</p>
+				${pending.skipped ? `<p class="help-text">${tn(pending.skipped, '{count} voce non valida verrà saltata.', '{count} voci non valide verranno saltate.')}</p>` : ''}
 				<div class="backup-choices">
-					<button class="button" type="button" data-backup-restore="merge">Unisci</button>
-					<p class="help-text">Tiene i dati di questo telefono e aggiunge quelli del backup. Se una voce c'è in tutti e due, vince quella modificata più di recente.</p>
-					<button class="button secondary" type="button" data-backup-restore="replace">Sostituisci tutto</button>
-					<p class="help-text">Cancella i dati di questo telefono e mette quelli del backup.</p>
+					<button class="button" type="button" data-backup-restore="merge">${t('Unisci')}</button>
+					<p class="help-text">${t('Tiene i dati di questo telefono e aggiunge quelli del backup. Se una voce c’è in tutti e due, vince quella modificata più di recente.')}</p>
+					<button class="button secondary" type="button" data-backup-restore="replace">${t('Sostituisci tutto')}</button>
+					<p class="help-text">${t('Cancella i dati di questo telefono e mette quelli del backup.')}</p>
 				</div>
-				<button class="text-button" type="button" data-backup-cancel>Annulla</button>
+				<button class="text-button" type="button" data-backup-cancel>${t('Annulla')}</button>
 			</section>
 		`;
 	}
 	const restoreSection = `
 		<section class="backup-section" aria-labelledby="backup-import-title">
-			<h3 id="backup-import-title">Ripristina</h3>
-			<p>Da un file <code>mycimmena-backup-….json</code>, per esempio dopo aver cambiato telefono.</p>
-			<label class="button${restoreOnly ? '' : ' secondary'} file-button">Scegli il file di backup<input type="file" accept="application/json,.json,text/plain" data-backup-file></label>
+			<h3 id="backup-import-title">${t('Ripristina')}</h3>
+			<p>${t('Da un file <code>mycimmena-backup-….json</code>, per esempio dopo aver cambiato telefono.')}</p>
+			<label class="button${restoreOnly ? '' : ' secondary'} file-button">${t('Scegli il file di backup')}<input type="file" accept="application/json,.json,text/plain" data-backup-file></label>
 		</section>
 		${error ? `<p class="status-message error" role="alert">${escapeHtml(error)}</p>` : ''}
 	`;
 	if (restoreOnly) return restoreSection;
 	return `
 		<section class="backup-section" aria-labelledby="backup-export-title">
-			<h3 id="backup-export-title">Esporta</h3>
-			<p>Watchlist, diario, voti, serie, profilo e impostazioni in un file. Le locandine non ci sono: si riscaricano da sole.</p>
-			<p class="help-text">${last ? `Ultimo backup: ${escapeHtml(formatDate(today(new Date(last))))}.` : 'Non hai ancora fatto un backup.'}</p>
-			${hasKey ? '<p class="backup-warning">Il file contiene anche la tua chiave OMDb: tienilo per te.</p>' : ''}
+			<h3 id="backup-export-title">${t('Esporta')}</h3>
+			<p>${t('Watchlist, diario, voti, serie, profilo e impostazioni in un file. Le locandine non ci sono: si riscaricano da sole.')}</p>
+			<p class="help-text">${last ? t('Ultimo backup: {date}.', { date: escapeHtml(formatDate(today(new Date(last)))) }) : t('Non hai ancora fatto un backup.')}</p>
+			${hasKey ? `<p class="backup-warning">${t('Il file contiene anche la tua chiave OMDb: tienilo per te.')}</p>` : ''}
 			<div class="button-row">
-				<button class="button" type="button" data-backup-export="documents">${isNative() ? 'Salva in Documenti' : 'Scarica il file'}</button>
-				${isNative() ? '<button class="button secondary" type="button" data-backup-export="share">Condividi…</button>' : ''}
+				<button class="button" type="button" data-backup-export="documents">${isNative() ? t('Salva in Documenti') : t('Scarica il file')}</button>
+				${isNative() ? `<button class="button secondary" type="button" data-backup-export="share">${t('Condividi…')}</button>` : ''}
 			</div>
 		</section>
 		${restoreSection}
@@ -118,7 +119,7 @@ export function createBackupUi({ store, getData, getState, refresh, askConfirmat
 		error = '';
 		pending = null;
 		try {
-			if (file.size > 50 * 1024 * 1024) throw new Error('Il file è troppo grande per essere un backup di myCimmena.');
+			if (file.size > 50 * 1024 * 1024) throw new Error(t('Il file è troppo grande per essere un backup di myCimmena.'));
 			pending = parseBackup(await file.text());
 		} catch (problem) {
 			error = problem.message;
@@ -129,7 +130,7 @@ export function createBackupUi({ store, getData, getState, refresh, askConfirmat
 
 	async function restore(mode) {
 		if (!pending) return;
-		if (mode === 'replace' && !(await askConfirmation('I dati di questo telefono verranno sostituiti da quelli del backup. Continuare?'))) return;
+		if (mode === 'replace' && !(await askConfirmation(t('I dati di questo telefono verranno sostituiti da quelli del backup. Continuare?')))) return;
 		const text = describeBackup(pending.summary, formatDate);
 		try {
 			await store.restoreData(pending.data, { mode });

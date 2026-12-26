@@ -1,6 +1,7 @@
 // Estrazione del Randomizer: filtri, pesi, probabilità e scelta del film. Niente DOM, così si può testare da solo.
 import { contentType } from './domain.js';
 import { watchlistVotes } from './hype.js';
+import { locale } from './i18n.js';
 
 // Hypometro: votesMode 'min' usa minVotes (almeno quel livello), 'max' usa maxVotes (al massimo quel livello, per pescare
 // i titoli meno attesi; null = nessun tetto). Si usa uno dei due alla volta, l'altro resta neutro.
@@ -51,4 +52,4 @@ export function drawMovie(pool, weighted, random = Math.random) {
 }
 
 // "12%", "0,8%": un decimale solo sotto l'1%.
-export const formatChance = chance => `${new Intl.NumberFormat('it-IT', { maximumFractionDigits: chance > 0 && chance < 0.01 ? 1 : 0 }).format(chance * 100)}%`;
+export const formatChance = chance => `${new Intl.NumberFormat(locale(), { maximumFractionDigits: chance > 0 && chance < 0.01 ? 1 : 0 }).format(chance * 100)}%`;

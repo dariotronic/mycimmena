@@ -1,6 +1,7 @@
 // Editor delle recensioni (e, dalla Fase 1, delle note del diario): contatore dei caratteri, pulsante di salvataggio, formattazione e slider del voto.
 import { catState, formatSpipe } from './domain.js';
 import { showErrorToast } from './toasts.js';
+import { locale, t } from './i18n.js';
 
 export function reviewTextLength(editor) {
 	return Array.from((editor.innerText || editor.textContent || '').replace(/\r\n?/g, '\n')).length;
@@ -11,7 +12,7 @@ export function updateReviewCounter(form) {
 	const counter = form.querySelector('.review-character-count');
 	if (!editor || !counter) return;
 	const length = reviewTextLength(editor);
-	counter.textContent = `${length.toLocaleString('it-IT')} / 20.000 caratteri`;
+	counter.textContent = t('{count} / 20.000 caratteri', { count: length.toLocaleString(locale()) });
 	counter.classList.toggle('error', length > 20000);
 	updateReviewSaveButton(form);
 }
@@ -47,11 +48,11 @@ export function updateReviewRating(form) {
 			slider.setAttribute('aria-valuetext', formatSpipe(selected));
 		} else {
 			slider.removeAttribute('aria-valuenow');
-			slider.setAttribute('aria-valuetext', 'Nessun voto');
+			slider.setAttribute('aria-valuetext', t('Nessun voto'));
 		}
 	}
 	const output = fieldset.querySelector('.review-rating-output');
-	if (output) output.textContent = selected ? formatSpipe(selected) : 'Seleziona un punteggio da mezza spipa a dieci spipe';
+	if (output) output.textContent = selected ? formatSpipe(selected) : t('Seleziona un punteggio da mezza spipa a dieci spipe');
 }
 
 // Barra di formattazione: grassetto, corsivo, elenchi, citazione e link esterni (solo HTTP o HTTPS).
@@ -63,17 +64,17 @@ export function applyReviewFormat(format) {
 	if (command === 'createLink') {
 		const selection = window.getSelection();
 		const savedRange = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-		const value = window.prompt('Indirizzo del link esterno (https://…)');
+		const value = window.prompt(t('Indirizzo del link esterno (https://…)'));
 		if (!value) return;
 		let url;
 		try {
 			url = new URL(value.trim());
 		} catch {
-			showErrorToast('Inserisci un indirizzo web valido.');
+			showErrorToast(t('Inserisci un indirizzo web valido.'));
 			return;
 		}
 		if (!['http:', 'https:'].includes(url.protocol)) {
-			showErrorToast('Sono consentiti solo link HTTP o HTTPS.');
+			showErrorToast(t('Sono consentiti solo link HTTP o HTTPS.'));
 			return;
 		}
 		if (savedRange && selection) {

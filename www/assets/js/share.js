@@ -1,5 +1,6 @@
 import { canvasBlob } from './canvas-blob.js';
 import { POSTER_CARD_WIDTH, sizedPosterUrl } from './movie-info.js';
+import { t, tn } from './i18n.js';
 
 function loadSharePoster(movie) {
 	const sources = [];
@@ -176,7 +177,7 @@ function drawShareCard(context, palette, x, y, width, height, radius, border = f
 }
 
 async function createHomeShareImage(meeting, formatDate, meetingMovies) {
-	if (!meeting) throw new Error('Non c’è una serata in programma da condividere.');
+	if (!meeting) throw new Error(t('Non c’è una serata in programma da condividere.'));
 	await Promise.all([
 		document.fonts?.ready,
 		document.fonts?.load('700 96px "Bricolage Grotesque"'),
@@ -185,12 +186,12 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	]);
 	const palette = sharePalette();
 	const listedMovies = meetingMovies(meeting);
-	const movies = listedMovies.length ? listedMovies : [{ title: 'Film da definire', year: '', director: '' }];
+	const movies = listedMovies.length ? listedMovies : [{ title: t('Film da definire'), year: '', director: '' }];
 	const [posters, logo] = await Promise.all([Promise.all(movies.map(loadSharePoster)), loadShareLogo(palette.night)]);
 	const icons = { event: shareIconPaths('event') };
 	const canvas = document.createElement('canvas');
 	const context = canvas.getContext('2d');
-	if (!context) throw new Error('Il browser non supporta la creazione dell’immagine.');
+	if (!context) throw new Error(t('Il browser non supporta la creazione dell’immagine.'));
 
 	const width = 1080;
 	const margin = 72;
@@ -210,16 +211,16 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	const iconSpace = icons.event ? 52 : 0;
 	const columnWidth = contentWidth - 64 - iconSpace;
 	setShareFont(context, '600 32px Inter, sans-serif');
-	const dateLines = wrapShareText(context, formatDate(meeting.date) || 'Data da definire', columnWidth);
+	const dateLines = wrapShareText(context, formatDate(meeting.date) || t('Data da definire'), columnWidth);
 	const metaHeight = 56 + dateLines.length * 42;
 	const sectionTop = metaTop + metaHeight + 56;
 	const rowsTop = sectionTop + 48;
 	const rows = movies.map(movie => {
 		setShareFont(context, '700 54px "Bricolage Grotesque", sans-serif');
-		const titleText = `${movie.title || 'Film da definire'}${movie.year ? ` (${movie.year})` : ''}`;
+		const titleText = `${movie.title || t('Film da definire')}${movie.year ? ` (${movie.year})` : ''}`;
 		const titleLines = wrapShareText(context, titleText, textWidth);
 		setShareFont(context, '500 30px Inter, sans-serif');
-		const directorLines = wrapShareText(context, movie.director || 'Regista non indicato', textWidth);
+		const directorLines = wrapShareText(context, movie.director || t('Regista non indicato'), textWidth);
 		const textHeight = titleLines.length * 62 + 14 + directorLines.length * 40;
 		return { titleLines, directorLines, textHeight, height: Math.max(posterHeight + cardPadding * 2, textHeight + 56) };
 	});
@@ -243,7 +244,7 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	context.fillText('MYCIMMENA', margin + 48, eyebrowY);
 	context.fillStyle = palette.ink;
 	setShareFont(context, '700 88px "Bricolage Grotesque", sans-serif');
-	context.fillText('La prossima serata', margin - 4, titleTop);
+	context.fillText(t('La prossima serata'), margin - 4, titleTop);
 	context.fillStyle = palette.line;
 	context.fillRect(margin, dividerY, contentWidth, 2);
 
@@ -263,7 +264,7 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	// Elenco dei film: card con locandina, titolo e anno in Bricolage Grotesque, regista sotto.
 	context.fillStyle = palette.rust;
 	setShareFont(context, '700 20px Inter, sans-serif', 3);
-	context.fillText(`${movies.length === 1 ? 'IL FILM' : 'I FILM'} DELLA SERATA · ${movies.length}`, margin, sectionTop);
+	context.fillText(tn(movies.length, 'IL FILM DELLA SERATA · {count}', 'I FILM DELLA SERATA · {count}'), margin, sectionTop);
 	let rowTop = rowsTop;
 	rows.forEach((row, index) => {
 		drawShareCard(context, palette, margin, rowTop, contentWidth, row.height, 26);
@@ -292,7 +293,7 @@ async function createHomeShareImage(meeting, formatDate, meetingMovies) {
 	context.fillText(year, width - margin, footerY + 30);
 	context.textAlign = 'left';
 	const blob = canvasBlob(canvas);
-	if (!blob) throw new Error('Impossibile creare la locandina.');
+	if (!blob) throw new Error(t('Impossibile creare la locandina.'));
 	return blob;
 }
 
@@ -302,7 +303,7 @@ function blobToBase64(blob) {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
 		reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
-		reader.onerror = () => reject(reader.error || new Error('Non è stato possibile preparare l’immagine.'));
+		reader.onerror = () => reject(reader.error || new Error(t('Non è stato possibile preparare l’immagine.')));
 		reader.readAsDataURL(blob);
 	});
 }
@@ -317,7 +318,7 @@ export async function shareHome(meeting, formatDate, meetingMovies, { onReady = 
 		try {
 			blob = await createHomeShareImage(meeting, formatDate, meetingMovies);
 		} catch (error) {
-			throw new Error(error.message || 'Non è stato possibile preparare l’immagine da condividere.');
+			throw new Error(error.message || t('Non è stato possibile preparare l’immagine da condividere.'));
 		}
 		const fileName = 'prossima-serata.png';
 		// Nell'app Android: l'immagine va nella cache dell'app e si apre il menu Condividi di Android. La WebView non
@@ -327,7 +328,7 @@ export async function shareHome(meeting, formatDate, meetingMovies, { onReady = 
 			const { uri } = await plugins.Filesystem.writeFile({ path: fileName, data: await blobToBase64(blob), directory: 'CACHE' });
 			onReady();
 			try {
-				await plugins.Share.share({ title: 'La prossima serata', files: [uri], dialogTitle: 'Condividi la prossima serata' });
+				await plugins.Share.share({ title: t('La prossima serata'), files: [uri], dialogTitle: t('Condividi la prossima serata') });
 			} catch (error) {
 				if (/cancel/i.test(String(error?.message || error))) return 'cancelled';
 				throw error;
@@ -339,7 +340,7 @@ export async function shareHome(meeting, formatDate, meetingMovies, { onReady = 
 		if (file && navigator.canShare && navigator.share) {
 			try {
 				if (navigator.canShare({ files: [file] })) {
-					await navigator.share({ title: 'La prossima serata', files: [file] });
+					await navigator.share({ title: t('La prossima serata'), files: [file] });
 					return 'shared';
 				}
 			} catch (error) {

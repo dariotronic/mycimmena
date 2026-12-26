@@ -1,4 +1,5 @@
 import { showErrorToast, showToast } from './toasts.js';
+import { t } from './i18n.js';
 
 // Rimozioni annullabili: l'effetto si vede subito, il salvataggio parte dopo UNDO_DELAY_MS se nessuno preme "Annulla".
 // Così annullare non costa un secondo salvataggio e non serve una conferma. Se la pagina si chiude prima,
@@ -16,7 +17,7 @@ export function createUndo({ render }) {
 		action.timer = window.setTimeout(() => flushUndoable(), UNDO_DELAY_MS);
 		pendingUndoable = action;
 		showToast(toastKey, {}, {
-			label: 'Annulla',
+			label: t('Annulla'),
 			duration: UNDO_DELAY_MS,
 			onClick: () => {
 				if (pendingUndoable !== action) return;

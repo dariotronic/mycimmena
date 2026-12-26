@@ -2,6 +2,7 @@
 // una volta, si tiene in IndexedDB come Blob (store.js, store "posters") e si mostra con un URL blob:.
 // Il server delle immagini di IMDb risponde con CORS aperto, quindi basta un fetch.
 import { sizedPosterUrl, POSTER_CARD_WIDTH } from './movie-info.js';
+import { t } from './i18n.js';
 
 const objectUrls = new Map();
 
@@ -27,7 +28,7 @@ export function createPosters({ store, fetchImpl = globalThis.fetch, onSaved = (
 		const response = await fetchImpl(url);
 		if (!response.ok) throw new Error(`HTTP ${response.status}`);
 		const blob = await response.blob();
-		if (!blob.type.startsWith('image/')) throw new Error('Non è un’immagine');
+		if (!blob.type.startsWith('image/')) throw new Error(t('Non è un’immagine'));
 		await store.savePoster(movie.id, blob);
 		objectUrls.set(movie.id, URL.createObjectURL(blob));
 		return true;

@@ -19,6 +19,7 @@
 import { sanitizeNotes } from './sanitize.js';
 import { escapeHtml as escapeText, formatDate as italianDate, today as localToday } from './domain.js';
 import { formatEpisodes, normalizeEpisodes, SERIES_STATUSES } from './series.js';
+import { t } from './i18n.js';
 
 export const DB_NAME = 'mycimmena';
 export const SCHEMA_VERSION = 2;
@@ -52,7 +53,7 @@ const request = req => new Promise((resolve, reject) => {
 const done = tx => new Promise((resolve, reject) => {
 	tx.oncomplete = () => resolve();
 	tx.onerror = () => reject(tx.error);
-	tx.onabort = () => reject(tx.error || new Error('Salvataggio annullato.'));
+	tx.onabort = () => reject(tx.error || new Error(t('Salvataggio annullato.')));
 });
 
 export const newId = () => (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
@@ -69,9 +70,9 @@ const shortText = value => String(value || '').trim().slice(0, 300);
 
 // Dati di un titolo da salvare nel catalogo, presi da un risultato di ricerca o da un import: solo i campi noti.
 export function normalizeMovie(movie) {
-	if (!IMDB_ID.test(String(movie?.id || ''))) throw new Error('Titolo senza un ID IMDb valido.');
+	if (!IMDB_ID.test(String(movie?.id || ''))) throw new Error(t('Titolo senza un ID IMDb valido.'));
 	const title = String(movie.title || '').trim();
-	if (!title) throw new Error('Titolo senza nome.');
+	if (!title) throw new Error(t('Titolo senza nome.'));
 	const year = String(movie.year ?? '').trim();
 	return {
 		id: movie.id,
@@ -131,7 +132,7 @@ const validHype = value => (value === null || value === undefined ? null
 const cleanText = (value, max) => String(value ?? '').trim().slice(0, max) || null;
 const SCOPES = ['episodes', 'season', 'series'];
 // Etichetta di una nota spostata nella nota della serie (simplifySeries).
-const noteLabel = (viewing, seasons) => (viewing.scope === 'episodes' ? formatEpisodes(viewing.episodes, seasons) || 'Episodi' : viewing.scope === 'season' ? `Stagione ${viewing.season}` : 'La serie');
+const noteLabel = (viewing, seasons) => (viewing.scope === 'episodes' ? formatEpisodes(viewing.episodes, seasons) || t('Episodi') : viewing.scope === 'season' ? t('Stagione {season}', { season: viewing.season }) : t('La serie'));
 // Un titolo del catalogo è una serie: dal tipo della ricerca o da quello di OMDb (come viewMovie in app-data.js).
 const isSeriesMovie = movie => (movie?.type || movie?.details?.type) === 'series';
 const positiveInt = value => (Number.isInteger(Number(value)) && Number(value) >= 1 ? Number(value) : null);
@@ -142,12 +143,12 @@ const positiveInt = value => (Number.isInteger(Number(value)) && Number(value) >
 export function normalizeViewing(input, existing = null) {
 	const date = input.date ? String(input.date) : null;
 	const scope = SCOPES.includes(input.scope) ? input.scope : (existing?.scope || null);
-	if (date === null ? scope === 'episodes' : !DATE.test(date)) throw new Error('Indica la data della visione.');
-	if (!IMDB_ID.test(String(input.movieId || existing?.movieId || ''))) throw new Error('Visione senza un titolo valido.');
+	if (date === null ? scope === 'episodes' : !DATE.test(date)) throw new Error(t('Indica la data della visione.'));
+	if (!IMDB_ID.test(String(input.movieId || existing?.movieId || ''))) throw new Error(t('Visione senza un titolo valido.'));
 	const rating = validRating(input.rating);
-	if (rating === undefined) throw new Error('Il voto va da mezza spipa a dieci spipe, a passi di mezza.');
+	if (rating === undefined) throw new Error(t('Il voto va da mezza spipa a dieci spipe, a passi di mezza.'));
 	const notes = sanitizeNotes(String(input.notes || ''));
-	if (notes.text.length > 20000) throw new Error('Le note superano il limite di 20.000 caratteri.');
+	if (notes.text.length > 20000) throw new Error(t('Le note superano il limite di 20.000 caratteri.'));
 	const stamp = nowIso();
 	return {
 		id: existing?.id || input.id || newId(),
@@ -197,7 +198,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	let dbPromise = null;
 
 	function open() {
-		if (!indexedDB) return Promise.reject(new Error('Questo dispositivo non permette di salvare i dati (IndexedDB non disponibile).'));
+		if (!indexedDB) return Promise.reject(new Error(t('Questo dispositivo non permette di salvare i dati (IndexedDB non disponibile).')));
 		dbPromise ||= new Promise((resolve, reject) => {
 			const req = indexedDB.open(name, SCHEMA_VERSION);
 			req.onupgradeneeded = event => {
@@ -211,7 +212,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 				resolve(db);
 			};
 			req.onerror = () => reject(req.error);
-			req.onblocked = () => reject(new Error('Chiudi le altre schede di myCimmena e riprova.'));
+			req.onblocked = () => reject(new Error(t('Chiudi le altre schede di myCimmena e riprova.')));
 		});
 		return dbPromise;
 	}
@@ -326,7 +327,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	async function saveSeasons(movieId, seasons) {
 		return transaction('movies', 'readwrite', async ({ movies }) => {
 			const movie = await request(movies.get(movieId));
-			if (!movie) throw new Error('Titolo sconosciuto.');
+			if (!movie) throw new Error(t('Titolo sconosciuto.'));
 			await request(movies.put({ ...movie, seasons }));
 			return seasons;
 		});
@@ -393,7 +394,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 			const record = await currentSeries(series, viewing.movieId) || { movieId: viewing.movieId, status: null, startedAt: null, notes: '' };
 			const current = String(record.notes || '');
 			if (!current.includes(note.html)) {
-				const added = `<p><strong>${escapeText(noteLabel(viewing, seasons) || 'La serie')}</strong> · ${escapeText(italianDate(viewing.date))}</p>${note.html}`;
+				const added = `<p><strong>${escapeText(noteLabel(viewing, seasons) || t('La serie'))}</strong> · ${escapeText(italianDate(viewing.date))}</p>${note.html}`;
 				await request(series.put({ ...record, notes: sanitizeNotes(current + added).html, updatedAt: nowIso() }));
 			}
 		}
@@ -403,11 +404,11 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	// Segna episodi visti in una data: ognuno diventa una visione a sé nel diario (con la sua data; voto e note
 	// sono della stagione e della serie). Gli episodi già segnati si saltano.
 	async function markEpisodes(movieId, episodes, { date }) {
-		if (!DATE.test(String(date || ''))) throw new Error('Data non valida.');
+		if (!DATE.test(String(date || ''))) throw new Error(t('Data non valida.'));
 		const list = normalizeEpisodes(episodes);
-		if (!list.length) throw new Error('Nessun episodio da segnare.');
+		if (!list.length) throw new Error(t('Nessun episodio da segnare.'));
 		return transaction(['movies', 'viewings', 'series', 'watchlist'], 'readwrite', async ({ movies, viewings, series, watchlist }) => {
-			if (!(await request(movies.get(movieId)))) throw new Error('Titolo sconosciuto.');
+			if (!(await request(movies.get(movieId)))) throw new Error(t('Titolo sconosciuto.'));
 			const created = await addEpisodeViewings({ viewings }, movieId, list, { date });
 			const record = await startWatching({ movies, series, watchlist }, movieId);
 			return { viewings: created, series: record };
@@ -420,9 +421,9 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 		const list = normalizeEpisodes(episodes);
 		return transaction(['movies', 'viewings', 'series', 'watchlist'], 'readwrite', async ({ movies, viewings, series, watchlist }) => {
 			const viewing = await request(viewings.get(viewingId));
-			if (!viewing) throw new Error('Questa visione non esiste più.');
+			if (!viewing) throw new Error(t('Questa visione non esiste più.'));
 			const movie = await request(movies.get(viewing.movieId));
-			if (!movie) throw new Error('Titolo sconosciuto.');
+			if (!movie) throw new Error(t('Titolo sconosciuto.'));
 			const created = list.length
 				? await addEpisodeViewings({ viewings }, viewing.movieId, list, { date: viewing.date })
 				: [];
@@ -452,7 +453,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	// Un giorno di episodi di una serie (il diario li mostra insieme): la data vale per tutti.
 	async function updateEpisodeDay(movieId, date, input) {
 		const nextDate = String(input.date || '');
-		if (!DATE.test(nextDate)) throw new Error('Indica la data della visione.');
+		if (!DATE.test(nextDate)) throw new Error(t('Indica la data della visione.'));
 		return transaction('viewings', 'readwrite', async ({ viewings }) => {
 			let changed = 0;
 			for (const viewing of await episodeSessions(viewings, movieId)) {
@@ -467,13 +468,13 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	// Voto a una stagione (scope 'season', con season) o a tutta la serie (scope 'series'): uno solo per ciascuna, nel
 	// diario come voto (non come visione). rating null lo toglie.
 	async function setSeriesVote(movieId, { scope, season = null, rating }) {
-		if (!['season', 'series'].includes(scope)) throw new Error('Voto della serie non valido.');
+		if (!['season', 'series'].includes(scope)) throw new Error(t('Voto della serie non valido.'));
 		const value = validRating(rating);
-		if (value === undefined) throw new Error('Il voto va da mezza spipa a dieci spipe, a passi di mezza.');
+		if (value === undefined) throw new Error(t('Il voto va da mezza spipa a dieci spipe, a passi di mezza.'));
 		const n = scope === 'season' ? positiveInt(season) : null;
-		if (scope === 'season' && !n) throw new Error('Stagione non valida.');
+		if (scope === 'season' && !n) throw new Error(t('Stagione non valida.'));
 		return transaction(['movies', 'viewings'], 'readwrite', async ({ movies, viewings }) => {
-			if (!(await request(movies.get(movieId)))) throw new Error('Titolo sconosciuto.');
+			if (!(await request(movies.get(movieId)))) throw new Error(t('Titolo sconosciuto.'));
 			const votes = (await request(viewings.index('movieId').getAll(movieId)))
 				.filter(viewing => viewing.scope === scope && (scope === 'series' || viewing.season === n))
 				.sort((first, second) => String(second.date || '').localeCompare(String(first.date || '')) || String(second.updatedAt || '').localeCompare(String(first.updatedAt || '')));
@@ -494,9 +495,9 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	// Nota generale sulla serie (HTML filtrato come le note del diario), nella scheda della serie. '' la toglie.
 	async function setSeriesNote(movieId, html) {
 		const notes = sanitizeNotes(String(html || ''));
-		if (notes.text.length > 20000) throw new Error('La nota supera il limite di 20.000 caratteri.');
+		if (notes.text.length > 20000) throw new Error(t('La nota supera il limite di 20.000 caratteri.'));
 		return transaction(['movies', 'series'], 'readwrite', async ({ movies, series }) => {
-			if (!(await request(movies.get(movieId)))) throw new Error('Titolo sconosciuto.');
+			if (!(await request(movies.get(movieId)))) throw new Error(t('Titolo sconosciuto.'));
 			const stamp = new Date().toISOString();
 			const record = { ...(await currentSeries(series, movieId) || { movieId, status: null, startedAt: null }), notes: notes.text.trim() ? notes.html : '', updatedAt: stamp };
 			await request(series.put(record));
@@ -505,7 +506,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	}
 
 	async function setSeriesStatus(movieId, status) {
-		if (!(status in SERIES_STATUSES)) throw new Error('Stato della serie non valido.');
+		if (!(status in SERIES_STATUSES)) throw new Error(t('Stato della serie non valido.'));
 		return transaction('series', 'readwrite', async ({ series }) => {
 			const stamp = new Date().toISOString();
 			const record = { ...(await currentSeries(series, movieId) || { movieId, startedAt: stamp }), status, updatedAt: stamp };
@@ -618,10 +619,10 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 
 	async function setHype(movieId, hype) {
 		const value = validHype(hype);
-		if (value === undefined) throw new Error('L’Hypometro va da 0 a 5.');
+		if (value === undefined) throw new Error(t('L’Hypometro va da 0 a 5.'));
 		return transaction('watchlist', 'readwrite', async ({ watchlist }) => {
 			const entry = await request(watchlist.get(movieId));
-			if (!entry) throw new Error('Il titolo non è più nella watchlist.');
+			if (!entry) throw new Error(t('Il titolo non è più nella watchlist.'));
 			await request(watchlist.put({ ...entry, hype: value, updatedAt: nowIso() }));
 			return value;
 		});
@@ -629,11 +630,11 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 
 	// Serata in programma: data facoltativa, titoli in ordine presi dalla watchlist o tra le serie in corso.
 	async function savePlanned({ date = null, movieIds = [] }) {
-		if (date !== null && !DATE.test(String(date))) throw new Error('Data della serata non valida.');
+		if (date !== null && !DATE.test(String(date))) throw new Error(t('Data della serata non valida.'));
 		const ids = [...new Set(movieIds)].filter(id => IMDB_ID.test(id));
 		return transaction(['watchlist', 'series', 'kv'], 'readwrite', async ({ watchlist, series, kv }) => {
 			for (const id of ids) {
-				if (!(await request(watchlist.get(id))) && !isOngoing(await currentSeries(series, id))) throw new Error('Un titolo della serata non è più nella watchlist.');
+				if (!(await request(watchlist.get(id))) && !isOngoing(await currentSeries(series, id))) throw new Error(t('Un titolo della serata non è più nella watchlist.'));
 			}
 			const planned = { date: date || null, movieIds: ids, updatedAt: nowIso() };
 			await putKv(kv, 'planned', planned);
@@ -656,7 +657,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	async function completePlanned(fallbackDate, { episodes = {} } = {}) {
 		return transaction(['movies', 'watchlist', 'viewings', 'series', 'kv'], 'readwrite', async ({ movies, watchlist, viewings, series, kv }) => {
 			const planned = await getKv(kv, 'planned');
-			if (!planned) throw new Error('Non c’è una serata in programma.');
+			if (!planned) throw new Error(t('Non c’è una serata in programma.'));
 			const date = plannedDate(planned, fallbackDate);
 			const created = [];
 			const seriesDone = [];
@@ -687,7 +688,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	async function addViewing(input, { removeFromWatchlist: remove = false } = {}) {
 		const viewing = normalizeViewing(input);
 		await transaction(['movies', 'viewings', 'watchlist', 'kv', 'series'], 'readwrite', async ({ movies, viewings, watchlist, kv, series }) => {
-			if (!(await request(movies.get(viewing.movieId)))) throw new Error('Titolo sconosciuto: aggiungilo prima dalla ricerca.');
+			if (!(await request(movies.get(viewing.movieId)))) throw new Error(t('Titolo sconosciuto: aggiungilo prima dalla ricerca.'));
 			await request(viewings.put(viewing));
 			if (viewing.scope === 'episodes') return void await startWatching({ movies, series, watchlist }, viewing.movieId);
 			await keepHype({ movies, watchlist }, viewing.movieId);
@@ -702,7 +703,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	async function updateViewing(id, input) {
 		return transaction('viewings', 'readwrite', async ({ viewings }) => {
 			const existing = await request(viewings.get(id));
-			if (!existing) throw new Error('Questa visione non esiste più.');
+			if (!existing) throw new Error(t('Questa visione non esiste più.'));
 			const merged = { ...existing, ...input };
 			delete merged.ratingFrom;
 			const viewing = normalizeViewing(merged, existing);
@@ -779,7 +780,7 @@ export function createStore({ indexedDB = globalThis.indexedDB, name = DB_NAME }
 	}
 
 	async function restoreBackup(data, { mode = 'merge' } = {}) {
-		if (!['merge', 'replace'].includes(mode)) throw new Error('Modo di ripristino sconosciuto.');
+		if (!['merge', 'replace'].includes(mode)) throw new Error(t('Modo di ripristino sconosciuto.'));
 		const hasValidKey = settings => Boolean(settings?.omdbKey) && settings.omdbKeyStatus === 'valid';
 		return transaction(['movies', 'watchlist', 'viewings', 'series', 'kv'], 'readwrite', async ({ movies, watchlist, viewings, series, kv }) => {
 			const keyBefore = await getKv(kv, 'settings');

@@ -3,6 +3,7 @@
 import { detailModeOf } from './details.js';
 import { episodeDays, episodeDetails, episodeTitle, formatEpisodes, nextEpisode, progress, watchedEpisodes } from './series.js';
 import { listText } from './watchlist-import.js';
+import { t } from './i18n.js';
 
 // Un titolo del catalogo nel formato delle viste: `poster` è l'URL di IMDb, `poster_local` la copia sul telefono.
 // I dettagli (regista, trama…) arrivano da OMDb in modalità completa; in light ci sono gli attori principali di IMDb.
@@ -90,10 +91,10 @@ export function viewingLabel(viewing, seasons = null) {
 	if (viewing.scope === 'episodes') {
 		// Un episodio solo (dalla 0.6 è sempre così): anche il titolo, se si conosce.
 		const title = viewing.episodes?.length === 1 ? episodeTitle(seasons, viewing.episodes[0]) : '';
-		return `${formatEpisodes(viewing.episodes, seasons) || 'Episodi'}${title ? ` «${title}»` : ''}`;
+		return `${formatEpisodes(viewing.episodes, seasons) || t('Episodi')}${title ? ` «${title}»` : ''}`;
 	}
-	if (viewing.scope === 'season') return `Stagione ${viewing.season}`;
-	if (viewing.scope === 'series') return 'Voto alla serie';
+	if (viewing.scope === 'season') return t('Stagione {season}', { season: viewing.season });
+	if (viewing.scope === 'series') return t('Voto alla serie');
 	return '';
 }
 
@@ -118,7 +119,7 @@ export function buildAppData(state, { posterUrlFor = () => '' } = {}) {
 			const movie = movieFor(viewing.movieId);
 			if (!movie) return null;
 			// Una serie vista "come un film" (le serate fino alla 1.1): il diario chiede quali episodi erano.
-			if (!viewing.scope && movie.type === 'series') return { ...viewing, movie, label: 'Episodi da indicare', needsEpisodes: true };
+			if (!viewing.scope && movie.type === 'series') return { ...viewing, movie, label: t('Episodi da indicare'), needsEpisodes: true };
 			return { ...viewing, movie, label: viewingLabel(viewing, movie.seasons) };
 		})
 		.filter(Boolean)

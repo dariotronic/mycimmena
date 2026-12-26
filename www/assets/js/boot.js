@@ -36,6 +36,22 @@
 	document.documentElement.dataset.webviewTooOld = 'true';
 	document.addEventListener('DOMContentLoaded', function () {
 		var notice = document.getElementById('webview-too-old');
-		if (notice) notice.hidden = false;
+		if (!notice) return;
+		// In inglese se è la lingua scelta (i18n.js) o, senza scelta, se il telefono non è in italiano.
+		var language = null;
+		try {
+			language = localStorage.getItem('mycimmena-language');
+		} catch (error) {
+			language = null;
+		}
+		if (language !== 'it' && language !== 'en') language = /^it/i.test(navigator.language || 'it') ? 'it' : 'en';
+		if (language === 'en') {
+			var texts = notice.querySelectorAll('h1, p');
+			document.documentElement.lang = 'en';
+			texts[0].textContent = 'An update is needed';
+			texts[1].innerHTML = 'myCimmena needs a newer version of <strong>Android System WebView</strong>, the part of Android that shows web pages inside apps.';
+			texts[2].textContent = 'Update it from the Play Store (search for "Android System WebView", or update Chrome) and reopen the app.';
+		}
+		notice.hidden = false;
 	});
 }());

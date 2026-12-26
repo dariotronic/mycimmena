@@ -9,6 +9,7 @@ import { escapeHtml } from './domain.js';
 import { openExternal } from './key-setup.js';
 import { showToast } from './toasts.js';
 import { createUpdateChecker, describeResult, HOUR_MS, isNewer, isSnoozed } from './updates.js';
+import { t } from './i18n.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -35,12 +36,12 @@ export function createUpdates({ store, getData, refresh, canShowDialog = () => t
 	}
 
 	function showDialog(latest) {
-		document.getElementById('update-dialog-title').textContent = `È disponibile myCimmena ${latest.version}`;
+		document.getElementById('update-dialog-title').textContent = t('È disponibile myCimmena {version}', { version: latest.version });
 		const notes = document.getElementById('update-dialog-notes');
-		notes.textContent = latest.notes || 'Nessuna nota per questa versione.';
-		document.getElementById('update-dialog-current').textContent = `Hai la versione ${APP_VERSION}.`;
+		notes.textContent = latest.notes || t('Nessuna nota per questa versione.');
+		document.getElementById('update-dialog-current').textContent = t('Hai la versione {version}.', { version: APP_VERSION });
 		setStatus('');
-		installButton.textContent = 'Aggiorna';
+		installButton.textContent = t('Aggiorna');
 		delete installButton.dataset.mode;
 		if (!dialog.open) dialog.showModal();
 	}
@@ -77,23 +78,23 @@ export function createUpdates({ store, getData, refresh, canShowDialog = () => t
 		try {
 			if (!(await plugin.canInstall()).allowed) {
 				waitingPermission = true;
-				setStatus('Android chiede di consentire a myCimmena di installare gli aggiornamenti: nella pagina che si apre attiva l’interruttore, poi torna qui.');
-				installButton.textContent = 'Apri le impostazioni';
+				setStatus(t('Android chiede di consentire a myCimmena di installare gli aggiornamenti: nella pagina che si apre attiva l’interruttore, poi torna qui.'));
+				installButton.textContent = t('Apri le impostazioni');
 				installButton.dataset.mode = 'settings';
 				await plugin.openInstallSettings();
 				return;
 			}
-			setStatus('Download in corso…', { progress: 0 });
+			setStatus(t('Download in corso…'), { progress: 0 });
 			listener = await plugin.addListener('progress', ({ done, total }) => {
 				const share = total > 0 ? done / total : 0;
-				setStatus(`Download in corso… ${Math.round(share * 100)}%`, { progress: share });
+				setStatus(t('Download in corso… {percent}%', { percent: Math.round(share * 100) }), { progress: share });
 			});
 			const { path } = await plugin.download({ url: latest.apkUrl, version: latest.version, sha256: latest.sha256 || '' });
-			setStatus('Download completato: conferma l’installazione nella finestra di Android.', { progress: 1 });
+			setStatus(t('Download completato: conferma l’installazione nella finestra di Android.'), { progress: 1 });
 			await plugin.install({ path });
 		} catch (error) {
-			setStatus(`${error?.message || 'Aggiornamento non riuscito.'} Puoi riprovare, o scaricarlo dal browser.`, { error: true });
-			installButton.textContent = 'Scarica dal browser';
+			setStatus(`${error?.message || t('Aggiornamento non riuscito.')} ${t('Puoi riprovare, o scaricarlo dal browser.')}`, { error: true });
+			installButton.textContent = t('Scarica dal browser');
 			installButton.dataset.mode = 'browser';
 		} finally {
 			listener?.remove?.();
@@ -108,7 +109,7 @@ export function createUpdates({ store, getData, refresh, canShowDialog = () => t
 		const plugin = updater();
 		if (plugin && (await plugin.canInstall()).allowed) {
 			waitingPermission = false;
-			installButton.textContent = 'Aggiorna';
+			installButton.textContent = t('Aggiorna');
 			delete installButton.dataset.mode;
 			install();
 		}
@@ -171,13 +172,13 @@ export function createUpdates({ store, getData, refresh, canShowDialog = () => t
 	function renderVersionRow() {
 		const latest = available();
 		return `
-			<section class="settings-block settings-version" aria-label="Versione">
-				<p class="settings-version-name"><strong>myCimmena</strong> <span>versione ${escapeHtml(APP_VERSION)}</span></p>
-				${latest ? `<p class="update-available">Aggiornamento disponibile: ${escapeHtml(latest.version)}</p>` : ''}
+			<section class="settings-block settings-version" aria-label="${t('Versione')}">
+				<p class="settings-version-name"><strong>myCimmena</strong> <span>${t('versione {version}', { version: escapeHtml(APP_VERSION) })}</span></p>
+				${latest ? `<p class="update-available">${t('Aggiornamento disponibile: {version}', { version: escapeHtml(latest.version) })}</p>` : ''}
 				<p class="help-text" data-update-status aria-live="polite">${escapeHtml(lastMessage)}</p>
 				<div class="button-row">
-					${latest ? '<button class="button" type="button" data-update-open>Aggiorna</button>' : ''}
-					<button class="button secondary" type="button" data-update-check>Controlla aggiornamenti</button>
+					${latest ? `<button class="button" type="button" data-update-open>${t('Aggiorna')}</button>` : ''}
+					<button class="button secondary" type="button" data-update-check>${t('Controlla aggiornamenti')}</button>
 				</div>
 			</section>
 		`;

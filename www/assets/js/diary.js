@@ -10,6 +10,7 @@ import { morphDialog } from './modals.js';
 import { clearDraft, flushDrafts, getDraft, inheritForm, queueDraft, rememberForm } from './review-drafts.js';
 import { showErrorToast, showToast } from './toasts.js';
 import { applyReviewFormat, handleRatingKeydown, handleRatingPointerDown, handleReviewInput, reviewTextLength, updateReviewCounter, updateReviewRating } from './review-editor.js';
+import { t } from './i18n.js';
 
 // Gli episodi delle serie non hanno un modulo loro: un giorno di episodi si apre con openEpisodeDay (la data).
 // resolveEpisodes(viewingId): "Quali episodi?" su una serie vista "come un film" (script.js, episode-picker.js).
@@ -70,7 +71,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 		const wasReading = dialog.open;
 		const draw = () => {
 			dialog.classList.remove('reading');
-			dialogTitle.textContent = viewing ? 'Modifica la visione' : 'Segna come visto';
+			dialogTitle.textContent = viewing ? t('Modifica la visione') : t('Segna come visto');
 			return drawForm(draft => viewRenderer.renderViewingForm({ movie, viewing, inWatchlist, draft }));
 		};
 		redrawForm = draw;
@@ -86,7 +87,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 		const movie = findMovie(movieId);
 		const viewings = (getData().viewings || []).filter(item => item.movieId === movieId && item.scope === 'episodes' && item.date === date);
 		if (!movie || !viewings.length) return;
-		dialogTitle.textContent = 'Il giorno';
+		dialogTitle.textContent = t('Il giorno');
 		dialog.classList.remove('reading');
 		redrawForm = () => drawForm(draft => viewRenderer.renderEpisodeDayForm({ movie, date, viewings, draft }));
 		redrawForm();
@@ -100,7 +101,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 		const viewing = findViewing(viewingId);
 		if (!viewing) return;
 		redrawForm = null;
-		dialogTitle.textContent = 'La visione';
+		dialogTitle.textContent = t('La visione');
 		dialog.classList.add('reading');
 		dialogBody.innerHTML = viewRenderer.renderViewingSummary(viewing);
 		hydrateIcons(dialogBody);
@@ -152,7 +153,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 
 	async function deleteEpisodeDay(target) {
 		const viewings = (getData().viewings || []).filter(item => item.movieId === target.dataset.movieId && item.scope === 'episodes' && item.date === target.dataset.date);
-		if (!(await askConfirmation('Gli episodi di questo giorno escono dal diario e tornano da vedere.', { title: 'Togliere gli episodi?', submitText: 'Togli', danger: true }))) return;
+		if (!(await askConfirmation(t('Gli episodi di questo giorno escono dal diario e tornano da vedere.'), { title: t('Togliere gli episodi?'), submitText: t('Togli'), danger: true }))) return;
 		try {
 			for (const viewing of viewings) await store.deleteViewing(viewing.id);
 			if (getData().seriesOf(target.dataset.movieId)?.status === 'finished') await store.setSeriesStatus(target.dataset.movieId, 'watching');
@@ -169,7 +170,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 		const data = new FormData(target);
 		const editor = target.querySelector('[data-review-editor]');
 		if (reviewTextLength(editor) > 20000) {
-			showErrorToast('Le note superano il limite di 20.000 caratteri.');
+			showErrorToast(t('Le note superano il limite di 20.000 caratteri.'));
 			return;
 		}
 		const input = {
@@ -199,8 +200,8 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 	}
 
 	async function deleteViewing(target) {
-		const question = target.querySelector('.viewing-delete')?.dataset.confirm || 'Eliminare questa visione dal diario?';
-		if (!(await askConfirmation(question, { title: 'Eliminare la visione?', submitText: 'Elimina', danger: true }))) return;
+		const question = target.querySelector('.viewing-delete')?.dataset.confirm || t('Eliminare questa visione dal diario?');
+		if (!(await askConfirmation(question, { title: t('Eliminare la visione?'), submitText: t('Elimina'), danger: true }))) return;
 		try {
 			await store.deleteViewing(target.dataset.viewingId);
 			clearDraft(target.dataset.draftKey);
@@ -403,7 +404,7 @@ export function createDiary({ app, store, getData, viewRenderer, askConfirmation
 			const output = document.getElementById('diary-rating-value');
 			const label = diaryVotedLabel(filters);
 			if (output) output.value = label;
-			output?.parentElement.classList.toggle('is-set', label !== 'Tutti');
+			output?.parentElement.classList.toggle('is-set', label !== t('Tutti'));
 			showFilterState();
 		});
 		panel.addEventListener('close', () => {
