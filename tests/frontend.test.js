@@ -6,6 +6,7 @@ import { contentType, escapeHtml, formatSpipe, meetingMovies, movieName, today }
 import { icon, iconMap, setIcon } from '../www/assets/js/icons.js';
 import { TOASTS, toastMessage } from '../www/assets/js/toasts.js';
 import { blurPixels, saturatePixels } from '../www/assets/js/share.js';
+import { rowMenuPosition } from '../www/assets/js/watchlist.js';
 import { createViews } from '../www/assets/js/views.js';
 
 // script.js avvia l'app; questi moduli contengono le funzionalità che un tempo stavano tutte in script.js.
@@ -848,3 +849,17 @@ test('uses static local posters for cards, resized IMDb images otherwise, and a 
 	assert.match(dialogs, /createLightboxZoom\(posterLightboxImage, posterLightbox\)[\s\S]*lightboxZoom\.reset\(\)/);
 });
 
+// Il menu ⋮ si allinea al bordo destro dei tre puntini: nella card più a sinistra della vista a tre colonne del telefono
+// usciva dallo schermo a sinistra.
+test('keeps the watchlist ⋮ menu on screen, also from the leftmost of three cards', () => {
+	const menu = { width: 230, height: 150 };
+	const phone = { width: 390, height: 844 };
+	// I puntini della prima card finiscono a 130 px: allineato a loro il menu partirebbe a −100.
+	assert.deepEqual(rowMenuPosition({ top: 300, bottom: 336, right: 130 }, menu, phone), { top: 342, left: 8 });
+	assert.deepEqual(rowMenuPosition({ top: 300, bottom: 336, right: 374 }, menu, phone), { top: 342, left: 144 }, 'a destra resta allineato ai puntini');
+	assert.equal(rowMenuPosition({ top: 300, bottom: 336, right: 395 }, menu, phone).left, 152, 'e non esce nemmeno a destra');
+	assert.deepEqual(rowMenuPosition({ top: 700, bottom: 736, right: 374 }, menu, phone), { top: 544, left: 144 }, 'in fondo si apre sopra');
+	const source = readFileSync(new URL('../www/assets/js/watchlist.js', import.meta.url), 'utf8');
+	assert.match(source, /rowMenu\.style\.left = `\$\{left\}px`;/);
+	assert.doesNotMatch(source, /rowMenu\.style\.right/);
+});

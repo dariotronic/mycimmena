@@ -10,6 +10,17 @@ import { t } from './i18n.js';
 const WATCHLIST_VIEW_KEY = 'mycimmena-watchlist-view';
 const WATCHLIST_MOBILE_CARDS_PER_ROW_KEY = 'mycimmena-watchlist-mobile-cards-per-row';
 
+// Dove aprire il menu ⋮ (position: fixed). Sotto i tre puntini, o sopra se sotto non c'è posto (gli 80 px lasciano
+// libera la barra in basso). In orizzontale finisce al bordo destro dei puntini, ma resta nello schermo con 8 px di
+// margine: nella card più a sinistra della vista a tre colonne il menu, più largo della card, usciva a sinistra.
+export function rowMenuPosition(box, menu, viewport) {
+	const below = box.bottom + 6 + menu.height < viewport.height - 80;
+	return {
+		top: below ? box.bottom + 6 : Math.max(8, box.top - 6 - menu.height),
+		left: Math.max(8, Math.min(box.right - menu.width, viewport.width - 8 - menu.width))
+	};
+}
+
 // `commitRemoval` salva la rimozione di un titolo (store.js), quando non è più annullabile. `openViewing` apre il diario
 // per segnare un titolo come visto; `openInfo` la sua scheda.
 export function createWatchlist({ getData, viewRenderer, scheduleMovie, clearSelectedMovie, runUndoable, refreshSearchResults, commitRemoval, openViewing = () => {}, openInfo = () => {} }) {
@@ -197,11 +208,13 @@ export function createWatchlist({ getData, viewRenderer, scheduleMovie, clearSel
 		document.body.append(rowMenu);
 		rowMenuToggle = toggle;
 		toggle.setAttribute('aria-expanded', 'true');
-		const box = toggle.getBoundingClientRect();
-		const menuHeight = rowMenu.offsetHeight;
-		const below = box.bottom + 6 + menuHeight < window.innerHeight - 80;
-		rowMenu.style.top = `${below ? box.bottom + 6 : Math.max(8, box.top - 6 - menuHeight)}px`;
-		rowMenu.style.right = `${Math.max(8, window.innerWidth - box.right)}px`;
+		const { top, left } = rowMenuPosition(
+			toggle.getBoundingClientRect(),
+			{ width: rowMenu.offsetWidth, height: rowMenu.offsetHeight },
+			{ width: document.documentElement.clientWidth, height: window.innerHeight }
+		);
+		rowMenu.style.top = `${top}px`;
+		rowMenu.style.left = `${left}px`;
 		rowMenu.addEventListener('click', event => {
 			const item = event.target.closest('[data-row-menu-action]');
 			if (!item || item.disabled) return;

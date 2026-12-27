@@ -47,6 +47,7 @@ Da allora le due repo vanno ognuna per conto suo. Quando si corregge qualcosa in
 | 24 dicembre 2026 | sito → app | `994601c` | Watchlist: dal menu ⋮ aperto, il ⋮ di un altro titolo passa direttamente al suo menu |
 | 26 dicembre 2026 | sito e app insieme | `7868241` | Immagine da condividere: il fondo del riquadro della serata in Home (palco scuro, locandina del primo film sfocata, sfumatura; senza locandina l'alone), card di vetro, sempre il logo scuro. Sfocatura sui pixel (`blurPixels`, `saturatePixels`), perché Safari non ha `context.filter`. Ora nemmeno il sito ha cerchi e onde. Differenze: nell'app alone e accento seguono il film del cuore e sopra la locandina le etichette sono avorio, come nel riquadro; sfumatura da .45 nell'app e da .35 sul sito, come nei rispettivi riquadri |
 | 26 dicembre 2026 | sito → app | `30db0c0` | Statistiche: il `:hover` delle barre solo con un mouse (`hover: hover`), così sul telefono il tocco non lascia aperta l'etichetta sopra il modale; l'etichetta va a capo invece di allargare la pagina |
+| 27 dicembre 2026 | sito e app insieme | `65eb00c` | Watchlist: il menu ⋮ resta allineato ai tre puntini ma dentro lo schermo (`rowMenuPosition`); con tre card per riga, nella prima usciva a sinistra |
 
 ## Allineamento del 23 dicembre 2026 (2.0)
 
