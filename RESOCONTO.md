@@ -1,9 +1,10 @@
 # Resoconto dei lavori
 
-Stato al 26 dicembre 2026. Serve a riprendere il lavoro da un altro computer senza la conversazione precedente.
+Stato al 27 dicembre 2026. Serve a riprendere il lavoro da un altro computer senza la conversazione precedente.
 
 ## A che punto siamo
 
+- La **2.0.1** è pubblicata (27 dicembre 2026, tag `v2.0.1`, con l'ok dell'utente): immagine da condividere col fondo della Home, menu ⋮ della Watchlist dentro lo schermo, etichetta delle statistiche (punti 23, 24 e 26). Le note (`release-notes/2.0.1.md`) le ha volute con la sola immagine da condividere, più un riassunto della 2.0 per chi arriva dalla 1.x: l'avviso mostra solo le note dell'ultima Release.
 - La **2.0.0** è pubblicata (26 dicembre 2026, tag `v2.0.0`): `allinea-sito` è unita a `main`. Le note sono in `release-notes/2.0.0.md`.
 - I 241 test automatici passano.
 - **Versione web pubblicata** (26 dicembre, commit `474929e` e `690f128`, provata dall'utente sul suo Android, da provare su un iPhone vero): la stessa app su GitHub Pages, `https://dariotronic.github.io/mycimmena/`, che si "installa" dal browser. Serve per l'iPhone (senza App Store) e per i telefoni Android dove l'APK non si installa, come quello dell'amico dell'utente (Galaxy S8, Android 9). Vedi il punto 21.
@@ -30,7 +31,7 @@ Il dettaglio è nei messaggi dei commit: `git log main..allinea-sito`.
 
 ## Cosa resta da fare
 
-1. Raccogliere le impressioni dell'utente sulla 2.0.0 pubblicata e correggere quello che trova (le prossime versioni partono da `main`).
+1. Raccogliere le impressioni dell'utente sulla 2.0.1 pubblicata e correggere quello che trova (le prossime versioni partono da `main`).
 2. ~~Pubblicare la 2.0.0~~: fatto il 26 dicembre, con l'ok dell'utente (`npm run set-version -- 2.0.0`, note, unione in `main`, tag `v2.0.0`: `release.yml` compila, firma e pubblica).
 3. **Serie e serate** (24 dicembre, da provare sul telefono): a fine serata l'app chiede quanti episodi di ogni serie avete visto; le serie in corso possono andare in una serata dalla loro scheda; le vecchie visioni "da film" di una serie si sistemano all'avvio o col pulsante "Quali episodi?" del diario. Le regole sono in PIANO.md, §7 "Serie e serate". Nelle note della 2.0 va detto.
 4. **Via "dove" e "con chi"** (24 dicembre, da provare sul telefono): tolti da diario, serata (luogo, anche nell'immagine da condividere, nel calendario e nella notifica), benvenuto e profilo. I valori vecchi restano nei dati, nascosti. Le stagioni nella scheda di una serie si aprono una alla volta.
